@@ -30,6 +30,14 @@
           }
         },
         {
+          "client_id": "1097351210121-mu3m7b3la2q98i10e3e0g361i81hpmsn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.froshiar.app",
+            "certificate_hash": "72643df064973a20eb5f2c144f52d90f536b5dfe"
+          }
+        },
+        {
           "client_id": "1097351210121-glmjp9ul4vfa45hhsvemnmmpajff8eh6.apps.googleusercontent.com",
           "client_type": 3
         }
