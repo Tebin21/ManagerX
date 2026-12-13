@@ -4,6 +4,7 @@ import { loadLicenseFromDb } from '@/lib/itemLimit';
 import { showUsageLimitModal } from '@/store/usageLimitModalStore';
 import { useManagementStore } from '@/store/managementStore';
 import type { EmployeeUsageLimits } from '@/lib/management/types';
+import { resolveGlobalLimit, type UsageLimitField } from '@/lib/remoteUsageLimits';
 
 export const USAGE_LIMITS = {
   MAX_ITEMS: 20,           // ٢٠ ئایتم
@@ -80,15 +81,29 @@ export async function isLicenseActive(): Promise<boolean> {
   return false;
 }
 
+async function resolveEffectiveLimit(
+  customVal: number | 'unlimited' | undefined,
+  field: UsageLimitField,
+  builtInDefault: number
+): Promise<number> {
+  if (customVal === 'unlimited') return Infinity;
+  if (typeof customVal === 'number' && Number.isFinite(customVal)) return customVal;
+
+  if (await isLicenseActive()) {
+    return Infinity;
+  }
+
+  const globalVal = resolveGlobalLimit(field, builtInDefault);
+  return globalVal === 'unlimited' ? Infinity : globalVal;
+}
+
 export async function checkItemsLimit(additionalItems: number = 0): Promise<{ allowed: boolean; current: number; limit: number }> {
   if (isAccountExpired()) {
     return { allowed: false, current: 0, limit: 0 };
   }
   const cfg = getCustomAccountConfig();
-  if (cfg?.limits?.maxItems === 'unlimited') {
-    return { allowed: true, current: 0, limit: Infinity };
-  }
-  if (!cfg?.limits && (await isLicenseActive())) {
+  const limit = await resolveEffectiveLimit(cfg?.limits?.maxItems, 'maxItems', USAGE_LIMITS.MAX_ITEMS);
+  if (limit === Infinity) {
     return { allowed: true, current: 0, limit: Infinity };
   }
   try {
@@ -97,7 +112,6 @@ export async function checkItemsLimit(additionalItems: number = 0): Promise<{ al
       'SELECT COUNT(CASE WHEN is_active = 1 THEN 1 END) AS cnt FROM products'
     );
     const current = row?.cnt ?? 0;
-    const limit = typeof cfg?.limits?.maxItems === 'number' ? cfg.limits.maxItems : USAGE_LIMITS.MAX_ITEMS;
     return {
       allowed: current + additionalItems <= limit,
       current,
@@ -105,7 +119,7 @@ export async function checkItemsLimit(additionalItems: number = 0): Promise<{ al
     };
   } catch (err) {
     console.warn('[UsageLimits] checkItemsLimit failed:', err);
-    return { allowed: true, current: 0, limit: USAGE_LIMITS.MAX_ITEMS };
+    return { allowed: true, current: 0, limit };
   }
 }
 
@@ -114,10 +128,8 @@ export async function checkQuantityLimit(additionalQuantity: number = 0): Promis
     return { allowed: false, current: 0, limit: 0 };
   }
   const cfg = getCustomAccountConfig();
-  if (cfg?.limits?.maxQuantity === 'unlimited') {
-    return { allowed: true, current: 0, limit: Infinity };
-  }
-  if (!cfg?.limits && (await isLicenseActive())) {
+  const limit = await resolveEffectiveLimit(cfg?.limits?.maxQuantity, 'maxQuantity', USAGE_LIMITS.MAX_QUANTITY);
+  if (limit === Infinity) {
     return { allowed: true, current: 0, limit: Infinity };
   }
   try {
@@ -126,7 +138,6 @@ export async function checkQuantityLimit(additionalQuantity: number = 0): Promis
       'SELECT COALESCE(SUM(CASE WHEN is_active = 1 AND quantity > 0 THEN quantity END), 0) AS totalQty FROM products'
     );
     const current = row?.totalQty ?? 0;
-    const limit = typeof cfg?.limits?.maxQuantity === 'number' ? cfg.limits.maxQuantity : USAGE_LIMITS.MAX_QUANTITY;
     const allowed = current + additionalQuantity <= limit && additionalQuantity <= limit;
     return {
       allowed,
@@ -135,7 +146,7 @@ export async function checkQuantityLimit(additionalQuantity: number = 0): Promis
     };
   } catch (err) {
     console.warn('[UsageLimits] checkQuantityLimit failed:', err);
-    return { allowed: true, current: 0, limit: USAGE_LIMITS.MAX_QUANTITY };
+    return { allowed: true, current: 0, limit };
   }
 }
 
@@ -144,10 +155,8 @@ export async function checkSalesLimit(): Promise<{ allowed: boolean; current: nu
     return { allowed: false, current: 0, limit: 0 };
   }
   const cfg = getCustomAccountConfig();
-  if (cfg?.limits?.maxSales === 'unlimited') {
-    return { allowed: true, current: 0, limit: Infinity };
-  }
-  if (!cfg?.limits && (await isLicenseActive())) {
+  const limit = await resolveEffectiveLimit(cfg?.limits?.maxSales, 'maxSales', USAGE_LIMITS.MAX_SALES);
+  if (limit === Infinity) {
     return { allowed: true, current: 0, limit: Infinity };
   }
   try {
@@ -156,7 +165,6 @@ export async function checkSalesLimit(): Promise<{ allowed: boolean; current: nu
       'SELECT COUNT(*) AS cnt FROM sales'
     );
     const current = row?.cnt ?? 0;
-    const limit = typeof cfg?.limits?.maxSales === 'number' ? cfg.limits.maxSales : USAGE_LIMITS.MAX_SALES;
     return {
       allowed: current < limit,
       current,
@@ -164,7 +172,7 @@ export async function checkSalesLimit(): Promise<{ allowed: boolean; current: nu
     };
   } catch (err) {
     console.warn('[UsageLimits] checkSalesLimit failed:', err);
-    return { allowed: true, current: 0, limit: USAGE_LIMITS.MAX_SALES };
+    return { allowed: true, current: 0, limit };
   }
 }
 
@@ -173,16 +181,13 @@ export async function checkQuotationsLimit(): Promise<{ allowed: boolean; curren
     return { allowed: false, current: 0, limit: 0 };
   }
   const cfg = getCustomAccountConfig();
-  if (cfg?.limits?.maxQuotations === 'unlimited') {
-    return { allowed: true, current: 0, limit: Infinity };
-  }
-  if (!cfg?.limits && (await isLicenseActive())) {
+  const limit = await resolveEffectiveLimit(cfg?.limits?.maxQuotations, 'maxQuotations', USAGE_LIMITS.MAX_QUOTATIONS);
+  if (limit === Infinity) {
     return { allowed: true, current: 0, limit: Infinity };
   }
   try {
     const quotations = useQuotationStore.getState().quotations ?? [];
     const current = quotations.length;
-    const limit = typeof cfg?.limits?.maxQuotations === 'number' ? cfg.limits.maxQuotations : USAGE_LIMITS.MAX_QUOTATIONS;
     return {
       allowed: current < limit,
       current,
@@ -190,7 +195,7 @@ export async function checkQuotationsLimit(): Promise<{ allowed: boolean; curren
     };
   } catch (err) {
     console.warn('[UsageLimits] checkQuotationsLimit failed:', err);
-    return { allowed: true, current: 0, limit: USAGE_LIMITS.MAX_QUOTATIONS };
+    return { allowed: true, current: 0, limit };
   }
 }
 
@@ -199,10 +204,8 @@ export async function checkInvoicePrintLimit(): Promise<{ allowed: boolean; curr
     return { allowed: false, current: 0, limit: 0 };
   }
   const cfg = getCustomAccountConfig();
-  if (cfg?.limits?.maxInvoices === 'unlimited') {
-    return { allowed: true, current: 0, limit: Infinity };
-  }
-  if (!cfg?.limits && (await isLicenseActive())) {
+  const limit = await resolveEffectiveLimit(cfg?.limits?.maxInvoices, 'maxInvoices', USAGE_LIMITS.MAX_INVOICE_PRINTS);
+  if (limit === Infinity) {
     return { allowed: true, current: 0, limit: Infinity };
   }
   try {
@@ -221,7 +224,6 @@ export async function checkInvoicePrintLimit(): Promise<{ allowed: boolean; curr
 
     const dbPrints = (salesRow?.salesPrints ?? 0) + (purchaseRow?.purchasePrints ?? 0) + quotePrints;
     const current = Math.max(settingCount, dbPrints);
-    const limit = typeof cfg?.limits?.maxInvoices === 'number' ? cfg.limits.maxInvoices : USAGE_LIMITS.MAX_INVOICE_PRINTS;
 
     return {
       allowed: current < limit,
@@ -230,7 +232,7 @@ export async function checkInvoicePrintLimit(): Promise<{ allowed: boolean; curr
     };
   } catch (err) {
     console.warn('[UsageLimits] checkInvoicePrintLimit failed:', err);
-    return { allowed: true, current: 0, limit: USAGE_LIMITS.MAX_INVOICE_PRINTS };
+    return { allowed: true, current: 0, limit };
   }
 }
 

@@ -151,6 +151,9 @@ export default function RootLayout() {
     import('@/lib/onlineStore/storeActivationService')
       .then((m) => m.startStoreActivationRealtimeListener())
       .catch(() => {});
+    import('@/lib/remoteUsageLimits')
+      .then((m) => m.useRemoteUsageLimitsStore.getState().initSubscription())
+      .catch(() => {});
 
     const appStateSub = AppState.addEventListener('change', (state: string) => {
       if (Platform.OS !== 'web') {
