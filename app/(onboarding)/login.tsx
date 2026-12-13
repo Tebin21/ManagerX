@@ -120,7 +120,8 @@ export default function LoginScreen() {
 
   // Large screen vs phone breakpoint
   const isLargeScreen = isTablet || width >= 720;
-  const isDesktopOrWeb = isLargeScreen || Platform.OS === 'web';
+  // Offline local POS mode is strictly for Web/Desktop — never iPad or Android tablets
+  const isDesktopOrWeb = Platform.OS === 'web';
 
   const curLang: 'ku' | 'en' | 'ar' = language === 'en' ? 'en' : language === 'ar' ? 'ar' : 'ku';
   const strings = LOGIN_STRINGS[curLang];
@@ -618,8 +619,8 @@ export default function LoginScreen() {
             </>
           )}
 
-          {/* Desktop Offline Local Mode Button */}
-          {isLargeScreen && (
+          {/* Desktop Offline Local Mode Button (Web/Desktop only, never iPad/tablets) */}
+          {isDesktopOrWeb && (
             <TouchableOpacity
               onPress={handleDevBypass}
               activeOpacity={0.85}
