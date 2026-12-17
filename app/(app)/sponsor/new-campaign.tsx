@@ -487,7 +487,7 @@ export default function NewSponsorCampaignScreen() {
                     ]}
                   >
                     <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
-                      {g === 'all' ? (isKu ? 'هەموو' : 'All') : g === 'male' ? (isKu ? 'نێر' : 'Male') : (isKu ? 'مێ' : 'Female')}
+                      {g === 'all' ? (isKu ? 'هەموو' : 'All') : g === 'male' ? (isKu ? 'پیاو' : 'Male') : (isKu ? 'ئافرەت' : 'Female')}
                     </Text>
                   </TouchableOpacity>
                 );
