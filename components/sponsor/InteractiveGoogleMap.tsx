@@ -548,7 +548,7 @@ export function InteractiveGoogleMap({
           }
           const locRadius = cityRadii[c.id] ?? radiusKm;
           const cityRadiusPx = directlySelected
-            ? calcRadiusPx(c.lat, locRadius > 0 ? locRadius : 25)
+            ? calcRadiusPx(c.lat, locRadius > 0 ? locRadius : 40)
             : 0;
           const isFocused = focusedId === c.id;
           return (
@@ -602,7 +602,7 @@ export function InteractiveGoogleMap({
           const pos = latLngToWorldPx(loc.lat, loc.lng, zoom);
           const left = pos.x - topLeftX;
           const top = pos.y - topLeftY;
-          const locPx = calcRadiusPx(loc.lat, loc.radiusKm > 0 ? loc.radiusKm : 25);
+          const locPx = calcRadiusPx(loc.lat, loc.radiusKm > 0 ? loc.radiusKm : 16);
           const isFocused = focusedId === loc.id;
           return (
             <React.Fragment key={`cloc-${loc.id}`}>

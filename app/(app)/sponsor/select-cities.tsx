@@ -28,13 +28,13 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useSponsorStore } from '@/store/sponsorStore';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 
-// Verified official ad radius limits: Meta (1-80km pin / 17-80km city), TikTok (1-50km), YouTube (1-80+km)
+// Verified official Meta Ads defaults: 40 km for cities, 16 km for dropped pins (range: 1–80 km)
 const RADIUS_OPTIONS = [
   { km: 5, label: '5 km' },
   { km: 10, label: '10 km' },
+  { km: 16, label: '16 km' },
   { km: 17, label: '17 km' },
-  { km: 25, label: '25 km' },
-  { km: 50, label: '50 km' },
+  { km: 40, label: '40 km' },
   { km: 80, label: '80 km' },
   { km: 0, label: 'Full' },
 ];
@@ -60,7 +60,7 @@ export default function SelectCitiesScreen() {
   >({});
   const [search, setSearch] = useState('');
   const [customPin, setCustomPin] = useState<CustomMapPin | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number>(25);
+  const [radiusKm, setRadiusKm] = useState<number>(40);
   const [mapInteracting, setMapInteracting] = useState(false);
   const [centerTarget, setCenterTarget] = useState<{ lat: number; lng: number; zoom?: number } | null>(null);
   const [placeResults, setPlaceResults] = useState<
@@ -171,7 +171,7 @@ export default function SelectCitiesScreen() {
         return next;
       }
       setFocusedCityId(cityId);
-      setCityRadii((r) => (r[cityId] !== undefined ? r : { ...r, [cityId]: radiusKm }));
+      setCityRadii((r) => (r[cityId] !== undefined ? r : { ...r, [cityId]: 40 }));
       return [...prev, cityId];
     });
   };
@@ -222,6 +222,7 @@ export default function SelectCitiesScreen() {
       lng: pin.lng,
       nearest: { ...pin.nearest, id: nearestId, label: nearestName },
     });
+    setRadiusKm(16);
   };
 
   const activeRadiusKm = focusedCityId
@@ -267,7 +268,7 @@ export default function SelectCitiesScreen() {
     const cityName = customPin.nearest.label || getCityLabel(customPin.nearest.id, lang);
     setCustomLocCoords((prev) => ({ ...prev, [cityName]: { lat: customPin.lat, lng: customPin.lng } }));
     setFocusedCityId(cityName);
-    setCityRadii((prev) => ({ ...prev, [cityName]: radiusKm }));
+    setCityRadii((prev) => ({ ...prev, [cityName]: 16 }));
     setSelectedCities((prev) => {
       const withoutAll = prev.filter((c) => c !== 'all_iraq');
       return withoutAll.includes(cityName) ? withoutAll : [...withoutAll, cityName];
