@@ -54,6 +54,16 @@ export default function BotHubScreen() {
       onPress: () => router.push('/(app)/bot/ai-assistant' as never),
     },
     {
+      id: 'accounts',
+      icon: 'link-outline' as const,
+      color: '#EC4899',
+      circleBg: '#FDF2F8',
+      circleBorder: '#FBCFE8',
+      title: isAr ? 'ربط الحسابات' : isKu ? 'بەستنەوەی ئەکاونتەکان' : 'Connect Accounts',
+      sub: isAr ? 'إنستا، فيسبوك، تيك توك، يوتيوب' : isKu ? 'ئینستا، فەیسبووک، تیکتۆک، یوتیوب' : 'IG, FB, TikTok, YouTube',
+      onPress: () => router.push('/(app)/bot/accounts' as never),
+    },
+    {
       id: 'posts',
       icon: 'albums-outline' as const,
       color: '#0284C7',
