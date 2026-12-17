@@ -333,16 +333,6 @@ export function TopUpModal({ visible, onClose }: Props) {
                       >
                         {m.name}
                       </Text>
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.gridCardSub,
-                          { color: colors.gray500 },
-                          isKu && { fontFamily: SETTINGS_KURDISH_FONT },
-                        ]}
-                      >
-                        {isAr ? m.nameAr : isKu ? m.nameKu : m.name}
-                      </Text>
                     </TouchableOpacity>
                   );
                 })}
