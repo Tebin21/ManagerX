@@ -82,18 +82,9 @@ export default function SponsorTutorialsScreen() {
       return;
     }
 
-    // Fallback if native binary was not rebuilt yet with RNCWebView
+    // Fallback only if native binary has not been rebuilt yet
     if (videoUrl) {
-      Alert.alert(
-        isKu ? 'کردنەوەی ڤیدیۆ' : 'Open Video',
-        isKu
-          ? 'ئەم وەشانە کۆنەی ئەپەکە WebViewـی تێدا نییە؛ دەتەوێت لە دەرەوە بیکەیتەوە؟'
-          : 'Open video externally?',
-        [
-          { text: isKu ? 'نەخێر' : 'Cancel', style: 'cancel' },
-          { text: isKu ? 'کردنەوە' : 'Open', onPress: () => Linking.openURL(videoUrl).catch(() => {}) },
-        ]
-      );
+      Linking.openURL(videoUrl).catch(() => {});
     }
   };
 
@@ -160,6 +151,32 @@ export default function SponsorTutorialsScreen() {
                   isPlaying && { borderColor: colors.primary, borderWidth: 1.5 },
                 ]}
               >
+                {/* Title & Description ABOVE the video */}
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  onPress={() => handlePressVideo(item.id, item.videoUrl)}
+                  style={{ marginBottom: 10 }}
+                >
+                  <Text
+                    style={[
+                      { fontSize: 15, fontWeight: '800', color: colors.black, textAlign },
+                      isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                    ]}
+                  >
+                    {isAr ? item.titleAr || item.titleKu : isKu ? item.titleKu : item.titleEn || item.titleKu}
+                  </Text>
+                  {!!(item.descKu || item.descEn || item.descAr) && (
+                    <Text
+                      style={[
+                        { fontSize: 12.5, color: colors.gray500, marginTop: 4, textAlign, lineHeight: 19 },
+                        isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                      ]}
+                    >
+                      {isAr ? item.descAr || item.descKu : isKu ? item.descKu : item.descEn || item.descKu}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+
                 {/* Framed 16:9 In-App Video Box */}
                 <View
                   style={[
@@ -218,23 +235,6 @@ export default function SponsorTutorialsScreen() {
                       ) : null}
                       <View style={styles.thumbOverlay} />
 
-                      {/* Platform badge */}
-                      <View
-                        style={[
-                          styles.platformBadge,
-                          {
-                            backgroundColor: 'rgba(15, 23, 42, 0.78)',
-                            borderColor: 'rgba(212, 175, 55, 0.45)',
-                            left: isRTL ? undefined : 10,
-                            right: isRTL ? 10 : undefined,
-                          },
-                        ]}
-                      >
-                        <Text style={{ fontSize: 10.5, fontWeight: '800', color: colors.primary }}>
-                          {item.platform.toUpperCase()}
-                        </Text>
-                      </View>
-
                       {/* Duration badge */}
                       {!!item.duration && (
                         <View
@@ -259,32 +259,6 @@ export default function SponsorTutorialsScreen() {
                     </TouchableOpacity>
                   )}
                 </View>
-
-                {/* Title & Description */}
-                <TouchableOpacity
-                  activeOpacity={0.82}
-                  onPress={() => handlePressVideo(item.id, item.videoUrl)}
-                  style={{ marginTop: 12 }}
-                >
-                  <Text
-                    style={[
-                      { fontSize: 15, fontWeight: '800', color: colors.black, textAlign },
-                      isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
-                    ]}
-                  >
-                    {isAr ? item.titleAr || item.titleKu : isKu ? item.titleKu : item.titleEn || item.titleKu}
-                  </Text>
-                  {!!(item.descKu || item.descEn || item.descAr) && (
-                    <Text
-                      style={[
-                        { fontSize: 12.5, color: colors.gray500, marginTop: 4, textAlign, lineHeight: 19 },
-                        isKu && { fontFamily: SETTINGS_KURDISH_FONT },
-                      ]}
-                    >
-                      {isAr ? item.descAr || item.descKu : isKu ? item.descKu : item.descEn || item.descKu}
-                    </Text>
-                  )}
-                </TouchableOpacity>
               </PremiumCard>
             );
           })
