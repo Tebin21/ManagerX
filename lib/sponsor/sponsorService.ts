@@ -112,6 +112,9 @@ export function mergeSponsorSettings(raw?: Partial<SponsorSettings> | null): Spo
     minFeeUSD: typeof raw.minFeeUSD === 'number' ? raw.minFeeUSD : DEFAULT_SPONSOR_SETTINGS.minFeeUSD,
     minBudgetUSD: typeof raw.minBudgetUSD === 'number' ? raw.minBudgetUSD : DEFAULT_SPONSOR_SETTINGS.minBudgetUSD,
     exchangeRateIQD: typeof raw.exchangeRateIQD === 'number' && raw.exchangeRateIQD > 0 ? raw.exchangeRateIQD : DEFAULT_SPONSOR_SETTINGS.exchangeRateIQD,
+    aiProvider: raw.aiProvider === 'openai' ? 'openai' : 'gemini',
+    aiApiKey: typeof raw.aiApiKey === 'string' ? raw.aiApiKey.trim() : '',
+    aiModel: typeof raw.aiModel === 'string' ? raw.aiModel.trim() : '',
     paymentMethods: {
       fib: { ...DEFAULT_SPONSOR_SETTINGS.paymentMethods.fib, ...(raw.paymentMethods?.fib || {}) },
       qi: { ...DEFAULT_SPONSOR_SETTINGS.paymentMethods.qi, ...(raw.paymentMethods?.qi || {}) },

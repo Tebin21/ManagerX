@@ -56,10 +56,15 @@ export default function SponsorAiAssistantScreen() {
   const {
     settings,
     wallet,
+    initForUser,
     setDraftTargetCities,
     setDraftCityRadii,
     setDraftAiCampaign,
   } = useSponsorStore();
+
+  useEffect(() => {
+    initForUser(user?.email);
+  }, [user?.email, initForUser]);
 
   const initialMessage: AiChatMessage = useMemo(
     () => ({
