@@ -41,6 +41,7 @@ interface Props {
   height?: number;
   lang: string | null;
   centerTarget?: { lat: number; lng: number; zoom?: number } | null;
+  dropPinEnabled?: boolean;
   onToggleCity: (cityId: string) => void;
   onDropCustomPin: (pin: CustomMapPin) => void;
   onInteractionChange?: (interacting: boolean) => void;
@@ -117,6 +118,7 @@ export function InteractiveGoogleMap({
   height = 245,
   lang,
   centerTarget,
+  dropPinEnabled = false,
   onToggleCity,
   onDropCustomPin,
   onInteractionChange,
@@ -212,6 +214,8 @@ export function InteractiveGoogleMap({
   zoomRef.current = zoom;
   const sizeRef = useRef(size);
   sizeRef.current = size;
+  const dropPinEnabledRef = useRef(dropPinEnabled);
+  dropPinEnabledRef.current = dropPinEnabled;
   const pinchStartDistRef = useRef<number | null>(null);
   const movedRef = useRef(false);
 
@@ -247,10 +251,11 @@ export function InteractiveGoogleMap({
       }
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     if (tappedCity) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       onToggleCity(tappedCity.id);
-    } else if (nearestCity && isPointInIraq(lat, lng)) {
+    } else if (dropPinEnabledRef.current && nearestCity && isPointInIraq(lat, lng)) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       onDropCustomPin({ lat, lng, nearest: nearestCity });
     }
   };

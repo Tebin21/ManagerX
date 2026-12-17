@@ -20,6 +20,7 @@ import {
   type MapCityPin,
 } from '@/components/sponsor/InteractiveGoogleMap';
 import { SPONSOR_CITIES, getCityLabel } from '@/components/sponsor/CityPickerModal';
+import { RadiusSlider } from '@/components/sponsor/RadiusSlider';
 import { IRAQ_MAP_LABELS } from '@/lib/sponsor/iraqMapLabels';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useRTL } from '@/lib/rtl';
@@ -28,16 +29,8 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useSponsorStore } from '@/store/sponsorStore';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 
-// Verified official Meta Ads defaults: 40 km for cities, 16 km for dropped pins (range: 1–80 km)
-const RADIUS_OPTIONS = [
-  { km: 5, label: '5 km' },
-  { km: 10, label: '10 km' },
-  { km: 16, label: '16 km' },
-  { km: 17, label: '17 km' },
-  { km: 40, label: '40 km' },
-  { km: 80, label: '80 km' },
-  { km: 0, label: 'Full' },
-];
+const DEFAULT_CITY_KM = 40;
+const DEFAULT_PIN_KM = 16; // 10 miles in Meta Ads Manager
 
 export default function SelectCitiesScreen() {
   const router = useRouter();
@@ -60,7 +53,9 @@ export default function SelectCitiesScreen() {
   >({});
   const [search, setSearch] = useState('');
   const [customPin, setCustomPin] = useState<CustomMapPin | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number>(40);
+  const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_CITY_KM);
+  const [dropPinMode, setDropPinMode] = useState(false);
+  const [radiusSliderDragging, setRadiusSliderDragging] = useState(false);
   const [mapInteracting, setMapInteracting] = useState(false);
   const [centerTarget, setCenterTarget] = useState<{ lat: number; lng: number; zoom?: number } | null>(null);
   const [placeResults, setPlaceResults] = useState<
@@ -223,7 +218,8 @@ export default function SelectCitiesScreen() {
       lng: pin.lng,
       nearest: { ...pin.nearest, id: nearestId, label: nearestName },
     });
-    setRadiusKm(16);
+    setRadiusKm(DEFAULT_PIN_KM);
+    setDropPinMode(false);
   };
 
   const activeRadiusKm = focusedCityId
@@ -338,7 +334,7 @@ export default function SelectCitiesScreen() {
       />
 
       <ScrollView
-        scrollEnabled={!mapInteracting}
+        scrollEnabled={!mapInteracting && !radiusSliderDragging}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}
       >
@@ -517,12 +513,34 @@ export default function SelectCitiesScreen() {
             <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name="map" size={16} color={colors.primary} />
               <Text style={[{ fontSize: 12.5, fontWeight: '800', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isKu ? 'نەخشەی عێراق · زووم و دیاریکردن' : 'Iraq Map · Zoom & Pin'}
+                {isKu ? 'نەخشەی عێراق' : 'Iraq Map'}
               </Text>
             </View>
-            <TouchableOpacity onPress={() => toggleCity('all_iraq')}>
-              <Text style={[{ fontSize: 12, fontWeight: '800', color: colors.primary }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isKu ? 'هەموو عێراق' : 'All Iraq'}
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                setDropPinMode((v) => !v);
+              }}
+              style={[
+                styles.dropPinBtn,
+                {
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                  backgroundColor: dropPinMode ? '#10B981' : (isDark ? '#1E293B' : '#F1F5F9'),
+                  borderColor: dropPinMode ? '#10B981' : (isDark ? '#334155' : '#CBD5E1'),
+                },
+              ]}
+            >
+              <Ionicons name="location-sharp" size={14} color={dropPinMode ? '#FFFFFF' : '#10B981'} />
+              <Text
+                style={[
+                  { fontSize: 11.5, fontWeight: '800', color: dropPinMode ? '#FFFFFF' : colors.black },
+                  isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                ]}
+              >
+                {dropPinMode
+                  ? (isAr ? 'اضغط على الخريطة' : isKu ? 'دەست بنێ بە نەخشە' : 'Tap map')
+                  : (isAr ? 'تثبيت دبوس' : isKu ? 'Drop Pin' : 'Drop Pin')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -545,64 +563,45 @@ export default function SelectCitiesScreen() {
             height={320}
             lang={lang}
             centerTarget={centerTarget}
+            dropPinEnabled={dropPinMode}
             onToggleCity={toggleCity}
             onDropCustomPin={handleDropMapPin}
             onInteractionChange={setMapInteracting}
           />
 
-          {/* Per-location Meta / TikTok / YouTube aligned Radius Control */}
+          {/* Single-Line Meta-Style Radius Slider (1 - 80 km) */}
           <View style={styles.radiusSection}>
             <View style={[styles.radiusBar, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[{ fontSize: 11.5, fontWeight: '700', color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
                 {focusedCityId && focusedCityId !== 'all_iraq'
                   ? (isKu
-                      ? `مەودای ${getCityLabel(focusedCityId, lang)}: ${activeRadiusKm === 0 ? 'هەموو شار' : `${activeRadiusKm} km`}`
-                      : `${getCityLabel(focusedCityId, lang)}: ${activeRadiusKm === 0 ? 'Full' : `${activeRadiusKm} km`}`)
-                  : (isKu
-                      ? `مەودا: ${activeRadiusKm === 0 ? 'هەموو شار' : `${activeRadiusKm} km`}`
-                      : `Radius: ${activeRadiusKm === 0 ? 'Full' : `${activeRadiusKm} km`}`)}
+                      ? `مەودای ${getCityLabel(focusedCityId, lang)}`
+                      : `${getCityLabel(focusedCityId, lang)} radius`)
+                  : (isKu ? 'مەودا (1 - 80 km)' : 'Radius (1 - 80 km)')}
               </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <TouchableOpacity
-                  onPress={() => adjustRadius(-5)}
-                  style={[styles.radiusStepBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}
-                >
-                  <Ionicons name="remove" size={14} color={colors.black} />
-                </TouchableOpacity>
-                <Text style={{ fontSize: 12, fontWeight: '800', color: '#10B981', minWidth: 46, textAlign: 'center' }}>
-                  {activeRadiusKm === 0 ? (isKu ? 'هەموو' : 'Full') : `${activeRadiusKm} km`}
+              <TouchableOpacity
+                onPress={() => setActiveRadius(activeRadiusKm === 0 ? DEFAULT_CITY_KM : 0)}
+                style={[
+                  styles.radiusChip,
+                  {
+                    backgroundColor: activeRadiusKm === 0 ? '#10B98122' : 'transparent',
+                    borderColor: activeRadiusKm === 0 ? '#10B981' : (isDark ? '#334155' : '#CBD5E1'),
+                  },
+                ]}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', color: activeRadiusKm === 0 ? '#10B981' : colors.gray500 }}>
+                  {isKu ? 'هەموو شار' : 'Full City'}
                 </Text>
-                <TouchableOpacity
-                  onPress={() => adjustRadius(5)}
-                  style={[styles.radiusStepBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}
-                >
-                  <Ionicons name="add" size={14} color={colors.black} />
-                </TouchableOpacity>
-              </View>
+              </TouchableOpacity>
             </View>
 
-            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-              {RADIUS_OPTIONS.map((r) => {
-                const act = activeRadiusKm === r.km;
-                return (
-                  <TouchableOpacity
-                    key={r.label}
-                    onPress={() => setActiveRadius(r.km)}
-                    style={[
-                      styles.radiusChip,
-                      {
-                        backgroundColor: act ? '#10B98122' : 'transparent',
-                        borderColor: act ? '#10B981' : (isDark ? '#334155' : '#CBD5E1'),
-                      },
-                    ]}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: act ? '#10B981' : colors.gray500 }}>
-                      {r.km === 0 ? (isKu ? 'هەموو شار' : 'Full') : r.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <RadiusSlider
+              min={1}
+              max={80}
+              value={activeRadiusKm === 0 ? DEFAULT_CITY_KM : activeRadiusKm}
+              onChange={(km) => setActiveRadius(km)}
+              onDragStateChange={setRadiusSliderDragging}
+            />
 
             <Text style={[{ fontSize: 10.5, color: colors.gray400, marginTop: 6, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
               {isKu
@@ -923,6 +922,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
     paddingHorizontal: 4,
+  },
+  dropPinBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 4,
   },
   radiusSection: {
     marginTop: 10,
