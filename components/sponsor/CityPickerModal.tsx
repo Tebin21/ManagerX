@@ -115,7 +115,7 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
   );
 
   const toggleCity = (cityId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const cityObj = SPONSOR_CITIES.find((c) => c.id === cityId);
     if (cityObj?.lat && cityObj?.lng) {
       setCenterTarget({ lat: cityObj.lat, lng: cityObj.lng, zoom: 9 });
@@ -139,7 +139,7 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
   const addCustomLocation = (label: string) => {
     const trimmed = label.trim();
     if (!trimmed) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const withoutAll = selectedCities.filter((c) => c !== 'all_iraq');
     if (!withoutAll.includes(trimmed)) {
       onChange([...withoutAll, trimmed]);
@@ -336,7 +336,7 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
               <TouchableOpacity
                 activeOpacity={0.82}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                   setDropdownOpen((v) => !v);
                 }}
                 style={[

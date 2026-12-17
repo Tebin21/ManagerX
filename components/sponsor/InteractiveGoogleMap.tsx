@@ -144,7 +144,7 @@ export function InteractiveGoogleMap({
       }
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     if (tappedCity) {
       onToggleCity(tappedCity.id);
     } else if (nearestCity) {
@@ -377,7 +377,7 @@ export function InteractiveGoogleMap({
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             setMapType((m) => (m === 'm' ? 'y' : 'm'));
           }}
           style={[styles.ctrlBtn, { backgroundColor: isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.92)' }]}
@@ -388,7 +388,7 @@ export function InteractiveGoogleMap({
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             setCenter({ lat: 35.8, lng: 44.2 });
             setZoom(6);
           }}
@@ -403,7 +403,7 @@ export function InteractiveGoogleMap({
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             setZoom((z) => Math.min(MAX_ZOOM, z + 1));
           }}
           style={[styles.ctrlBtn, { backgroundColor: isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.92)' }]}
@@ -416,7 +416,7 @@ export function InteractiveGoogleMap({
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             setZoom((z) => Math.max(MIN_ZOOM, z - 1));
           }}
           style={[styles.ctrlBtn, { backgroundColor: isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.92)' }]}

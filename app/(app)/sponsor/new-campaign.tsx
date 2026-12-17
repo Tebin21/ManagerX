@@ -138,7 +138,7 @@ export default function NewSponsorCampaignScreen() {
   const objectives = objectivesByPlatform[platform];
 
   const handleSelectPlatform = (nextPlatform: SponsorPlatform) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setPlatform(nextPlatform);
     const list = objectivesByPlatform[nextPlatform];
     if (!list.some((o) => o.id === objective)) {
@@ -274,7 +274,7 @@ export default function NewSponsorCampaignScreen() {
                   key={o.id}
                   activeOpacity={0.82}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                     setObjective(o.id);
                   }}
                   style={[
