@@ -119,6 +119,8 @@ export default function SponsorHubScreen() {
   ];
 
   const safeTopPadding = Platform.OS === 'ios' ? Math.max(insets.top, 54) + 10 : Math.max(insets.top, 24) + 8;
+  const bannerMinHeight = isTabletLandscape ? 260 : isTablet ? 230 : 205;
+  const bannerRadius = isTabletLandscape ? 30 : isTablet ? 26 : 24;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
@@ -130,13 +132,23 @@ export default function SponsorHubScreen() {
           isTablet && contentContainerStyle,
         ]}
       >
-        {/* Top Wallet & Balance Banner (Crossfades cleanly in place) */}
-        <Animated.View entering={FadeIn.duration(260)}>
+        {/* Top Wallet & Balance Banner (Exact same size & position as Dashboard BusinessHeader) */}
+        <Animated.View
+          entering={FadeIn.duration(260)}
+          style={{ marginHorizontal: isTablet ? 20 : 16, marginTop: 2, marginBottom: 6 }}
+        >
         <LinearGradient
           colors={isDark ? ['#1E293B', '#0F172A'] : ['#1E293B', '#111827']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.heroBanner}
+          style={[
+            styles.heroBanner,
+            {
+              minHeight: bannerMinHeight,
+              borderRadius: bannerRadius,
+              justifyContent: 'space-between',
+            },
+          ]}
         >
           <View style={[styles.bannerTopRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             <View style={{ alignItems: isRTL ? 'flex-end' : 'flex-start', flex: 1 }}>
@@ -258,7 +270,7 @@ export default function SponsorHubScreen() {
         </View>
 
         {/* Square 3D Module Cards Grid (Rises smoothly from bottom to top) */}
-        <Animated.View entering={FadeInDown.duration(300)}>
+        <Animated.View entering={FadeInDown.duration(300)} style={{ paddingHorizontal: 16 }}>
         <View style={[styles.squareGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
           {actions.map((item) => {
             const isWideCard = false;
@@ -384,12 +396,14 @@ export default function SponsorHubScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  scrollBody: { padding: 16, paddingBottom: 116 },
+  scrollBody: { paddingBottom: 116 },
   topUtilityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 10,
   },
   settingsBtn: {
     width: 44,
@@ -402,7 +416,6 @@ const styles = StyleSheet.create({
   heroBanner: {
     borderRadius: 24,
     padding: 20,
-    marginBottom: 14,
     borderWidth: 1,
     borderColor: 'rgba(212, 175, 55, 0.3)',
   },
