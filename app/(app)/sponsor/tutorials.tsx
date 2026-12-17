@@ -118,28 +118,59 @@ export default function SponsorTutorialsScreen() {
       />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.pillsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          {(['all', 'general', 'tiktok', 'instagram', 'facebook', 'youtube'] as const).map((f) => {
-            const active = filter === f;
+        {/* 5 Clean Icon Filters (Froshiar + TikTok + Instagram + Facebook + YouTube) */}
+        <View style={[styles.iconsFilterRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          {(
+            [
+              { id: 'general' as const, color: '#D4AF37', isFroshiar: true },
+              { id: 'tiktok' as const, icon: 'logo-tiktok' as const, color: '#EC4899' },
+              { id: 'instagram' as const, icon: 'logo-instagram' as const, color: '#E1306C' },
+              { id: 'facebook' as const, icon: 'logo-facebook' as const, color: '#1877F2' },
+              { id: 'youtube' as const, icon: 'logo-youtube' as const, color: '#EF4444' },
+            ]
+          ).map((tab) => {
+            const active = filter === tab.id;
             return (
               <TouchableOpacity
-                key={f}
-                onPress={() => setFilter(f)}
+                key={tab.id}
+                activeOpacity={0.82}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setFilter((prev) => (prev === tab.id ? 'all' : tab.id));
+                }}
                 style={[
-                  styles.pill,
+                  styles.iconFilterBtn,
                   {
-                    backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#FFFFFF'),
-                    borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                    backgroundColor: active
+                      ? `${tab.color}1C`
+                      : isDark
+                      ? '#1E293B'
+                      : '#FFFFFF',
+                    borderColor: active
+                      ? tab.color
+                      : isDark
+                      ? '#334155'
+                      : '#E2E8F0',
                   },
                 ]}
               >
-                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
-                  {f === 'all' ? (isKu ? 'هەمووی' : 'All') : f === 'general' ? (isKu ? 'گشتی' : 'General') : f.toUpperCase()}
-                </Text>
+                {tab.isFroshiar ? (
+                  <Image
+                    source={require('@/assets/images/logo-icon.png')}
+                    style={{ width: 26, height: 26, borderRadius: 7 }}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Ionicons
+                    name={tab.icon}
+                    size={22}
+                    color={active ? tab.color : isDark ? '#CBD5E1' : '#334155'}
+                  />
+                )}
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
+        </View>
 
         {filtered.length === 0 ? (
           <PremiumCard style={styles.emptyCard}>
@@ -303,12 +334,17 @@ export default function SponsorTutorialsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { padding: 16, paddingBottom: 40, gap: 14 },
-  pillsRow: { gap: 8 },
-  pill: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
+  iconsFilterRow: {
+    gap: 10,
+    alignItems: 'center',
+  },
+  iconFilterBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 15,
+    borderWidth: 1.4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyCard: {
     padding: 32,

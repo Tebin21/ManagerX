@@ -1193,7 +1193,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                 onChange={(e) => setNewTut((p) => ({ ...p, platform: e.target.value as TutorialItem['platform'] }))}
                 className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
               >
-                <option value="general">General</option>
+                <option value="general">{isKu ? 'فرۆشیار (Froshiar)' : 'Froshiar'}</option>
                 <option value="tiktok">TikTok</option>
                 <option value="instagram">Instagram</option>
                 <option value="facebook">Facebook</option>
