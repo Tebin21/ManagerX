@@ -605,12 +605,6 @@ export default function SelectCitiesScreen() {
               onChange={(km) => setActiveRadius(km)}
               onDragStateChange={setRadiusSliderDragging}
             />
-
-            <Text style={[{ fontSize: 10.5, color: colors.gray400, marginTop: 6, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-              {isKu
-                ? 'Meta (FB & IG): 1–80 km · TikTok: 1–50 km · YouTube: 1–80+ km'
-                : 'Meta (FB & IG): 1–80 km · TikTok: 1–50 km · YouTube: 1–80+ km'}
-            </Text>
           </View>
 
           {/* Pin confirmation with Add & Remove buttons when user taps custom point on map */}
