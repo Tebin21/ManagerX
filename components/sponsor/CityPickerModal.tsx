@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   View,
@@ -6,6 +6,7 @@ import {
   TextInput,
   ScrollView,
   StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -88,8 +89,58 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
   const [radiusKm, setRadiusKm] = useState<number>(25);
   const [mapInteracting, setMapInteracting] = useState(false);
   const [centerTarget, setCenterTarget] = useState<{ lat: number; lng: number; zoom?: number } | null>(null);
+  const [placeResults, setPlaceResults] = useState<Array<{ id: string; name: string; subtitle: string; lat: number; lng: number }>>([]);
+  const [searchingPlaces, setSearchingPlaces] = useState(false);
 
   const isDropdownVisible = dropdownOpen || search.trim().length > 0;
+
+  useEffect(() => {
+    const q = search.trim();
+    if (q.length < 2) {
+      setPlaceResults([]);
+      setSearchingPlaces(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSearchingPlaces(true);
+      try {
+        const hl = isAr ? 'ar' : isKu ? 'ckb,ar,en' : 'en';
+        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=iq&limit=6&accept-language=${encodeURIComponent(
+          hl
+        )}&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: { 'User-Agent': 'FroshiarApp/1.0' },
+        });
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setPlaceResults(
+            data.map((item: any) => {
+              const parts = String(item.display_name || '').split(',').map((s: string) => s.trim());
+              return {
+                id: String(item.place_id),
+                name: parts[0] || q,
+                subtitle: parts.slice(1, 3).join('، '),
+                lat: parseFloat(item.lat),
+                lng: parseFloat(item.lon),
+              };
+            }).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+          );
+        }
+      } catch {
+        // Ignore abort / network errors
+      } finally {
+        setSearchingPlaces(false);
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [search, isAr, isKu]);
 
   const filteredCities = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -136,34 +187,43 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
     }
   };
 
-  const addCustomLocation = (label: string) => {
-    const trimmed = label.trim();
-    if (!trimmed) return;
+  const selectMapSearchPlace = (place: { name: string; lat: number; lng: number }) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    // Find nearest preset city pin for reference
+    let nearest = mapPins[0];
+    let bestD = Infinity;
+    for (const p of mapPins) {
+      const d = Math.hypot(p.lat - place.lat, p.lng - place.lng);
+      if (d < bestD) {
+        bestD = d;
+        nearest = p;
+      }
+    }
+    setCenterTarget({ lat: place.lat, lng: place.lng, zoom: 12 });
+    setCustomPin({
+      lat: place.lat,
+      lng: place.lng,
+      nearest: { ...nearest, label: place.name },
+    });
+    const tag = radiusKm === 0 ? place.name : `${place.name} (${radiusKm} km)`;
     const withoutAll = selectedCities.filter((c) => c !== 'all_iraq');
-    if (!withoutAll.includes(trimmed)) {
-      onChange([...withoutAll, trimmed]);
+    if (!withoutAll.includes(tag)) {
+      onChange([...withoutAll, tag]);
     }
     setSearch('');
+    setPlaceResults([]);
   };
 
   const applyMapPin = () => {
     if (!customPin) return;
-    const cityName = getCityLabel(customPin.nearest.id, lang);
-    const tag = radiusKm === 0 ? customPin.nearest.id : `${cityName} (${radiusKm} km)`;
+    const cityName = customPin.nearest.label || getCityLabel(customPin.nearest.id, lang);
+    const tag = radiusKm === 0 ? cityName : `${cityName} (${radiusKm} km)`;
     const withoutAll = selectedCities.filter((c) => c !== 'all_iraq');
     if (!withoutAll.includes(tag)) {
       onChange([...withoutAll, tag]);
     }
     setCustomPin(null);
   };
-
-  const hasExactPresetMatch = filteredCities.some(
-    (c) =>
-      c.ku.toLowerCase() === search.trim().toLowerCase() ||
-      c.en.toLowerCase() === search.trim().toLowerCase() ||
-      c.ar.toLowerCase() === search.trim().toLowerCase()
-  );
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
@@ -232,24 +292,62 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
               )}
             </View>
 
-            {/* Quick custom add when searching non-preset */}
-            {search.trim().length > 1 && !hasExactPresetMatch && (
-              <TouchableOpacity
-                onPress={() => addCustomLocation(search)}
+            {/* Real Iraq Map Search Results */}
+            {search.trim().length >= 2 && (searchingPlaces || placeResults.length > 0) && (
+              <View
                 style={[
-                  styles.customAddBtn,
+                  styles.searchResultsBox,
                   {
-                    backgroundColor: `${colors.primary}18`,
-                    borderColor: colors.primary,
-                    flexDirection: isRTL ? 'row-reverse' : 'row',
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
                   },
                 ]}
               >
-                <Ionicons name="add-circle" size={18} color={colors.primary} />
-                <Text style={[{ fontSize: 13, fontWeight: '700', color: colors.primary }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                  {isKu ? `زیادکردنی "${search.trim()}"` : `Add "${search.trim()}"`}
-                </Text>
-              </TouchableOpacity>
+                {searchingPlaces && (
+                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, padding: 12 }}>
+                    <ActivityIndicator size="small" color={colors.primary} />
+                    <Text style={[{ fontSize: 12.5, color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                      {isKu ? 'گەڕان لە نەخشەی عێراق...' : 'Searching Iraq map...'}
+                    </Text>
+                  </View>
+                )}
+                {placeResults.map((place) => (
+                  <TouchableOpacity
+                    key={place.id}
+                    activeOpacity={0.78}
+                    onPress={() => selectMapSearchPlace(place)}
+                    style={[
+                      styles.searchResultRow,
+                      {
+                        flexDirection: isRTL ? 'row-reverse' : 'row',
+                        borderBottomColor: isDark ? '#273549' : '#E2E8F0',
+                      },
+                    ]}
+                  >
+                    <Ionicons name="location-outline" size={18} color="#10B981" />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          { fontSize: 13.5, fontWeight: '700', color: colors.black, textAlign },
+                          isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                        ]}
+                      >
+                        {place.name}
+                      </Text>
+                      {!!place.subtitle && (
+                        <Text
+                          numberOfLines={1}
+                          style={{ fontSize: 11.5, color: colors.gray500, textAlign }}
+                        >
+                          {place.subtitle}
+                        </Text>
+                      )}
+                    </View>
+                    <Ionicons name="navigate-outline" size={16} color={colors.primary} />
+                  </TouchableOpacity>
+                ))}
+              </View>
             )}
 
             {/* Real Google Maps Tile Interactive Map */}
@@ -511,13 +609,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   searchInput: { flex: 1, fontSize: 13.5 },
-  customAddBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
+  searchResultsBox: {
+    borderRadius: 14,
     borderWidth: 1,
+    overflow: 'hidden',
+  },
+  searchResultRow: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   mapCard: {
     borderRadius: 16,
