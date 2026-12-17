@@ -282,54 +282,41 @@ export function InteractiveGoogleMap({
         ))}
       </View>
 
-      {/* City Pins Overlay */}
+      {/* Selected City Pins Overlay (no overlapping text labels; Google Maps shows native labels) */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         {cities.map((c) => {
+          const active = selectedIds.includes(c.id) || selectedIds.includes('all_iraq');
+          if (!active) return null;
           const pos = latLngToWorldPx(c.lat, c.lng, zoom);
           const left = pos.x - topLeftX;
           const top = pos.y - topLeftY;
           if (left < -40 || left > size.width + 40 || top < -40 || top > size.height + 40) {
             return null;
           }
-          const active = selectedIds.includes(c.id) || selectedIds.includes('all_iraq');
           return (
             <View
               key={c.id}
-              style={[
-                styles.pinWrap,
-                {
-                  left: left - 24,
-                  top: top - 24,
-                },
-              ]}
+              style={{
+                position: 'absolute',
+                left: left - 12,
+                top: top - 12,
+                width: 24,
+                height: 24,
+                borderRadius: 12,
+                backgroundColor: 'rgba(16, 185, 129, 0.24)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
               <View
                 style={[
                   styles.pinDot,
                   {
-                    backgroundColor: active ? '#10B981' : '#334155',
+                    backgroundColor: '#10B981',
                     borderColor: '#FFFFFF',
-                    transform: [{ scale: active ? 1.2 : 0.9 }],
                   },
                 ]}
               />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.pinLabelText,
-                  {
-                    color: active
-                      ? '#10B981'
-                      : mapType === 'y'
-                        ? '#FFFFFF'
-                        : '#1E293B',
-                    textShadowColor:
-                      mapType === 'y' ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
-                  },
-                ]}
-              >
-                {c.label}
-              </Text>
             </View>
           );
         })}
