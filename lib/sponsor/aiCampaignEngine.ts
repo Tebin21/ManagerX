@@ -1,3 +1,4 @@
+import { getFirebaseFirestore, doc, runTransaction } from '@/lib/firebase';
 import type { SponsorMessageChannel, SponsorObjective, SponsorPlatform } from './types';
 
 export interface AiCampaignPlan {
@@ -528,12 +529,16 @@ export interface AiChatMessage {
   text: string;
   choices?: string[];
   plan?: AiCampaignPlan | null;
+  source?: 'gemini' | 'openai' | 'local';
+  modelUsed?: string;
 }
 
 export interface AiChatTurnResult {
   reply: string;
   choices: string[];
   plan: AiCampaignPlan | null;
+  source?: 'gemini' | 'openai' | 'local';
+  modelUsed?: string;
 }
 
 function buildLocalChatTurn(
@@ -654,18 +659,112 @@ function buildLocalChatTurn(
   };
 }
 
+async function fetchLiveAiConfigFallback(): Promise<{
+  aiProvider?: 'gemini' | 'openai';
+  aiApiKey?: string;
+  aiModel?: string;
+}> {
+  try {
+    const res = await fetch(
+      'https://firestore.googleapis.com/v1/projects/managerx-bac3a/databases/(default)/documents/app_config/sponsor_settings'
+    );
+    if (!res.ok) return {};
+    const data = await res.json();
+    const f = data?.fields || {};
+    return {
+      aiProvider: f.aiProvider?.stringValue === 'openai' ? 'openai' : 'gemini',
+      aiApiKey: f.aiApiKey?.stringValue?.trim() || '',
+      aiModel: f.aiModel?.stringValue?.trim() || '',
+    };
+  } catch {
+    return {};
+  }
+}
+
+async function recordAiTelemetry(entry: {
+  status: 'ok' | 'error';
+  provider: 'gemini' | 'openai';
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  errorMessage?: string;
+  userEmail?: string;
+}) {
+  try {
+    const db = getFirebaseFirestore();
+    const statsRef = doc(db, 'app_config', 'sponsor_ai_stats');
+    const nowIso = new Date().toISOString();
+    const logItem = {
+      id: `log_${Date.now()}`,
+      status: entry.status,
+      provider: entry.provider,
+      model: entry.model,
+      promptTokens: entry.promptTokens,
+      completionTokens: entry.completionTokens,
+      totalTokens: entry.totalTokens,
+      errorMessage: entry.errorMessage || '',
+      userEmail: entry.userEmail || '',
+      createdAt: nowIso,
+    };
+
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(statsRef);
+      const cur = snap.exists() ? (snap.data() as any) : {};
+      const prevLogs = Array.isArray(cur.recentLogs) ? cur.recentLogs : [];
+      const nextLogs = [logItem, ...prevLogs].slice(0, 25);
+
+      tx.set(
+        statsRef,
+        {
+          totalRequests: (Number(cur.totalRequests) || 0) + 1,
+          successCount: (Number(cur.successCount) || 0) + (entry.status === 'ok' ? 1 : 0),
+          errorCount: (Number(cur.errorCount) || 0) + (entry.status === 'error' ? 1 : 0),
+          promptTokens: (Number(cur.promptTokens) || 0) + entry.promptTokens,
+          completionTokens: (Number(cur.completionTokens) || 0) + entry.completionTokens,
+          totalTokens: (Number(cur.totalTokens) || 0) + entry.totalTokens,
+          lastStatus: entry.status,
+          lastError: entry.errorMessage || '',
+          lastProvider: entry.provider,
+          lastModel: entry.model,
+          lastUsedAt: nowIso,
+          recentLogs: nextLogs,
+        },
+        { merge: true }
+      );
+    });
+  } catch (err) {
+    console.warn('[SponsorAI] telemetry write error:', err);
+  }
+}
+
 export async function chatWithSponsorAiAsync(params: {
   history: AiChatMessage[];
   lang: 'ku' | 'ar' | 'en';
   aiProvider?: 'gemini' | 'openai';
   aiApiKey?: string;
   aiModel?: string;
+  userEmail?: string;
 }): Promise<AiChatTurnResult> {
-  const localFallback = buildLocalChatTurn(params.history, params.lang);
-  const apiKey = params.aiApiKey?.trim();
+  const localFallback: AiChatTurnResult = {
+    ...buildLocalChatTurn(params.history, params.lang),
+    source: 'local',
+  };
+
+  let apiKey = params.aiApiKey?.trim();
+  let cfgProvider = params.aiProvider;
+  let cfgModel = params.aiModel;
+
+  if (!apiKey) {
+    const live = await fetchLiveAiConfigFallback();
+    apiKey = live.aiApiKey;
+    if (!cfgProvider) cfgProvider = live.aiProvider;
+    if (!cfgModel) cfgModel = live.aiModel;
+  }
+
   if (!apiKey) return localFallback;
 
-  const provider = params.aiProvider || (apiKey.startsWith('sk-') ? 'openai' : 'gemini');
+  const provider = cfgProvider || (apiKey.startsWith('sk-') ? 'openai' : 'gemini');
   const langName = params.lang === 'ar' ? 'Arabic' : params.lang === 'en' ? 'English' : 'Kurdish Sorani';
 
   const systemInstruction = `You are a friendly, expert social media Ads strategist inside the Froshiar app (Iraq & Kurdistan).
@@ -703,9 +802,14 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
 
   try {
     let rawJsonText: string | undefined;
+    let modelUsed = cfgModel?.trim() || (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-3.5-flash-lite');
+    let promptTokens = 0;
+    let completionTokens = 0;
+    let totalTokens = 0;
+    let lastError = '';
 
     if (provider === 'openai') {
-      const model = params.aiModel?.trim() || 'gpt-4o-mini';
+      const model = modelUsed;
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -722,11 +826,28 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
           ],
         }),
       });
-      if (!res.ok) return localFallback;
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        lastError = `OpenAI HTTP ${res.status}: ${errText.slice(0, 180)}`;
+        recordAiTelemetry({
+          status: 'error',
+          provider,
+          model,
+          promptTokens: 0,
+          completionTokens: 0,
+          totalTokens: 0,
+          errorMessage: lastError,
+          userEmail: params.userEmail,
+        });
+        return localFallback;
+      }
       const json = await res.json();
       rawJsonText = json?.choices?.[0]?.message?.content;
+      promptTokens = Number(json?.usage?.prompt_tokens) || 0;
+      completionTokens = Number(json?.usage?.completion_tokens) || 0;
+      totalTokens = Number(json?.usage?.total_tokens) || promptTokens + completionTokens;
     } else {
-      const requestedModel = params.aiModel?.trim() || 'gemini-3.5-flash-lite';
+      const requestedModel = cfgModel?.trim() || 'gemini-3.5-flash-lite';
       const candidateModels = Array.from(
         new Set([requestedModel, 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3-flash-preview'])
       );
@@ -735,6 +856,7 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
         .join('\n');
 
       for (const model of candidateModels) {
+        modelUsed = model;
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
           {
@@ -757,14 +879,43 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
         if (res.ok) {
           const json = await res.json();
           rawJsonText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          promptTokens = Number(json?.usageMetadata?.promptTokenCount) || 0;
+          completionTokens = Number(json?.usageMetadata?.candidatesTokenCount) || 0;
+          totalTokens = Number(json?.usageMetadata?.totalTokenCount) || promptTokens + completionTokens;
           if (rawJsonText) break;
+        } else {
+          const errText = await res.text().catch(() => '');
+          lastError = `Gemini (${model}) HTTP ${res.status}: ${errText.slice(0, 180)}`;
         }
       }
     }
 
-    if (!rawJsonText) return localFallback;
+    if (!rawJsonText) {
+      recordAiTelemetry({
+        status: 'error',
+        provider,
+        model: modelUsed,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        errorMessage: lastError || 'Empty AI response',
+        userEmail: params.userEmail,
+      });
+      return localFallback;
+    }
+
     const cleaned = rawJsonText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
     const parsed = JSON.parse(cleaned);
+
+    recordAiTelemetry({
+      status: 'ok',
+      provider,
+      model: modelUsed,
+      promptTokens,
+      completionTokens,
+      totalTokens,
+      userEmail: params.userEmail,
+    });
 
     return {
       reply:
@@ -775,8 +926,20 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
         ? parsed.choices.filter((c: unknown) => typeof c === 'string').slice(0, 4)
         : localFallback.choices,
       plan: parsed.plan ? sanitizeAiPlan(parsed.plan, fallbackPlan) : null,
+      source: provider,
+      modelUsed,
     };
-  } catch {
+  } catch (err: any) {
+    recordAiTelemetry({
+      status: 'error',
+      provider,
+      model: cfgModel?.trim() || (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-3.5-flash-lite'),
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      errorMessage: err?.message ? String(err.message).slice(0, 180) : 'Network or JSON parse error',
+      userEmail: params.userEmail,
+    });
     return localFallback;
   }
 }

@@ -16,6 +16,10 @@ import {
   Eye,
   Loader2,
   X,
+  Sparkles,
+  Activity,
+  RotateCcw,
+  AlertTriangle,
 } from 'lucide-react';
 import { getClientFirestore } from '@/lib/firebase';
 import {
@@ -180,9 +184,50 @@ function cleanEmailDocId(email: string) {
   return email.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
 }
 
+interface AiLogEntry {
+  id: string;
+  status: 'ok' | 'error';
+  provider: 'gemini' | 'openai';
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  errorMessage?: string;
+  userEmail?: string;
+  createdAt: string;
+}
+
+interface AiStatsDoc {
+  totalRequests: number;
+  successCount: number;
+  errorCount: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  lastStatus?: 'ok' | 'error';
+  lastError?: string;
+  lastProvider?: string;
+  lastModel?: string;
+  lastUsedAt?: string;
+  recentLogs: AiLogEntry[];
+}
+
+const EMPTY_AI_STATS: AiStatsDoc = {
+  totalRequests: 0,
+  successCount: 0,
+  errorCount: 0,
+  promptTokens: 0,
+  completionTokens: 0,
+  totalTokens: 0,
+  recentLogs: [],
+};
+
 export default function SponsorManagement({ isDarkMode, language }: { isDarkMode: boolean; language: 'ku' | 'en' }) {
   const isKu = language === 'ku';
-  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'tutorials'>('topups');
+  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'tutorials' | 'ai'>('topups');
+  const [aiStats, setAiStats] = useState<AiStatsDoc>(EMPTY_AI_STATS);
+  const [testingAi, setTestingAi] = useState(false);
+  const [aiTestResult, setAiTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [topups, setTopups] = useState<TopUpItem[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
   const [settings, setSettings] = useState<SponsorSettings>(DEFAULT_SETTINGS);
@@ -238,10 +283,22 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
       setCampaigns(list);
     });
 
+    const u4 = onSnapshot(doc(db, 'app_config', 'sponsor_ai_stats'), (snap) => {
+      if (snap.exists()) {
+        const d = snap.data() as Partial<AiStatsDoc>;
+        setAiStats({
+          ...EMPTY_AI_STATS,
+          ...d,
+          recentLogs: Array.isArray(d.recentLogs) ? d.recentLogs : [],
+        });
+      }
+    });
+
     return () => {
       u1();
       u2();
       u3();
+      u4();
     };
   }, []);
 
@@ -358,6 +415,78 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
     setMsg(isKu ? 'ئامارەکانی کەمپەین نوێکرانەوە.' : 'Campaign metrics updated.');
   };
 
+  const handleTestAiConnection = async () => {
+    const key = settings.aiApiKey?.trim();
+    if (!key) {
+      setAiTestResult({
+        ok: false,
+        text: isKu ? 'تکایە سەرەتا API Key دابنێ.' : 'Please enter an API Key first.',
+      });
+      return;
+    }
+    setTestingAi(true);
+    setAiTestResult(null);
+    const t0 = Date.now();
+    try {
+      const provider = settings.aiProvider || (key.startsWith('sk-') ? 'openai' : 'gemini');
+      const model = settings.aiModel?.trim() || (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-3.5-flash-lite');
+
+      if (provider === 'openai') {
+        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+          body: JSON.stringify({
+            model,
+            max_tokens: 30,
+            messages: [{ role: 'user', content: 'Say OK in Kurdish Sorani' }],
+          }),
+        });
+        const j = await res.json();
+        if (!res.ok) {
+          setAiTestResult({ ok: false, text: `HTTP ${res.status}: ${j?.error?.message || 'Error'}` });
+        } else {
+          const ms = Date.now() - t0;
+          const toks = j?.usage?.total_tokens || 0;
+          setAiTestResult({
+            ok: true,
+            text: `${model} • ${ms}ms • ${toks} tokens: ${j?.choices?.[0]?.message?.content || 'OK'}`,
+          });
+        }
+      } else {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: 'بە کورتی بڵێ سڵاو و ئامادەم' }] }],
+            }),
+          }
+        );
+        const j = await res.json();
+        if (!res.ok) {
+          setAiTestResult({ ok: false, text: `HTTP ${res.status}: ${j?.error?.message || 'Error'}` });
+        } else {
+          const ms = Date.now() - t0;
+          const toks = j?.usageMetadata?.totalTokenCount || 0;
+          const reply = j?.candidates?.[0]?.content?.parts?.[0]?.text || 'OK';
+          setAiTestResult({ ok: true, text: `${model} • ${ms}ms • ${toks} tokens: ${reply}` });
+        }
+      }
+    } catch (e: any) {
+      setAiTestResult({ ok: false, text: e?.message || 'Network error' });
+    } finally {
+      setTestingAi(false);
+    }
+  };
+
+  const handleResetAiStats = async () => {
+    const db = getClientFirestore();
+    if (!db) return;
+    await setDoc(doc(db, 'app_config', 'sponsor_ai_stats'), EMPTY_AI_STATS);
+    setMsg(isKu ? 'ئامارەکانی AI سفر کرانەوە.' : 'AI stats reset.');
+  };
+
   const saveSettingsToFirestore = async (nextSettings: SponsorSettings) => {
     const db = getClientFirestore();
     if (!db) return;
@@ -450,6 +579,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
             { id: 'campaigns' as const, label: isKu ? `کەمپەینەکان (${pendingCampaignsCount})` : `Campaigns (${pendingCampaignsCount})`, icon: <Megaphone className="w-4 h-4" /> },
             { id: 'payments' as const, label: isKu ? 'پەیمێنت و کۆمیشن' : 'Payments & Commission', icon: <CreditCard className="w-4 h-4" /> },
             { id: 'tutorials' as const, label: isKu ? 'فێرکارییەکان' : 'Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
+            { id: 'ai' as const, label: isKu ? 'زیرەکی دەستکرد (AI)' : 'AI Monitor & API', icon: <Sparkles className="w-4 h-4" /> },
           ].map((t) => (
             <button
               key={t.id}
@@ -736,10 +866,126 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
             })}
           </div>
 
-          {/* AI Provider & API Key Settings */}
+          <button
+            onClick={() => saveSettingsToFirestore(settings)}
+            disabled={savingSettings}
+            className="px-5 py-3 rounded-2xl bg-emerald-500 text-slate-950 font-black text-sm flex items-center gap-2 cursor-pointer"
+          >
+            {savingSettings ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            <span>{isKu ? 'پاشەکەوتکردنی ڕێکخستنەکان' : 'Save Sponsor Settings'}</span>
+          </button>
+        </div>
+      )}
+
+      {/* TAB 5: AI MONITOR & API */}
+      {subTab === 'ai' && (
+        <div className="space-y-4">
+          {/* Live Status Banner + Test Button */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-purple-500/15 text-purple-400 flex items-center justify-center">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-black text-sm">
+                      {isKu ? 'دۆخی زیرەکی دەستکرد (AI Status)' : 'AI Live Status'}
+                    </h3>
+                    {!settings.aiApiKey?.trim() ? (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400">
+                        {isKu ? 'کلیل دانەنراوە' : 'No API Key'}
+                      </span>
+                    ) : aiStats.lastStatus === 'error' ? (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-400">
+                        {isKu ? 'کێشە هەیە' : 'Error'}
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400">
+                        {isKu ? 'چالاکە و ئامادەیە' : 'Active'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {(settings.aiProvider || 'gemini').toUpperCase()} • {settings.aiModel || 'gemini-3.5-flash-lite'}
+                    {aiStats.lastUsedAt ? ` • ${new Date(aiStats.lastUsedAt).toLocaleString()}` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleTestAiConnection}
+                  disabled={testingAi}
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  {testingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
+                  <span>{isKu ? 'تاقیکردنەوەی پەیوەندی' : 'Test AI'}</span>
+                </button>
+                <button
+                  onClick={handleResetAiStats}
+                  className="px-3 py-2 rounded-xl border border-slate-700/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{isKu ? 'سفرکردنەوە' : 'Reset'}</span>
+                </button>
+              </div>
+            </div>
+
+            {aiStats.lastStatus === 'error' && aiStats.lastError && (
+              <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{aiStats.lastError}</span>
+              </div>
+            )}
+
+            {aiTestResult && (
+              <div
+                className={`p-3 rounded-2xl border text-xs ${
+                  aiTestResult.ok
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                }`}
+              >
+                {aiTestResult.text}
+              </div>
+            )}
+          </div>
+
+          {/* Token & Usage KPIs */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className={`p-4 rounded-2xl border ${cardBg}`}>
+              <span className="text-xs text-slate-400 block">{isKu ? 'کۆی داواکارییەکان' : 'Total Requests'}</span>
+              <strong className="text-xl font-black mt-1 block">{aiStats.totalRequests.toLocaleString()}</strong>
+              <span className="text-[11px] text-emerald-400">
+                {aiStats.totalRequests > 0
+                  ? `${Math.round((aiStats.successCount / aiStats.totalRequests) * 100)}% ${isKu ? 'سەرکەوتوو' : 'success'}`
+                  : '—'}
+              </span>
+            </div>
+            <div className={`p-4 rounded-2xl border ${cardBg}`}>
+              <span className="text-xs text-slate-400 block">{isKu ? 'تۆکەنی هاتوو (Input)' : 'Prompt Tokens'}</span>
+              <strong className="text-xl font-black mt-1 block">{aiStats.promptTokens.toLocaleString()}</strong>
+              <span className="text-[11px] text-slate-400">{isKu ? 'پرسیاری بەکارهێنەر' : 'Input'}</span>
+            </div>
+            <div className={`p-4 rounded-2xl border ${cardBg}`}>
+              <span className="text-xs text-slate-400 block">{isKu ? 'تۆکەنی دەرچوو (Output)' : 'Output Tokens'}</span>
+              <strong className="text-xl font-black mt-1 block">{aiStats.completionTokens.toLocaleString()}</strong>
+              <span className="text-[11px] text-slate-400">{isKu ? 'وەڵامی AI' : 'Output'}</span>
+            </div>
+            <div className={`p-4 rounded-2xl border ${cardBg}`}>
+              <span className="text-xs text-slate-400 block">{isKu ? 'کۆی گشتی تۆکەنەکان' : 'Total Tokens'}</span>
+              <strong className="text-xl font-black text-purple-400 mt-1 block">{aiStats.totalTokens.toLocaleString()}</strong>
+              <span className="text-[11px] text-rose-400">
+                {aiStats.errorCount > 0 ? `${aiStats.errorCount} ${isKu ? 'هەڵە' : 'errors'}` : isKu ? 'بێ هەڵە' : '0 errors'}
+              </span>
+            </div>
+          </div>
+
+          {/* API Key & Model Config */}
           <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
             <h3 className="font-bold text-sm">
-              {isKu ? 'ڕێکخستنی زیرەکی دەستکرد (ChatGPT / Gemini API)' : 'AI Assistant API Settings (ChatGPT / Gemini)'}
+              {isKu ? 'ڕێکخستنی زیرەکی دەستکرد (ChatGPT / Gemini API)' : 'AI Provider & Model Settings'}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
@@ -797,16 +1043,62 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                 </select>
               </div>
             </div>
+
+            <button
+              onClick={() => saveSettingsToFirestore(settings)}
+              disabled={savingSettings}
+              className="px-5 py-2.5 rounded-2xl bg-emerald-500 text-slate-950 font-black text-sm flex items-center gap-2 cursor-pointer"
+            >
+              {savingSettings ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              <span>{isKu ? 'پاشەکەوتکردن' : 'Save AI Settings'}</span>
+            </button>
           </div>
 
-          <button
-            onClick={() => saveSettingsToFirestore(settings)}
-            disabled={savingSettings}
-            className="px-5 py-3 rounded-2xl bg-emerald-500 text-slate-950 font-black text-sm flex items-center gap-2 cursor-pointer"
-          >
-            {savingSettings ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>{isKu ? 'پاشەکەوتکردنی ڕێکخستنەکان' : 'Save Sponsor Settings'}</span>
-          </button>
+          {/* Recent Logs & Errors */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <h3 className="font-bold text-sm">
+              {isKu ? 'دوایین داواکاری و کێشەکان (Recent AI Logs)' : 'Recent AI Requests & Errors'}
+            </h3>
+            {aiStats.recentLogs.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                {isKu ? 'هێشتا هیچ داواکارییەک تۆمار نەکراوە.' : 'No AI requests logged yet.'}
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {aiStats.recentLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="p-3 rounded-2xl border border-slate-700/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            log.status === 'ok'
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : 'bg-rose-500/15 text-rose-400'
+                          }`}
+                        >
+                          {log.status === 'ok' ? (isKu ? 'سەرکەوتوو' : 'OK') : isKu ? 'هەڵە' : 'ERROR'}
+                        </span>
+                        <span className="font-bold">{log.model}</span>
+                        {log.userEmail && <span className="text-slate-400">{log.userEmail}</span>}
+                      </div>
+                      {log.errorMessage ? (
+                        <p className="text-rose-400 text-[11px]">{log.errorMessage}</p>
+                      ) : null}
+                    </div>
+                    <div className="text-slate-400 text-[11px] shrink-0 text-end">
+                      <div>
+                        {log.totalTokens} tokens ({log.promptTokens} in / {log.completionTokens} out)
+                      </div>
+                      <div>{new Date(log.createdAt).toLocaleString()}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

@@ -142,6 +142,7 @@ export default function SponsorAiAssistantScreen() {
         aiProvider: settings.aiProvider,
         aiApiKey: settings.aiApiKey,
         aiModel: settings.aiModel,
+        userEmail: user?.email || '',
       });
 
       const assistantMsg: AiChatMessage = {
@@ -150,6 +151,8 @@ export default function SponsorAiAssistantScreen() {
         text: turn.reply,
         choices: turn.choices,
         plan: turn.plan,
+        source: turn.source,
+        modelUsed: turn.modelUsed,
       };
       setMessages((prev) => [...prev, assistantMsg]);
       Haptics.selectionAsync().catch(() => {});
@@ -352,11 +355,28 @@ export default function SponsorAiAssistantScreen() {
                     ]}
                   >
                     {!isUser && (
-                      <View style={[styles.aiTag, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                        <Ionicons name="sparkles" size={13} color="#A855F7" />
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#A855F7' }}>
-                          Froshiar AI
-                        </Text>
+                      <View style={[styles.aiTag, { flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between' }]}>
+                        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 }}>
+                          <Ionicons name="sparkles" size={13} color="#A855F7" />
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#A855F7' }}>
+                            Froshiar AI
+                          </Text>
+                        </View>
+                        {msg.source && (
+                          <Text
+                            style={{
+                              fontSize: 9.5,
+                              fontWeight: '700',
+                              color: msg.source === 'local' ? '#F59E0B' : '#10B981',
+                            }}
+                          >
+                            {msg.source === 'gemini'
+                              ? 'Gemini Live'
+                              : msg.source === 'openai'
+                              ? 'ChatGPT Live'
+                              : 'Offline'}
+                          </Text>
+                        )}
                       </View>
                     )}
 
