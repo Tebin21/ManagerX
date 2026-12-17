@@ -19,6 +19,8 @@ interface SponsorState {
   topups: SponsorTopUp[];
   campaigns: SponsorCampaign[];
   isLoading: boolean;
+  draftTargetCities: string[];
+  setDraftTargetCities: (cities: string[]) => void;
   initForUser: (email: string | null | undefined) => () => void;
 }
 
@@ -42,6 +44,8 @@ export const useSponsorStore = create<SponsorState>((set) => ({
   topups: [],
   campaigns: [],
   isLoading: true,
+  draftTargetCities: ['erbil'],
+  setDraftTargetCities: (cities) => set({ draftTargetCities: cities }),
 
   initForUser: (email) => {
     const cleanEmail = (email || '').trim().toLowerCase();

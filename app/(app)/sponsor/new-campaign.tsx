@@ -16,7 +16,7 @@ import { Text } from '@/components/ui/AppText';
 import { AppHeader } from '@/components/common/AppHeader';
 import { PremiumCard } from '@/components/ui/PremiumCard';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
-import { CityPickerModal, getCityLabel } from '@/components/sponsor/CityPickerModal';
+import { getCityLabel } from '@/components/sponsor/CityPickerModal';
 import { AgeRangeSlider } from '@/components/sponsor/AgeRangeSlider';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useRTL } from '@/lib/rtl';
@@ -59,13 +59,12 @@ export default function NewSponsorCampaignScreen() {
 
   const user = useAuthStore((s) => s.user);
   const businessName = useBusinessStore((s) => s.name);
-  const { settings, wallet } = useSponsorStore();
+  const { settings, wallet, draftTargetCities: selectedCities } = useSponsorStore();
 
   const [platform, setPlatform] = useState<SponsorPlatform>('tiktok');
   const [objective, setObjective] = useState<SponsorObjective>('views');
   const [postUrl, setPostUrl] = useState('');
   const [sparkCode, setSparkCode] = useState('');
-  const [selectedCities, setSelectedCities] = useState<string[]>(['erbil']);
   const [minAge, setMinAge] = useState(18);
   const [maxAge, setMaxAge] = useState(45);
   const [ageSliderDragging, setAgeSliderDragging] = useState(false);
@@ -87,7 +86,6 @@ export default function NewSponsorCampaignScreen() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
-  const [cityPickerOpen, setCityPickerOpen] = useState(false);
 
   const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
   const budgetUSD = Math.max(0, parseFloat(budgetText) || 0);
@@ -408,7 +406,7 @@ export default function NewSponsorCampaignScreen() {
           </Text>
           <TouchableOpacity
             activeOpacity={0.82}
-            onPress={() => setCityPickerOpen(true)}
+            onPress={() => router.push('/(app)/sponsor/select-cities' as never)}
             style={[
               styles.citySelectorBtn,
               {
@@ -688,12 +686,6 @@ export default function NewSponsorCampaignScreen() {
       </ScrollView>
 
       <TopUpModal visible={topUpOpen} onClose={() => setTopUpOpen(false)} />
-      <CityPickerModal
-        visible={cityPickerOpen}
-        selectedCities={selectedCities}
-        onChange={setSelectedCities}
-        onClose={() => setCityPickerOpen(false)}
-      />
     </View>
   );
 }

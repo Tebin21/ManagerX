@@ -32,6 +32,7 @@ interface Props {
   selectedIds: string[];
   customPin: CustomMapPin | null;
   radiusKm: number; // 0 = Full City
+  height?: number;
   lang: string | null;
   centerTarget?: { lat: number; lng: number; zoom?: number } | null;
   onToggleCity: (cityId: string) => void;
@@ -138,6 +139,7 @@ export function InteractiveGoogleMap({
   selectedIds,
   customPin,
   radiusKm,
+  height = 245,
   lang,
   centerTarget,
   onToggleCity,
@@ -150,7 +152,7 @@ export function InteractiveGoogleMap({
   const [center, setCenter] = useState({ lat: 35.4, lng: 44.2 });
   const [zoom, setZoom] = useState(6);
   const [mapType, setMapType] = useState<'m' | 'y'>('m'); // 'm' = Google Roadmap, 'y' = Google Hybrid Satellite
-  const [size, setSize] = useState({ width: 320, height: 245 });
+  const [size, setSize] = useState({ width: 320, height });
   const [dragOffset, setDragOffset] = useState({ dx: 0, dy: 0 });
 
   // Sync external centerTarget when user taps a city preset
@@ -305,11 +307,16 @@ export function InteractiveGoogleMap({
     }
   }
 
+  const calcRadiusPx = (lat: number, km: number) => {
+    if (km <= 0) return 0;
+    const metersPerPx =
+      (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
+    return Math.max(16, Math.min(260, (km * 1000) / metersPerPx));
+  };
+
   const radiusPx = useMemo(() => {
     if (!customPin || radiusKm <= 0) return 0;
-    const metersPerPx =
-      (156543.03392 * Math.cos((customPin.lat * Math.PI) / 180)) / Math.pow(2, zoom);
-    return Math.max(14, Math.min(140, (radiusKm * 1000) / metersPerPx));
+    return calcRadiusPx(customPin.lat, radiusKm);
   }, [customPin, radiusKm, zoom]);
 
   return (
@@ -317,6 +324,7 @@ export function InteractiveGoogleMap({
       style={[
         styles.container,
         {
+          height,
           backgroundColor: isDark ? '#0B1324' : '#E2E8F0',
           borderColor: isDark ? '#334155' : '#CBD5E1',
         },
@@ -375,42 +383,62 @@ export function InteractiveGoogleMap({
         );
       })()}
 
-      {/* Selected City Pins Overlay (no overlapping text labels; Google Maps shows native labels) */}
+      {/* Selected City Pins & Meta-style Radius Circles */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         {cities.map((c) => {
-          const active = selectedIds.includes(c.id) || selectedIds.includes('all_iraq');
+          const directlySelected = selectedIds.includes(c.id);
+          const active = directlySelected || selectedIds.includes('all_iraq');
           if (!active) return null;
           const pos = latLngToWorldPx(c.lat, c.lng, zoom);
           const left = pos.x - topLeftX;
           const top = pos.y - topLeftY;
-          if (left < -40 || left > size.width + 40 || top < -40 || top > size.height + 40) {
+          if (left < -280 || left > size.width + 280 || top < -280 || top > size.height + 280) {
             return null;
           }
+          const cityRadiusPx = directlySelected
+            ? calcRadiusPx(c.lat, radiusKm > 0 ? radiusKm : 25)
+            : 0;
           return (
-            <View
-              key={c.id}
-              style={{
-                position: 'absolute',
-                left: left - 12,
-                top: top - 12,
-                width: 24,
-                height: 24,
-                borderRadius: 12,
-                backgroundColor: 'rgba(16, 185, 129, 0.24)',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
+            <React.Fragment key={c.id}>
+              {cityRadiusPx > 0 && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: left - cityRadiusPx,
+                    top: top - cityRadiusPx,
+                    width: cityRadiusPx * 2,
+                    height: cityRadiusPx * 2,
+                    borderRadius: cityRadiusPx,
+                    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                    borderWidth: 1.8,
+                    borderColor: '#10B981',
+                  }}
+                />
+              )}
               <View
-                style={[
-                  styles.pinDot,
-                  {
-                    backgroundColor: '#10B981',
-                    borderColor: '#FFFFFF',
-                  },
-                ]}
-              />
-            </View>
+                style={{
+                  position: 'absolute',
+                  left: left - 12,
+                  top: top - 12,
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  backgroundColor: 'rgba(16, 185, 129, 0.28)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <View
+                  style={[
+                    styles.pinDot,
+                    {
+                      backgroundColor: '#10B981',
+                      borderColor: '#FFFFFF',
+                    },
+                  ]}
+                />
+              </View>
+            </React.Fragment>
           );
         })}
 
