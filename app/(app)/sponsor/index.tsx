@@ -15,7 +15,6 @@ import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
 import { BexDreLogoButton } from '@/components/dashboard/BexDreLogoButton';
-import { DashboardQuickMenu } from '@/components/dashboard/DashboardQuickMenu';
 import { DashboardLiquidNav } from '@/components/dashboard/DashboardLiquidNav';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
 import { useAppTheme } from '@/contexts/ThemeContext';
@@ -30,7 +29,7 @@ import { fmtIQD } from '@/utils/formatters';
 export default function SponsorHubScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors, isDark } = useAppTheme();
+  const { colors, isDark, toggle } = useAppTheme();
   const { isRTL, textAlign } = useRTL();
   const { isTablet, isTabletLandscape, contentContainerStyle } = useResponsive();
   const lang = useLanguageStore((s) => s.language);
@@ -209,7 +208,30 @@ export default function SponsorHubScreen() {
           <BexDreLogoButton />
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <DashboardQuickMenu hideCurrency />
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                toggle();
+              }}
+              activeOpacity={0.7}
+              style={[
+                styles.settingsBtn,
+                {
+                  backgroundColor: colors.softBlue,
+                  borderColor: colors.primary + '1F',
+                  width: isTabletLandscape ? 60 : isTablet ? 52 : 44,
+                  height: isTabletLandscape ? 60 : isTablet ? 52 : 44,
+                  borderRadius: isTabletLandscape ? 20 : isTablet ? 16 : 14,
+                },
+              ]}
+              hitSlop={8}
+            >
+              <Ionicons
+                name={isDark ? 'sunny-outline' : 'moon-outline'}
+                size={isTabletLandscape ? 30 : isTablet ? 26 : 20}
+                color={colors.primary}
+              />
+            </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => router.push('/(app)/sponsor/settings' as never)}
