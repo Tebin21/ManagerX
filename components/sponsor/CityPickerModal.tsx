@@ -6,14 +6,16 @@ import {
   TextInput,
   ScrollView,
   StyleSheet,
-  Pressable,
-  GestureResponderEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Path, Circle, Line, Rect, G, Text as SvgText } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
+import {
+  InteractiveGoogleMap,
+  type CustomMapPin,
+  type MapCityPin,
+} from '@/components/sponsor/InteractiveGoogleMap';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useRTL } from '@/lib/rtl';
 import { useLanguageStore } from '@/store/languageStore';
@@ -24,32 +26,36 @@ export interface CityOption {
   ku: string;
   en: string;
   ar: string;
-  /** Coordinates on 300x260 SVG map (optional for non-pinned presets) */
-  mapX?: number;
-  mapY?: number;
+  lat?: number;
+  lng?: number;
 }
 
 export const SPONSOR_CITIES: CityOption[] = [
   { id: 'all_iraq', ku: 'هەموو عێراق', en: 'All Iraq', ar: 'كل العراق' },
-  { id: 'erbil', ku: 'هەولێر', en: 'Erbil', ar: 'أربيل', mapX: 138, mapY: 62 },
-  { id: 'sulaymaniyah', ku: 'سلێمانی', en: 'Sulaymaniyah', ar: 'السليمانية', mapX: 176, mapY: 88 },
-  { id: 'duhok', ku: 'دهۆک', en: 'Duhok', ar: 'دهوك', mapX: 108, mapY: 36 },
-  { id: 'halabja', ku: 'هەڵەبجە', en: 'Halabja', ar: 'حلبجة', mapX: 194, mapY: 102 },
-  { id: 'kirkuk', ku: 'کەرکوک', en: 'Kirkuk', ar: 'كركوك', mapX: 146, mapY: 96 },
-  { id: 'zakho', ku: 'زاخۆ', en: 'Zakho', ar: 'زاخو', mapX: 92, mapY: 26 },
-  { id: 'soran', ku: 'سۆران', en: 'Soran', ar: 'سوران', mapX: 158, mapY: 46 },
-  { id: 'ranya', ku: 'ڕانیە', en: 'Ranya', ar: 'رانية', mapX: 168, mapY: 68 },
-  { id: 'kalar', ku: 'کەلار', en: 'Kalar', ar: 'كلار', mapX: 172, mapY: 118 },
-  { id: 'chamchamal', ku: 'چەمچەماڵ', en: 'Chamchamal', ar: 'جمجمال', mapX: 160, mapY: 94 },
-  { id: 'akre', ku: 'ئاکرێ', en: 'Akre', ar: 'عقرة', mapX: 126, mapY: 44 },
-  { id: 'mosul', ku: 'مووسڵ', en: 'Mosul', ar: 'الموصل', mapX: 106, mapY: 64 },
-  { id: 'baghdad', ku: 'بەغدا', en: 'Baghdad', ar: 'بغداد', mapX: 150, mapY: 154 },
-  { id: 'karbala', ku: 'کەربەلا', en: 'Karbala', ar: 'كربلاء', mapX: 138, mapY: 174 },
-  { id: 'najaf', ku: 'نەجەف', en: 'Najaf', ar: 'النجف', mapX: 142, mapY: 190 },
-  { id: 'basra', ku: 'بەسڕە', en: 'Basra', ar: 'البصرة', mapX: 218, mapY: 226 },
+  { id: 'erbil', ku: 'هەولێر', en: 'Erbil', ar: 'أربيل', lat: 36.1911, lng: 44.0092 },
+  { id: 'sulaymaniyah', ku: 'سلێمانی', en: 'Sulaymaniyah', ar: 'السليمانية', lat: 35.5613, lng: 45.4304 },
+  { id: 'duhok', ku: 'دهۆک', en: 'Duhok', ar: 'دهوك', lat: 36.8669, lng: 42.9885 },
+  { id: 'halabja', ku: 'هەڵەبجە', en: 'Halabja', ar: 'حلبجة', lat: 35.1778, lng: 45.9861 },
+  { id: 'kirkuk', ku: 'کەرکوک', en: 'Kirkuk', ar: 'كركوك', lat: 35.4681, lng: 44.3922 },
+  { id: 'zakho', ku: 'زاخۆ', en: 'Zakho', ar: 'زاخو', lat: 37.1487, lng: 42.6859 },
+  { id: 'soran', ku: 'سۆران', en: 'Soran', ar: 'سوران', lat: 36.6536, lng: 44.5441 },
+  { id: 'ranya', ku: 'ڕانیە', en: 'Ranya', ar: 'رانية', lat: 36.2551, lng: 44.8824 },
+  { id: 'kalar', ku: 'کەلار', en: 'Kalar', ar: 'كلار', lat: 34.629, lng: 45.322 },
+  { id: 'chamchamal', ku: 'چەمچەماڵ', en: 'Chamchamal', ar: 'جمجمال', lat: 35.5356, lng: 44.8342 },
+  { id: 'akre', ku: 'ئاکرێ', en: 'Akre', ar: 'عقرة', lat: 36.7414, lng: 43.8933 },
+  { id: 'mosul', ku: 'مووسڵ', en: 'Mosul', ar: 'الموصل', lat: 36.3489, lng: 43.1577 },
+  { id: 'baghdad', ku: 'بەغدا', en: 'Baghdad', ar: 'بغداد', lat: 33.3152, lng: 44.3661 },
+  { id: 'karbala', ku: 'کەربەلا', en: 'Karbala', ar: 'كربلاء', lat: 32.616, lng: 44.0249 },
+  { id: 'najaf', ku: 'نەجەف', en: 'Najaf', ar: 'النجف', lat: 32.0, lng: 44.336 },
+  { id: 'basra', ku: 'بەسڕە', en: 'Basra', ar: 'البصرة', lat: 30.5085, lng: 47.7804 },
 ];
 
-const RADIUS_OPTIONS = ['10 km', '25 km', '50 km', 'Full City'];
+const RADIUS_OPTIONS = [
+  { km: 10, label: '10 km' },
+  { km: 25, label: '25 km' },
+  { km: 50, label: '50 km' },
+  { km: 0, label: 'Full City' },
+];
 
 export function getCityLabel(id: string, lang: string | null): string {
   const found = SPONSOR_CITIES.find((c) => c.id === id);
@@ -74,9 +80,10 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
   const isAr = lang === 'ar';
 
   const [search, setSearch] = useState('');
-  const [mapLayout, setMapLayout] = useState({ width: 300, height: 220 });
-  const [customPin, setCustomPin] = useState<{ x: number; y: number; nearest: CityOption } | null>(null);
-  const [radius, setRadius] = useState<string>('25 km');
+  const [customPin, setCustomPin] = useState<CustomMapPin | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number>(25);
+  const [mapInteracting, setMapInteracting] = useState(false);
+  const [centerTarget, setCenterTarget] = useState<{ lat: number; lng: number; zoom?: number } | null>(null);
 
   const filteredCities = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -90,8 +97,26 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
     );
   }, [search]);
 
+  const mapPins: MapCityPin[] = useMemo(
+    () =>
+      SPONSOR_CITIES.filter((c) => c.lat !== undefined && c.lng !== undefined).map((c) => ({
+        id: c.id,
+        label: isAr ? c.ar : isKu ? c.ku : c.en,
+        lat: c.lat as number,
+        lng: c.lng as number,
+      })),
+    [isAr, isKu]
+  );
+
   const toggleCity = (cityId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const cityObj = SPONSOR_CITIES.find((c) => c.id === cityId);
+    if (cityObj?.lat && cityObj?.lng) {
+      setCenterTarget({ lat: cityObj.lat, lng: cityObj.lng, zoom: 9 });
+    } else if (cityId === 'all_iraq') {
+      setCenterTarget({ lat: 33.8, lng: 44.3, zoom: 5 });
+    }
+
     if (cityId === 'all_iraq') {
       onChange(['all_iraq']);
       return;
@@ -116,45 +141,16 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
     setSearch('');
   };
 
-  const handleMapTap = (e: GestureResponderEvent) => {
-    if (mapLayout.width <= 0 || mapLayout.height <= 0) return;
-    const { locationX, locationY } = e.nativeEvent;
-    const svgX = (locationX / mapLayout.width) * 300;
-    const svgY = (locationY / mapLayout.height) * 250;
-
-    // Find nearest pinned city
-    const pinned = SPONSOR_CITIES.filter((c) => c.mapX !== undefined && c.mapY !== undefined);
-    let nearest = pinned[0];
-    let bestDist = Infinity;
-    for (const c of pinned) {
-      const dx = (c.mapX || 0) - svgX;
-      const dy = (c.mapY || 0) - svgY;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d < bestDist) {
-        bestDist = d;
-        nearest = c;
-      }
-    }
-
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setCustomPin({ x: svgX, y: svgY, nearest });
-  };
-
   const applyMapPin = () => {
     if (!customPin) return;
     const cityName = getCityLabel(customPin.nearest.id, lang);
-    const tag = radius === 'Full City' ? customPin.nearest.id : `${cityName} (${radius})`;
+    const tag = radiusKm === 0 ? customPin.nearest.id : `${cityName} (${radiusKm} km)`;
     const withoutAll = selectedCities.filter((c) => c !== 'all_iraq');
     if (!withoutAll.includes(tag)) {
       onChange([...withoutAll, tag]);
     }
     setCustomPin(null);
   };
-
-  const pinnedCities = useMemo(
-    () => SPONSOR_CITIES.filter((c) => c.mapX !== undefined && c.mapY !== undefined),
-    []
-  );
 
   const hasExactPresetMatch = filteredCities.some(
     (c) =>
@@ -188,7 +184,7 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
                 {isAr ? 'تحديد المدن والموقع' : isKu ? 'دیاریکردنی شار و شوێن' : 'Select Cities & Map'}
               </Text>
               <Text style={[{ fontSize: 12, color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                {isKu ? 'لە نەخشەکە دەستنیشان بکە یان گەڕان بکە' : 'Search or pick directly on the map'}
+                {isKu ? 'لە Google Maps زووم بکە یان گەڕان بکە' : 'Zoom & pan Google Maps or search below'}
               </Text>
             </View>
             <TouchableOpacity
@@ -199,7 +195,11 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16, gap: 14 }}>
+          <ScrollView
+            scrollEnabled={!mapInteracting}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 16, gap: 14 }}
+          >
             {/* Search Box */}
             <View
               style={[
@@ -246,13 +246,13 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
               </TouchableOpacity>
             )}
 
-            {/* Interactive SVG Map */}
+            {/* Real Google Maps Tile Interactive Map */}
             <View
               style={[
                 styles.mapCard,
                 {
-                  backgroundColor: isDark ? '#0B1324' : '#EEF2FF',
-                  borderColor: isDark ? '#1E293B' : '#C7D2FE',
+                  backgroundColor: isDark ? '#0B1324' : '#F8FAFC',
+                  borderColor: isDark ? '#1E293B' : '#E2E8F0',
                 },
               ]}
             >
@@ -260,7 +260,7 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
                 <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name="map" size={15} color={colors.primary} />
                   <Text style={[{ fontSize: 12, fontWeight: '800', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                    {isKu ? 'نەخشەی ئامانج (کرتە لە شوێنەکە بکە)' : 'Interactive Map (Tap to pin)'}
+                    {isKu ? 'نەخشەی گۆگڵ · زووم و پین بکە' : 'Google Maps · Zoom & Pin'}
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => toggleCity('all_iraq')}>
@@ -270,116 +270,24 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
                 </TouchableOpacity>
               </View>
 
-              <Pressable
-                onPress={handleMapTap}
-                onLayout={(ev) => {
-                  const { width, height } = ev.nativeEvent.layout;
-                  setMapLayout({ width, height });
-                }}
-                style={styles.svgWrap}
-              >
-                <Svg width="100%" height={220} viewBox="0 0 300 250">
-                  {/* Subtle Map Grid */}
-                  {[50, 100, 150, 200, 250].map((x) => (
-                    <Line
-                      key={`vx-${x}`}
-                      x1={x}
-                      y1={0}
-                      x2={x}
-                      y2={250}
-                      stroke={isDark ? '#1E293B' : '#CBD5E1'}
-                      strokeWidth={0.6}
-                      strokeDasharray="3,3"
-                    />
-                  ))}
-                  {[50, 100, 150, 200].map((y) => (
-                    <Line
-                      key={`hy-${y}`}
-                      x1={0}
-                      y1={y}
-                      x2={300}
-                      y2={y}
-                      stroke={isDark ? '#1E293B' : '#CBD5E1'}
-                      strokeWidth={0.6}
-                      strokeDasharray="3,3"
-                    />
-                  ))}
-
-                  {/* Iraq & Kurdistan Geographic Silhouette */}
-                  <Path
-                    d="M84,22 L120,18 L158,28 L188,52 L202,94 L188,124 L198,162 L236,214 L224,238 L178,228 L136,218 L92,188 L56,144 L66,102 L80,58 Z"
-                    fill={isDark ? '#17233B' : '#FFFFFF'}
-                    stroke={isDark ? '#334155' : '#94A3B8'}
-                    strokeWidth={1.6}
-                  />
-
-                  {/* Kurdistan Region subtle highlight */}
-                  <Path
-                    d="M84,22 L120,18 L158,28 L188,52 L202,94 L180,118 L142,102 L114,68 L80,58 Z"
-                    fill={isDark ? '#D4AF3718' : '#D4AF3722'}
-                    stroke="#D4AF3766"
-                    strokeWidth={1}
-                  />
-
-                  {/* City Pins */}
-                  {pinnedCities.map((c) => {
-                    const active = selectedCities.includes(c.id) || selectedCities.includes('all_iraq');
-                    const x = c.mapX || 0;
-                    const y = c.mapY || 0;
-                    const showLabel = ['erbil', 'sulaymaniyah', 'duhok', 'kirkuk', 'baghdad', 'mosul', 'basra', 'halabja'].includes(c.id);
-                    return (
-                      <G
-                        key={c.id}
-                        onPress={() => toggleCity(c.id)}
-                      >
-                        {active && (
-                          <Circle
-                            cx={x}
-                            cy={y}
-                            r={10}
-                            fill={`${colors.primary}33`}
-                          />
-                        )}
-                        <Circle
-                          cx={x}
-                          cy={y}
-                          r={active ? 5 : 3.6}
-                          fill={active ? colors.primary : (isDark ? '#64748B' : '#475569')}
-                          stroke={isDark ? '#0F172A' : '#FFFFFF'}
-                          strokeWidth={1.2}
-                        />
-                        {showLabel && (
-                          <SvgText
-                            x={x}
-                            y={y - 8}
-                            fontSize={8.5}
-                            fontWeight="700"
-                            fill={active ? colors.primary : (isDark ? '#CBD5E1' : '#334155')}
-                            textAnchor="middle"
-                          >
-                            {getCityLabel(c.id, lang)}
-                          </SvgText>
-                        )}
-                      </G>
-                    );
-                  })}
-
-                  {/* Custom Dropped Pin */}
-                  {customPin && (
-                    <G>
-                      <Circle cx={customPin.x} cy={customPin.y} r={18} fill="#10B98126" stroke="#10B981" strokeWidth={1.2} strokeDasharray="3,2" />
-                      <Circle cx={customPin.x} cy={customPin.y} r={5.5} fill="#10B981" stroke="#FFFFFF" strokeWidth={1.5} />
-                    </G>
-                  )}
-                </Svg>
-              </Pressable>
+              <InteractiveGoogleMap
+                cities={mapPins}
+                selectedIds={selectedCities}
+                customPin={customPin}
+                radiusKm={radiusKm}
+                lang={lang}
+                centerTarget={centerTarget}
+                onToggleCity={toggleCity}
+                onDropCustomPin={setCustomPin}
+                onInteractionChange={setMapInteracting}
+              />
 
               {/* Radius Picker when user taps on map */}
               {customPin && (
                 <View style={[styles.pinBanner, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: '#10B981' }]}>
                   <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Text style={[{ fontSize: 12.5, fontWeight: '800', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                      📍 {getCityLabel(customPin.nearest.id, lang)}
+                      📍 {getCityLabel(customPin.nearest.id, lang)} ({customPin.lat.toFixed(2)}, {customPin.lng.toFixed(2)})
                     </Text>
                     <TouchableOpacity onPress={applyMapPin} style={[styles.pinConfirmBtn, { backgroundColor: '#10B981' }]}>
                       <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
@@ -389,11 +297,11 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
                   </View>
                   <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 6, marginTop: 8 }}>
                     {RADIUS_OPTIONS.map((r) => {
-                      const act = radius === r;
+                      const act = radiusKm === r.km;
                       return (
                         <TouchableOpacity
-                          key={r}
-                          onPress={() => setRadius(r)}
+                          key={r.label}
+                          onPress={() => setRadiusKm(r.km)}
                           style={[
                             styles.radiusChip,
                             {
@@ -403,7 +311,7 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
                           ]}
                         >
                           <Text style={{ fontSize: 11, fontWeight: '700', color: act ? '#10B981' : colors.gray500 }}>
-                            {r === 'Full City' ? (isKu ? 'هەموو شار' : 'Full') : r}
+                            {r.km === 0 ? (isKu ? 'هەموو شار' : 'Full') : r.label}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -474,7 +382,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    maxHeight: '90%',
+    maxHeight: '92%',
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     borderWidth: 1,
@@ -519,14 +427,8 @@ const styles = StyleSheet.create({
   mapTopBar: {
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
     paddingHorizontal: 4,
-  },
-  svgWrap: {
-    width: '100%',
-    height: 220,
-    borderRadius: 12,
-    overflow: 'hidden',
   },
   pinBanner: {
     marginTop: 8,
