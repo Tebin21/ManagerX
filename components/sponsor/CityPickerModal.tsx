@@ -171,7 +171,7 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
     if (cityObj?.lat && cityObj?.lng) {
       setCenterTarget({ lat: cityObj.lat, lng: cityObj.lng, zoom: 9 });
     } else if (cityId === 'all_iraq') {
-      setCenterTarget({ lat: 33.8, lng: 44.3, zoom: 5 });
+      setCenterTarget({ lat: 33.4, lng: 43.9, zoom: 6 });
     }
 
     if (cityId === 'all_iraq') {

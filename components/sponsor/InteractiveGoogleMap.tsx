@@ -8,6 +8,7 @@ import {
   GestureResponderEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
@@ -39,8 +40,68 @@ interface Props {
 }
 
 const TILE_SIZE = 256;
-const MIN_ZOOM = 5;
+const MIN_ZOOM = 6;
 const MAX_ZOOM = 16;
+
+const IRAQ_BOUNDS = {
+  minLat: 29.2,
+  maxLat: 37.35,
+  minLng: 39.2,
+  maxLng: 48.6,
+};
+
+// Geographic outline of Iraq [lat, lng] to mask neighboring countries
+const IRAQ_BORDER_COORDS: Array<[number, number]> = [
+  [37.11, 42.36],
+  [37.34, 43.0],
+  [37.3, 44.0],
+  [37.15, 44.78],
+  [36.68, 45.05],
+  [36.05, 45.35],
+  [35.42, 46.08],
+  [34.95, 46.15],
+  [34.4, 45.55],
+  [33.85, 45.45],
+  [33.15, 46.1],
+  [32.55, 46.65],
+  [31.85, 47.4],
+  [31.05, 47.72],
+  [30.45, 48.08],
+  [29.97, 48.46],
+  [29.98, 47.92],
+  [30.08, 47.55],
+  [29.1, 46.55],
+  [29.1, 44.7],
+  [29.8, 43.1],
+  [30.55, 41.8],
+  [31.4, 40.3],
+  [32.2, 39.2],
+  [32.75, 38.8],
+  [33.38, 38.79],
+  [34.35, 40.98],
+  [35.1, 41.2],
+  [36.05, 41.28],
+  [36.75, 42.08],
+];
+
+function clampIraqCenter(lat: number, lng: number) {
+  return {
+    lat: Math.max(IRAQ_BOUNDS.minLat, Math.min(IRAQ_BOUNDS.maxLat, lat)),
+    lng: Math.max(IRAQ_BOUNDS.minLng, Math.min(IRAQ_BOUNDS.maxLng, lng)),
+  };
+}
+
+function isPointInIraq(lat: number, lng: number): boolean {
+  let inside = false;
+  for (let i = 0, j = IRAQ_BORDER_COORDS.length - 1; i < IRAQ_BORDER_COORDS.length; j = i++) {
+    const [yi, xi] = IRAQ_BORDER_COORDS[i];
+    const [yj, xj] = IRAQ_BORDER_COORDS[j];
+    const intersect =
+      yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
 
 function latLngToWorldPx(lat: number, lng: number, zoom: number) {
   const scale = Math.pow(2, zoom) * TILE_SIZE;
@@ -85,8 +146,8 @@ export function InteractiveGoogleMap({
 }: Props) {
   const { colors, isDark } = useAppTheme();
 
-  // Default centered on Kurdistan / Northern Iraq
-  const [center, setCenter] = useState({ lat: 35.8, lng: 44.2 });
+  // Default centered on Kurdistan / Northern Iraq within Iraq bounds
+  const [center, setCenter] = useState({ lat: 35.4, lng: 44.2 });
   const [zoom, setZoom] = useState(6);
   const [mapType, setMapType] = useState<'m' | 'y'>('m'); // 'm' = Google Roadmap, 'y' = Google Hybrid Satellite
   const [size, setSize] = useState({ width: 320, height: 245 });
@@ -98,8 +159,8 @@ export function InteractiveGoogleMap({
     const key = `${centerTarget.lat},${centerTarget.lng},${centerTarget.zoom ?? ''}`;
     if (key !== lastTargetRef.current) {
       lastTargetRef.current = key;
-      setCenter({ lat: centerTarget.lat, lng: centerTarget.lng });
-      if (centerTarget.zoom) setZoom(centerTarget.zoom);
+      setCenter(clampIraqCenter(centerTarget.lat, centerTarget.lng));
+      if (centerTarget.zoom) setZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, centerTarget.zoom)));
     }
   }
 
@@ -147,7 +208,7 @@ export function InteractiveGoogleMap({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     if (tappedCity) {
       onToggleCity(tappedCity.id);
-    } else if (nearestCity) {
+    } else if (nearestCity && isPointInIraq(lat, lng)) {
       onDropCustomPin({ lat, lng, nearest: nearestCity });
     }
   };
@@ -188,7 +249,12 @@ export function InteractiveGoogleMap({
           if (Math.abs(gesture.dx) > 4 || Math.abs(gesture.dy) > 4) {
             movedRef.current = true;
           }
-          setDragOffset({ dx: gesture.dx, dy: gesture.dy });
+          const curZoom = zoomRef.current;
+          const cPx = latLngToWorldPx(centerRef.current.lat, centerRef.current.lng, curZoom);
+          const candidate = worldPxToLatLng(cPx.x - gesture.dx, cPx.y - gesture.dy, curZoom);
+          const clamped = clampIraqCenter(candidate.lat, candidate.lng);
+          const clampedPx = latLngToWorldPx(clamped.lat, clamped.lng, curZoom);
+          setDragOffset({ dx: cPx.x - clampedPx.x, dy: cPx.y - clampedPx.y });
         },
         onPanResponderRelease: (evt, gesture) => {
           onInteractionChange?.(false);
@@ -203,10 +269,7 @@ export function InteractiveGoogleMap({
           const curZoom = zoomRef.current;
           const cPx = latLngToWorldPx(centerRef.current.lat, centerRef.current.lng, curZoom);
           const nextLatLng = worldPxToLatLng(cPx.x - gesture.dx, cPx.y - gesture.dy, curZoom);
-          setCenter({
-            lat: Math.max(-80, Math.min(80, nextLatLng.lat)),
-            lng: nextLatLng.lng,
-          });
+          setCenter(clampIraqCenter(nextLatLng.lat, nextLatLng.lng));
           setDragOffset({ dx: 0, dy: 0 });
         },
         onPanResponderTerminate: () => {
@@ -281,6 +344,36 @@ export function InteractiveGoogleMap({
           />
         ))}
       </View>
+
+      {/* Mask neighboring countries outside Iraq's border */}
+      {(() => {
+        const iraqPts = IRAQ_BORDER_COORDS.map(([lat, lng]) => {
+          const p = latLngToWorldPx(lat, lng, zoom);
+          return `${(p.x - topLeftX).toFixed(1)},${(p.y - topLeftY).toFixed(1)}`;
+        });
+        const outerRect = `M0,0 H${size.width} V${size.height} H0 Z`;
+        const iraqPath = `M${iraqPts[0]} L${iraqPts.slice(1).join(' L')} Z`;
+        return (
+          <Svg
+            width={size.width}
+            height={size.height}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          >
+            <Path
+              d={`${outerRect} ${iraqPath}`}
+              fill={isDark ? '#0B1324' : '#E2E8F0'}
+              fillRule="evenodd"
+            />
+            <Path
+              d={iraqPath}
+              fill="none"
+              stroke={colors.primary}
+              strokeWidth={1.6}
+            />
+          </Svg>
+        );
+      })()}
 
       {/* Selected City Pins Overlay (no overlapping text labels; Google Maps shows native labels) */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -374,7 +467,7 @@ export function InteractiveGoogleMap({
           activeOpacity={0.85}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-            setCenter({ lat: 35.8, lng: 44.2 });
+            setCenter({ lat: 33.4, lng: 43.9 });
             setZoom(6);
           }}
           style={[styles.ctrlBtn, { backgroundColor: isDark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.92)' }]}
