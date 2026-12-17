@@ -8,10 +8,10 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
-import { AppHeader } from '@/components/common/AppHeader';
 import { DashboardLiquidNav } from '@/components/dashboard/DashboardLiquidNav';
 import { PremiumCard } from '@/components/ui/PremiumCard';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
@@ -26,6 +26,7 @@ import { fmtIQD } from '@/utils/formatters';
 
 export default function SponsorHubScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors, isDark } = useAppTheme();
   const { isRTL, textAlign } = useRTL();
   const { isTablet, isTabletLandscape, contentContainerStyle } = useResponsive();
@@ -111,14 +112,13 @@ export default function SponsorHubScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
-      <AppHeader
-        title={isAr ? 'السبونسر والإعلانات' : isKu ? 'سپۆنسەر و ڕیکلام' : 'Sponsor & Ads'}
-        showBack={false}
-      />
-
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollBody, isTablet && contentContainerStyle]}
+        contentContainerStyle={[
+          styles.scrollBody,
+          { paddingTop: Math.max(insets.top, 12) + 12 },
+          isTablet && contentContainerStyle,
+        ]}
       >
         {/* Top Wallet & Balance Banner */}
         <LinearGradient
