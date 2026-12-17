@@ -331,11 +331,13 @@ export function InteractiveGoogleMap({
   for (let tx = minTx; tx <= maxTx; tx++) {
     const wrappedTx = ((tx % maxTileIdx) + maxTileIdx) % maxTileIdx;
     for (let ty = minTy; ty <= maxTy; ty++) {
-      // 100% label-free HD tiles (Carto Voyager No-Labels / Google Satellite) so only our Bahij Janna labels show
+      // 100% free, zero-API-key, label-free tiles (ArcGIS Light/Dark Gray Base + Google Satellite)
       const url =
         mapType === 'y'
           ? `https://mt1.google.com/vt/lyrs=s&x=${wrappedTx}&y=${ty}&z=${zoom}&scale=2`
-          : `https://basemaps.cartocdn.com/rastertiles/voyager_nolabels/${zoom}/${wrappedTx}/${ty}@2x.png`;
+          : isDark
+            ? `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${zoom}/${ty}/${wrappedTx}`
+            : `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${zoom}/${ty}/${wrappedTx}`;
       tiles.push({
         key: `${zoom}-${tx}-${ty}-${mapType}`,
         left: tx * TILE_SIZE - topLeftX,
@@ -458,13 +460,13 @@ export function InteractiveGoogleMap({
                     fontWeight: lbl.tier === 1 ? '800' : '600',
                     color: isSelected
                       ? '#10B981'
-                      : mapType === 'y'
+                      : mapType === 'y' || isDark
                         ? '#FFFFFF'
                         : lbl.tier === 1
                           ? '#0F172A'
                           : '#334155',
                     textShadowColor:
-                      mapType === 'y' ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
+                      mapType === 'y' || isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
                     textShadowOffset: { width: 0, height: 0 },
                     textShadowRadius: 3,
                     textAlign: 'center',
@@ -507,9 +509,9 @@ export function InteractiveGoogleMap({
                     {
                       fontSize: dynSize,
                       fontWeight: '600',
-                      color: mapType === 'y' ? '#E2E8F0' : '#475569',
+                      color: mapType === 'y' || isDark ? '#E2E8F0' : '#475569',
                       textShadowColor:
-                        mapType === 'y' ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
+                        mapType === 'y' || isDark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
                       textShadowOffset: { width: 0, height: 0 },
                       textShadowRadius: 3,
                       textAlign: 'center',
