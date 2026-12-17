@@ -90,11 +90,16 @@ export function cleanEmailDocId(email: string): string {
   return email.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
 }
 
-export function calculateSponsorFee(budgetUSD: number, settings: SponsorSettings): number {
+export function getSponsorFeePercent(budgetUSD: number): number {
+  if (!Number.isFinite(budgetUSD) || budgetUSD <= 0) return 25;
+  return budgetUSD >= 50 ? 20 : 25;
+}
+
+export function calculateSponsorFee(budgetUSD: number, _settings?: SponsorSettings): number {
   if (!Number.isFinite(budgetUSD) || budgetUSD <= 0) return 0;
-  const pctFee = (budgetUSD * (settings.commissionPercent ?? 10)) / 100;
-  const minFee = settings.minFeeUSD ?? 3;
-  return Number(Math.max(minFee, pctFee).toFixed(2));
+  // $2.5 per $10 (25%) below $50; automatic discount to 20% at $50+ ($10 for $50, $20 for $100)
+  const pct = getSponsorFeePercent(budgetUSD);
+  return Number(((budgetUSD * pct) / 100).toFixed(2));
 }
 
 export function mergeSponsorSettings(raw?: Partial<SponsorSettings> | null): SponsorSettings {

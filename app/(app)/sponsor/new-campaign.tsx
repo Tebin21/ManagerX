@@ -25,7 +25,7 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useAuthStore } from '@/store/authStore';
 import { useBusinessStore } from '@/store/businessStore';
 import { useSponsorStore } from '@/store/sponsorStore';
-import { calculateSponsorFee, submitSponsorCampaign } from '@/lib/sponsor/sponsorService';
+import { calculateSponsorFee, getSponsorFeePercent, submitSponsorCampaign } from '@/lib/sponsor/sponsorService';
 import type { SponsorObjective, SponsorPlatform } from '@/lib/sponsor/types';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 import { fmtIQD } from '@/utils/formatters';
@@ -88,6 +88,7 @@ export default function NewSponsorCampaignScreen() {
 
   const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
   const budgetUSD = Math.max(0, parseFloat(budgetText) || 0);
+  const feePercent = getSponsorFeePercent(budgetUSD);
   const feeUSD = useMemo(() => calculateSponsorFee(budgetUSD, settings), [budgetUSD, settings]);
   const totalUSD = Number((budgetUSD + feeUSD).toFixed(2));
   const totalIQD = Math.round(totalUSD * rate);
@@ -638,9 +639,18 @@ export default function NewSponsorCampaignScreen() {
             <Text style={{ color: colors.black, fontWeight: '700' }}>${budgetUSD.toFixed(2)}</Text>
           </View>
           <View style={[styles.sumRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            <Text style={{ color: colors.gray500, fontSize: 13 }}>
-              {isKu ? `کرێی خزمەتگوزاری (${settings.commissionPercent}%)` : `Service Fee (${settings.commissionPercent}%)`}
-            </Text>
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={{ color: colors.gray500, fontSize: 13 }}>
+                {isKu ? `کرێی خزمەتگوزاری (${feePercent}%)` : `Service Fee (${feePercent}%)`}
+              </Text>
+              {budgetUSD >= 50 && (
+                <View style={{ backgroundColor: '#10B98122', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={[{ fontSize: 10.5, fontWeight: '800', color: '#10B981' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                    {isAr ? 'خصم' : isKu ? 'داشکاندن' : 'Discount'}
+                  </Text>
+                </View>
+              )}
+            </View>
             <Text style={{ color: colors.black, fontWeight: '700' }}>${feeUSD.toFixed(2)}</Text>
           </View>
           <View style={[styles.sumRow, { flexDirection: isRTL ? 'row-reverse' : 'row', borderTopWidth: 1, borderTopColor: colors.gray200, paddingTop: 10, marginTop: 6 }]}>
