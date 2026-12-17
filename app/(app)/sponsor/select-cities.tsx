@@ -49,9 +49,7 @@ export default function SelectCitiesScreen() {
 
   const { draftTargetCities, setDraftTargetCities } = useSponsorStore();
 
-  const [selectedCities, setSelectedCities] = useState<string[]>(
-    draftTargetCities.length > 0 ? draftTargetCities : ['erbil']
-  );
+  const [selectedCities, setSelectedCities] = useState<string[]>(draftTargetCities);
   const [search, setSearch] = useState('');
   const [customPin, setCustomPin] = useState<CustomMapPin | null>(null);
   const [radiusKm, setRadiusKm] = useState<number>(25);
@@ -63,11 +61,13 @@ export default function SelectCitiesScreen() {
   const [searchingPlaces, setSearchingPlaces] = useState(false);
   const [citiesTableOpen, setCitiesTableOpen] = useState(false);
 
-  // Sync initial center on the first selected city
+  // Sync initial center on the first selected city, or center on Iraq when empty
   useEffect(() => {
     const first = SPONSOR_CITIES.find((c) => c.id === selectedCities[0]);
     if (first?.lat && first?.lng) {
       setCenterTarget({ lat: first.lat, lng: first.lng, zoom: 9 });
+    } else {
+      setCenterTarget({ lat: 34.4, lng: 44.2, zoom: 6 });
     }
   }, []);
 
@@ -153,8 +153,7 @@ export default function SelectCitiesScreen() {
         return allIds.filter((id) => id !== cityId);
       }
       if (prev.includes(cityId)) {
-        const next = prev.filter((c) => c !== cityId);
-        return next.length > 0 ? next : ['erbil'];
+        return prev.filter((c) => c !== cityId);
       }
       return [...prev, cityId];
     });
@@ -216,10 +215,7 @@ export default function SelectCitiesScreen() {
 
   const removeSelectedCity = (cityId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setSelectedCities((prev) => {
-      const next = prev.filter((c) => c !== cityId);
-      return next.length > 0 ? next : ['all_iraq'];
-    });
+    setSelectedCities((prev) => prev.filter((c) => c !== cityId));
   };
 
   const applyMapPin = () => {
@@ -262,9 +258,7 @@ export default function SelectCitiesScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     if (kind === 'all') {
       if (allIraqOn) {
-        setSelectedCities(['erbil']);
-        const erb = SPONSOR_CITIES.find((c) => c.id === 'erbil');
-        if (erb?.lat && erb?.lng) setCenterTarget({ lat: erb.lat, lng: erb.lng, zoom: 9 });
+        setSelectedCities([]);
       } else {
         setSelectedCities(['all_iraq']);
         setCenterTarget({ lat: 33.4, lng: 43.9, zoom: 6 });
@@ -276,9 +270,7 @@ export default function SelectCitiesScreen() {
     const currentlyOn = kind === 'kurdistan' ? allKurdistanOn : allArabOn;
 
     if (currentlyOn) {
-      setSelectedCities(['erbil']);
-      const erb = SPONSOR_CITIES.find((c) => c.id === 'erbil');
-      if (erb?.lat && erb?.lng) setCenterTarget({ lat: erb.lat, lng: erb.lng, zoom: 9 });
+      setSelectedCities([]);
     } else {
       // Mutually exclusive: only this group is selected
       setSelectedCities(groupIds);
@@ -407,11 +399,19 @@ export default function SelectCitiesScreen() {
             <Text
               numberOfLines={1}
               style={[
-                { flex: 1, fontSize: 13.5, fontWeight: '700', color: colors.black, textAlign },
+                {
+                  flex: 1,
+                  fontSize: 13.5,
+                  fontWeight: '700',
+                  color: selectedCities.length === 0 ? colors.gray400 : colors.black,
+                  textAlign,
+                },
                 isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
               ]}
             >
-              {selectedCities.map((id) => getCityLabel(id, lang)).join('، ')}
+              {selectedCities.length === 0
+                ? (isAr ? 'اختر المدينة أو المنطقة...' : isKu ? 'شار یان شوێن دیاری بکە...' : 'Select city or area...')
+                : selectedCities.map((id) => getCityLabel(id, lang)).join('، ')}
             </Text>
             <View style={[styles.countBadge, { backgroundColor: `${colors.primary}22` }]}>
               <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>

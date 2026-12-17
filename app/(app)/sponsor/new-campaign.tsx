@@ -161,10 +161,12 @@ export default function NewSponsorCampaignScreen() {
     }
   };
 
-  const selectedCitiesSummary = useMemo(
-    () => selectedCities.map((id) => getCityLabel(id, lang)).join('، '),
-    [selectedCities, lang]
-  );
+  const selectedCitiesSummary = useMemo(() => {
+    if (selectedCities.length === 0) {
+      return isAr ? 'اختر المدينة أو المنطقة' : isKu ? 'شار یان شوێن هەڵبژێرە' : 'Select city or area';
+    }
+    return selectedCities.map((id) => getCityLabel(id, lang)).join('، ');
+  }, [selectedCities, lang, isAr, isKu]);
 
   const handleSubmit = async () => {
     if (!user?.email) {
@@ -175,6 +177,13 @@ export default function NewSponsorCampaignScreen() {
       Alert.alert(
         isKu ? 'لینک پێویستە' : 'Link Required',
         isKu ? 'تکایە لینکی تەواوی پۆست یان ڤیدیۆکە بنووسە (بە https دەست پێ بکات).' : 'Please enter a valid post or video URL.'
+      );
+      return;
+    }
+    if (selectedCities.length === 0) {
+      Alert.alert(
+        isKu ? 'شار پێویستە' : 'City Required',
+        isKu ? 'تکایە لانیکەم شارێک یان شوێنێک دیاری بکە.' : 'Please select at least one city or location.'
       );
       return;
     }

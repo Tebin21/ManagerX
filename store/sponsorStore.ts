@@ -44,7 +44,7 @@ export const useSponsorStore = create<SponsorState>((set) => ({
   topups: [],
   campaigns: [],
   isLoading: true,
-  draftTargetCities: ['erbil'],
+  draftTargetCities: [],
   setDraftTargetCities: (cities) => set({ draftTargetCities: cities }),
 
   initForUser: (email) => {
