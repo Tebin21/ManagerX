@@ -17,6 +17,7 @@ import { AppHeader } from '@/components/common/AppHeader';
 import { PremiumCard } from '@/components/ui/PremiumCard';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
 import { CityPickerModal, getCityLabel } from '@/components/sponsor/CityPickerModal';
+import { AgeRangeSlider } from '@/components/sponsor/AgeRangeSlider';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useRTL } from '@/lib/rtl';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -65,28 +66,9 @@ export default function NewSponsorCampaignScreen() {
   const [postUrl, setPostUrl] = useState('');
   const [sparkCode, setSparkCode] = useState('');
   const [selectedCities, setSelectedCities] = useState<string[]>(['erbil']);
-  const [minAgeText, setMinAgeText] = useState('18');
-  const [maxAgeText, setMaxAgeText] = useState('45');
-
-  const clampAges = (rawMin: string, rawMax: string) => {
-    const parsedMin = parseInt(rawMin, 10);
-    const parsedMax = parseInt(rawMax, 10);
-    const safeMax = Math.max(18, Math.min(70, Number.isFinite(parsedMax) ? parsedMax : 45));
-    const safeMin = Math.max(18, Math.min(safeMax, Number.isFinite(parsedMin) ? parsedMin : 18));
-    return { safeMin, safeMax };
-  };
-
-  const adjustAge = (which: 'min' | 'max', delta: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const { safeMin, safeMax } = clampAges(minAgeText, maxAgeText);
-    if (which === 'min') {
-      const next = Math.max(18, Math.min(safeMax, safeMin + delta));
-      setMinAgeText(String(next));
-    } else {
-      const next = Math.max(safeMin, Math.min(70, safeMax + delta));
-      setMaxAgeText(String(next));
-    }
-  };
+  const [minAge, setMinAge] = useState(18);
+  const [maxAge, setMaxAge] = useState(45);
+  const [ageSliderDragging, setAgeSliderDragging] = useState(false);
   const [gender, setGender] = useState<'all' | 'male' | 'female'>('all');
   const [budgetText, setBudgetText] = useState('25');
   const [durationDays, setDurationDays] = useState(5);
@@ -229,10 +211,7 @@ export default function NewSponsorCampaignScreen() {
         postUrl: postUrl.trim(),
         sparkCode: sparkCode.trim(),
         targetCities: selectedCities,
-        ageRange: (() => {
-          const { safeMin, safeMax } = clampAges(minAgeText, maxAgeText);
-          return `${safeMin} - ${safeMax}`;
-        })(),
+        ageRange: `${minAge} - ${maxAge}`,
         gender,
         notes: notes.trim(),
         budgetUSD,
@@ -264,7 +243,11 @@ export default function NewSponsorCampaignScreen() {
         onBack={() => router.back()}
       />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}>
+      <ScrollView
+        scrollEnabled={!ageSliderDragging}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}
+      >
         {/* Platform Selector */}
         <PremiumCard style={styles.card}>
           <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
@@ -465,89 +448,22 @@ export default function NewSponsorCampaignScreen() {
             <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.gray400} />
           </TouchableOpacity>
 
-          {/* Age Range with fixed '-' and +/- buttons + manual input */}
+          {/* Age Range Dual-Thumb Slider (18 - 70) */}
           <View style={{ marginTop: 14 }}>
             <Text style={[styles.smallLabel, { color: colors.gray500, textAlign }]}>
               {isAr ? 'الفئة العمرية' : isKu ? 'تەمەن' : 'Age Range'}
             </Text>
-            <View style={styles.ageStepperRow}>
-              {/* Min Age Control */}
-              <View
-                style={[
-                  styles.ageBox,
-                  {
-                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                  },
-                ]}
-              >
-                <TouchableOpacity
-                  onPress={() => adjustAge('min', -1)}
-                  style={[styles.ageStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
-                >
-                  <Ionicons name="remove" size={16} color={colors.black} />
-                </TouchableOpacity>
-                <TextInput
-                  value={minAgeText}
-                  onChangeText={(t) => setMinAgeText(t.replace(/[^0-9]/g, '').slice(0, 2))}
-                  onBlur={() => {
-                    const { safeMin, safeMax } = clampAges(minAgeText, maxAgeText);
-                    setMinAgeText(String(safeMin));
-                    setMaxAgeText(String(safeMax));
-                  }}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  style={[styles.ageInput, { color: colors.black }]}
-                />
-                <TouchableOpacity
-                  onPress={() => adjustAge('min', 1)}
-                  style={[styles.ageStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
-                >
-                  <Ionicons name="add" size={16} color={colors.black} />
-                </TouchableOpacity>
-              </View>
-
-              {/* Fixed Dash */}
-              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.gray400, paddingHorizontal: 4 }}>
-                -
-              </Text>
-
-              {/* Max Age Control */}
-              <View
-                style={[
-                  styles.ageBox,
-                  {
-                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                  },
-                ]}
-              >
-                <TouchableOpacity
-                  onPress={() => adjustAge('max', -1)}
-                  style={[styles.ageStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
-                >
-                  <Ionicons name="remove" size={16} color={colors.black} />
-                </TouchableOpacity>
-                <TextInput
-                  value={maxAgeText}
-                  onChangeText={(t) => setMaxAgeText(t.replace(/[^0-9]/g, '').slice(0, 2))}
-                  onBlur={() => {
-                    const { safeMin, safeMax } = clampAges(minAgeText, maxAgeText);
-                    setMinAgeText(String(safeMin));
-                    setMaxAgeText(String(safeMax));
-                  }}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  style={[styles.ageInput, { color: colors.black }]}
-                />
-                <TouchableOpacity
-                  onPress={() => adjustAge('max', 1)}
-                  style={[styles.ageStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
-                >
-                  <Ionicons name="add" size={16} color={colors.black} />
-                </TouchableOpacity>
-              </View>
-            </View>
+            <AgeRangeSlider
+              min={18}
+              max={70}
+              low={minAge}
+              high={maxAge}
+              onChange={(lo, hi) => {
+                setMinAge(lo);
+                setMaxAge(hi);
+              }}
+              onDragStateChange={setAgeSliderDragging}
+            />
           </View>
 
           {/* Gender */}
