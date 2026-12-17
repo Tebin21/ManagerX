@@ -28,8 +28,9 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useSponsorStore } from '@/store/sponsorStore';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 
-// Aligned with Meta (17-80 km), TikTok & YouTube (10-80 km) ad radius guidelines
+// Verified official ad radius limits: Meta (1-80km pin / 17-80km city), TikTok (1-50km), YouTube (1-80+km)
 const RADIUS_OPTIONS = [
+  { km: 5, label: '5 km' },
   { km: 10, label: '10 km' },
   { km: 17, label: '17 km' },
   { km: 25, label: '25 km' },
@@ -47,9 +48,16 @@ export default function SelectCitiesScreen() {
   const isKu = lang === 'ku';
   const isAr = lang === 'ar';
 
-  const { draftTargetCities, setDraftTargetCities } = useSponsorStore();
+  const { draftTargetCities, draftCityRadii, setDraftTargetCities, setDraftCityRadii } = useSponsorStore();
 
   const [selectedCities, setSelectedCities] = useState<string[]>(draftTargetCities);
+  const [cityRadii, setCityRadii] = useState<Record<string, number>>(draftCityRadii);
+  const [focusedCityId, setFocusedCityId] = useState<string | null>(
+    draftTargetCities[0] || null
+  );
+  const [customLocCoords, setCustomLocCoords] = useState<
+    Record<string, { lat: number; lng: number }>
+  >({});
   const [search, setSearch] = useState('');
   const [customPin, setCustomPin] = useState<CustomMapPin | null>(null);
   const [radiusKm, setRadiusKm] = useState<number>(25);
@@ -147,14 +155,23 @@ export default function SelectCitiesScreen() {
     }
 
     setSelectedCities((prev) => {
-      if (cityId === 'all_iraq') return ['all_iraq'];
+      if (cityId === 'all_iraq') {
+        setFocusedCityId(null);
+        return ['all_iraq'];
+      }
       if (prev.includes('all_iraq')) {
         const allIds = SPONSOR_CITIES.filter((c) => c.id !== 'all_iraq').map((c) => c.id);
-        return allIds.filter((id) => id !== cityId);
+        const next = allIds.filter((id) => id !== cityId);
+        setFocusedCityId(next[0] || null);
+        return next;
       }
       if (prev.includes(cityId)) {
-        return prev.filter((c) => c !== cityId);
+        const next = prev.filter((c) => c !== cityId);
+        if (focusedCityId === cityId) setFocusedCityId(next[0] || null);
+        return next;
       }
+      setFocusedCityId(cityId);
+      setCityRadii((r) => (r[cityId] !== undefined ? r : { ...r, [cityId]: radiusKm }));
       return [...prev, cityId];
     });
   };
@@ -176,7 +193,9 @@ export default function SelectCitiesScreen() {
       lng: place.lng,
       nearest: { ...nearest, label: place.name },
     });
-    // Store clean name without appending km
+    setCustomLocCoords((prev) => ({ ...prev, [place.name]: { lat: place.lat, lng: place.lng } }));
+    setFocusedCityId(place.name);
+    setCityRadii((r) => ({ ...r, [place.name]: radiusKm }));
     setSelectedCities((prev) => {
       const withoutAll = prev.filter((c) => c !== 'all_iraq');
       return withoutAll.includes(place.name) ? withoutAll : [...withoutAll, place.name];
@@ -205,24 +224,50 @@ export default function SelectCitiesScreen() {
     });
   };
 
-  const adjustRadius = (delta: number) => {
+  const activeRadiusKm = focusedCityId
+    ? (cityRadii[focusedCityId] ?? radiusKm)
+    : radiusKm;
+
+  const setActiveRadius = (nextKm: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setRadiusKm((prev) => {
-      const base = prev === 0 ? 25 : prev;
-      return Math.max(10, Math.min(80, base + delta));
-    });
+    setRadiusKm(nextKm);
+    if (focusedCityId && focusedCityId !== 'all_iraq') {
+      setCityRadii((prev) => ({ ...prev, [focusedCityId]: nextKm }));
+    }
+  };
+
+  const adjustRadius = (delta: number) => {
+    const base = activeRadiusKm === 0 ? 25 : activeRadiusKm;
+    setActiveRadius(Math.max(1, Math.min(80, base + delta)));
   };
 
   const removeSelectedCity = (cityId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setSelectedCities((prev) => prev.filter((c) => c !== cityId));
+    setSelectedCities((prev) => {
+      const next = prev.filter((c) => c !== cityId);
+      if (focusedCityId === cityId) setFocusedCityId(next[0] || null);
+      return next;
+    });
+  };
+
+  const focusSelectedCity = (cityId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setFocusedCityId(cityId);
+    const preset = SPONSOR_CITIES.find((c) => c.id === cityId);
+    if (preset?.lat && preset?.lng) {
+      setCenterTarget({ lat: preset.lat, lng: preset.lng, zoom: 10 });
+    } else if (customLocCoords[cityId]) {
+      setCenterTarget({ ...customLocCoords[cityId], zoom: 11 });
+    }
   };
 
   const applyMapPin = () => {
     if (!customPin) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const cityName = customPin.nearest.label || getCityLabel(customPin.nearest.id, lang);
-    // Store clean nearest location name (without km) so it appears cleanly in Selected list
+    setCustomLocCoords((prev) => ({ ...prev, [cityName]: { lat: customPin.lat, lng: customPin.lng } }));
+    setFocusedCityId(cityName);
+    setCityRadii((prev) => ({ ...prev, [cityName]: radiusKm }));
     setSelectedCities((prev) => {
       const withoutAll = prev.filter((c) => c !== 'all_iraq');
       return withoutAll.includes(cityName) ? withoutAll : [...withoutAll, cityName];
@@ -232,6 +277,7 @@ export default function SelectCitiesScreen() {
 
   const handleConfirm = () => {
     setDraftTargetCities(selectedCities);
+    setDraftCityRadii(cityRadii);
     router.back();
   };
 
@@ -421,29 +467,36 @@ export default function SelectCitiesScreen() {
             <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.gray400} />
           </TouchableOpacity>
 
-          {/* Removable Selected Locations Chips */}
+          {/* Removable Selected Locations Chips (tap chip to focus & adjust its own km) */}
           {selectedCities.length > 0 && (
             <View style={[styles.selectedChipsWrap, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              {selectedCities.map((cid) => (
-                <TouchableOpacity
-                  key={cid}
-                  activeOpacity={0.75}
-                  onPress={() => removeSelectedCity(cid)}
-                  style={[
-                    styles.selectedTag,
-                    {
-                      flexDirection: isRTL ? 'row-reverse' : 'row',
-                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: '#10B981',
-                    },
-                  ]}
-                >
-                  <Text style={[{ fontSize: 12, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                    {getCityLabel(cid, lang)}
-                  </Text>
-                  <Ionicons name="close-circle" size={16} color="#EF4444" />
-                </TouchableOpacity>
-              ))}
+              {selectedCities.map((cid) => {
+                const isFocused = focusedCityId === cid;
+                return (
+                  <View
+                    key={cid}
+                    style={[
+                      styles.selectedTag,
+                      {
+                        flexDirection: isRTL ? 'row-reverse' : 'row',
+                        backgroundColor: isFocused
+                          ? '#10B98122'
+                          : (isDark ? '#1E293B' : '#FFFFFF'),
+                        borderColor: isFocused ? '#10B981' : (isDark ? '#334155' : '#CBD5E1'),
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity activeOpacity={0.75} onPress={() => focusSelectedCity(cid)}>
+                      <Text style={[{ fontSize: 12, fontWeight: isFocused ? '800' : '700', color: isFocused ? '#10B981' : colors.black }, isKu && { fontFamily: isFocused ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT }]}>
+                        {getCityLabel(cid, lang)}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} onPress={() => removeSelectedCity(cid)}>
+                      <Ionicons name="close-circle" size={16} color="#EF4444" />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
             </View>
           )}
         </View>
@@ -475,8 +528,18 @@ export default function SelectCitiesScreen() {
           <InteractiveGoogleMap
             cities={mapPins}
             selectedIds={selectedCities}
+            cityRadii={cityRadii}
+            focusedId={focusedCityId}
+            customLocations={Object.entries(customLocCoords)
+              .filter(([id]) => selectedCities.includes(id))
+              .map(([id, pt]) => ({
+                id,
+                lat: pt.lat,
+                lng: pt.lng,
+                radiusKm: cityRadii[id] ?? radiusKm,
+              }))}
             customPin={customPin}
-            radiusKm={radiusKm}
+            radiusKm={activeRadiusKm}
             height={320}
             lang={lang}
             centerTarget={centerTarget}
@@ -485,13 +548,17 @@ export default function SelectCitiesScreen() {
             onInteractionChange={setMapInteracting}
           />
 
-          {/* Meta / TikTok / YouTube aligned Radius Control */}
+          {/* Per-location Meta / TikTok / YouTube aligned Radius Control */}
           <View style={styles.radiusSection}>
             <View style={[styles.radiusBar, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[{ fontSize: 11.5, fontWeight: '700', color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isKu
-                  ? `مەودا: ${radiusKm === 0 ? 'هەموو شار' : `${radiusKm} km`}`
-                  : `Radius: ${radiusKm === 0 ? 'Full' : `${radiusKm} km`}`}
+                {focusedCityId && focusedCityId !== 'all_iraq'
+                  ? (isKu
+                      ? `مەودای ${getCityLabel(focusedCityId, lang)}: ${activeRadiusKm === 0 ? 'هەموو شار' : `${activeRadiusKm} km`}`
+                      : `${getCityLabel(focusedCityId, lang)}: ${activeRadiusKm === 0 ? 'Full' : `${activeRadiusKm} km`}`)
+                  : (isKu
+                      ? `مەودا: ${activeRadiusKm === 0 ? 'هەموو شار' : `${activeRadiusKm} km`}`
+                      : `Radius: ${activeRadiusKm === 0 ? 'Full' : `${activeRadiusKm} km`}`)}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <TouchableOpacity
@@ -501,7 +568,7 @@ export default function SelectCitiesScreen() {
                   <Ionicons name="remove" size={14} color={colors.black} />
                 </TouchableOpacity>
                 <Text style={{ fontSize: 12, fontWeight: '800', color: '#10B981', minWidth: 46, textAlign: 'center' }}>
-                  {radiusKm === 0 ? (isKu ? 'هەموو' : 'Full') : `${radiusKm} km`}
+                  {activeRadiusKm === 0 ? (isKu ? 'هەموو' : 'Full') : `${activeRadiusKm} km`}
                 </Text>
                 <TouchableOpacity
                   onPress={() => adjustRadius(5)}
@@ -514,14 +581,11 @@ export default function SelectCitiesScreen() {
 
             <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {RADIUS_OPTIONS.map((r) => {
-                const act = radiusKm === r.km;
+                const act = activeRadiusKm === r.km;
                 return (
                   <TouchableOpacity
                     key={r.label}
-                    onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                      setRadiusKm(r.km);
-                    }}
+                    onPress={() => setActiveRadius(r.km)}
                     style={[
                       styles.radiusChip,
                       {
@@ -540,8 +604,8 @@ export default function SelectCitiesScreen() {
 
             <Text style={[{ fontSize: 10.5, color: colors.gray400, marginTop: 6, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
               {isKu
-                ? 'ڕێنمایی: Meta (FB & IG): 17–80 km · TikTok & YouTube: 10–80 km'
-                : 'Guide: Meta (FB & IG): 17–80 km · TikTok & YouTube: 10–80 km'}
+                ? 'Meta (FB & IG): 1–80 km · TikTok: 1–50 km · YouTube: 1–80+ km'
+                : 'Meta (FB & IG): 1–80 km · TikTok: 1–50 km · YouTube: 1–80+ km'}
             </Text>
           </View>
 

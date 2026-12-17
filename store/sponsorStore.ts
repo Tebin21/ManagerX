@@ -20,7 +20,9 @@ interface SponsorState {
   campaigns: SponsorCampaign[];
   isLoading: boolean;
   draftTargetCities: string[];
+  draftCityRadii: Record<string, number>;
   setDraftTargetCities: (cities: string[]) => void;
+  setDraftCityRadii: (radii: Record<string, number>) => void;
   initForUser: (email: string | null | undefined) => () => void;
 }
 
@@ -45,7 +47,9 @@ export const useSponsorStore = create<SponsorState>((set) => ({
   campaigns: [],
   isLoading: true,
   draftTargetCities: [],
+  draftCityRadii: {},
   setDraftTargetCities: (cities) => set({ draftTargetCities: cities }),
+  setDraftCityRadii: (radii) => set({ draftCityRadii: radii }),
 
   initForUser: (email) => {
     const cleanEmail = (email || '').trim().toLowerCase();

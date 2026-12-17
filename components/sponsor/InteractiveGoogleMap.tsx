@@ -33,8 +33,11 @@ export interface CustomMapPin {
 interface Props {
   cities: MapCityPin[];
   selectedIds: string[];
+  cityRadii?: Record<string, number>;
+  focusedId?: string | null;
+  customLocations?: Array<{ id: string; lat: number; lng: number; radiusKm: number }>;
   customPin: CustomMapPin | null;
-  radiusKm: number; // 0 = Full City
+  radiusKm: number; // 0 = Full City (default fallback)
   height?: number;
   lang: string | null;
   centerTarget?: { lat: number; lng: number; zoom?: number } | null;
@@ -106,6 +109,9 @@ function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number) {
 export function InteractiveGoogleMap({
   cities,
   selectedIds,
+  cityRadii = {},
+  focusedId = null,
+  customLocations = [],
   customPin,
   radiusKm,
   height = 245,
@@ -540,9 +546,11 @@ export function InteractiveGoogleMap({
           if (left < -280 || left > size.width + 280 || top < -280 || top > size.height + 280) {
             return null;
           }
+          const locRadius = cityRadii[c.id] ?? radiusKm;
           const cityRadiusPx = directlySelected
-            ? calcRadiusPx(c.lat, radiusKm > 0 ? radiusKm : 25)
+            ? calcRadiusPx(c.lat, locRadius > 0 ? locRadius : 25)
             : 0;
+          const isFocused = focusedId === c.id;
           return (
             <React.Fragment key={c.id}>
               {cityRadiusPx > 0 && (
@@ -554,8 +562,10 @@ export function InteractiveGoogleMap({
                     width: cityRadiusPx * 2,
                     height: cityRadiusPx * 2,
                     borderRadius: cityRadiusPx,
-                    backgroundColor: 'rgba(16, 185, 129, 0.16)',
-                    borderWidth: 1.8,
+                    backgroundColor: isFocused
+                      ? 'rgba(16, 185, 129, 0.22)'
+                      : 'rgba(16, 185, 129, 0.12)',
+                    borderWidth: isFocused ? 2.2 : 1.4,
                     borderColor: '#10B981',
                   }}
                 />
@@ -582,6 +592,39 @@ export function InteractiveGoogleMap({
                     },
                   ]}
                 />
+              </View>
+            </React.Fragment>
+          );
+        })}
+
+        {/* Added Custom Pinned Locations with independent radii */}
+        {customLocations.map((loc) => {
+          const pos = latLngToWorldPx(loc.lat, loc.lng, zoom);
+          const left = pos.x - topLeftX;
+          const top = pos.y - topLeftY;
+          const locPx = calcRadiusPx(loc.lat, loc.radiusKm > 0 ? loc.radiusKm : 25);
+          const isFocused = focusedId === loc.id;
+          return (
+            <React.Fragment key={`cloc-${loc.id}`}>
+              {locPx > 0 && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: left - locPx,
+                    top: top - locPx,
+                    width: locPx * 2,
+                    height: locPx * 2,
+                    borderRadius: locPx,
+                    backgroundColor: isFocused
+                      ? 'rgba(16, 185, 129, 0.22)'
+                      : 'rgba(16, 185, 129, 0.12)',
+                    borderWidth: isFocused ? 2.2 : 1.4,
+                    borderColor: '#10B981',
+                  }}
+                />
+              )}
+              <View style={{ position: 'absolute', left: left - 12, top: top - 24 }}>
+                <Ionicons name="location-sharp" size={24} color="#10B981" />
               </View>
             </React.Fragment>
           );
