@@ -41,11 +41,7 @@ export function BackButton({ onPress, style }: Props) {
 
   function handlePress() {
     if (onPress) {
-      if (router.canGoBack()) {
-        onPress();
-      } else {
-        router.replace('/(app)/dashboard' as never);
-      }
+      onPress();
     } else {
       if (router.canGoBack()) {
         router.back();
