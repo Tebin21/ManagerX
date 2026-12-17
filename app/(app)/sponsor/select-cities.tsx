@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   ScrollView,
@@ -52,6 +52,7 @@ export default function SelectCitiesScreen() {
     Record<string, { lat: number; lng: number }>
   >({});
   const [search, setSearch] = useState('');
+  const scrollViewRef = useRef<ScrollView>(null);
   const [customPin, setCustomPin] = useState<CustomMapPin | null>(null);
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_CITY_KM);
   const [dropPinMode, setDropPinMode] = useState(false);
@@ -220,6 +221,7 @@ export default function SelectCitiesScreen() {
     });
     setRadiusKm(DEFAULT_PIN_KM);
     setDropPinMode(false);
+    setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 120);
   };
 
   const activeRadiusKm = focusedCityId
@@ -334,6 +336,7 @@ export default function SelectCitiesScreen() {
       />
 
       <ScrollView
+        ref={scrollViewRef}
         scrollEnabled={!mapInteracting && !radiusSliderDragging}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}
