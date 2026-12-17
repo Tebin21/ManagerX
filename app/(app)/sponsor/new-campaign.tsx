@@ -16,6 +16,7 @@ import { Text } from '@/components/ui/AppText';
 import { AppHeader } from '@/components/common/AppHeader';
 import { PremiumCard } from '@/components/ui/PremiumCard';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
+import { CityPickerModal, getCityLabel } from '@/components/sponsor/CityPickerModal';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useRTL } from '@/lib/rtl';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -39,18 +40,6 @@ const PLATFORMS: Array<{
   { id: 'facebook_instagram', icon: 'logo-facebook', color: '#8B5CF6', isCombo: true },
   { id: 'facebook', icon: 'logo-facebook', color: '#1877F2' },
   { id: 'youtube', icon: 'logo-youtube', color: '#EF4444' },
-];
-
-const CITIES = [
-  { id: 'all_iraq', ku: 'هەموو عێراق', en: 'All Iraq', ar: 'كل العراق' },
-  { id: 'erbil', ku: 'هەولێر', en: 'Erbil', ar: 'أربيل' },
-  { id: 'sulaymaniyah', ku: 'سلێمانی', en: 'Sulaymaniyah', ar: 'السليمانية' },
-  { id: 'duhok', ku: 'دهۆک', en: 'Duhok', ar: 'دهوك' },
-  { id: 'halabja', ku: 'هەڵەبجە', en: 'Halabja', ar: 'حلبجة' },
-  { id: 'kirkuk', ku: 'کەرکوک', en: 'Kirkuk', ar: 'كركوك' },
-  { id: 'baghdad', ku: 'بەغدا', en: 'Baghdad', ar: 'بغداد' },
-  { id: 'mosul', ku: 'مووسڵ', en: 'Mosul', ar: 'الموصل' },
-  { id: 'basra', ku: 'بەسڕە', en: 'Basra', ar: 'البصرة' },
 ];
 
 const BUDGET_PRESETS = [10, 25, 50, 100, 200];
@@ -81,6 +70,7 @@ export default function NewSponsorCampaignScreen() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
+  const [cityPickerOpen, setCityPickerOpen] = useState(false);
 
   const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
   const budgetUSD = Math.max(0, parseFloat(budgetText) || 0);
@@ -156,17 +146,10 @@ export default function NewSponsorCampaignScreen() {
     }
   };
 
-  const toggleCity = (cityId: string) => {
-    setSelectedCities((prev) => {
-      if (cityId === 'all_iraq') return ['all_iraq'];
-      const withoutAll = prev.filter((c) => c !== 'all_iraq');
-      if (withoutAll.includes(cityId)) {
-        const next = withoutAll.filter((c) => c !== cityId);
-        return next.length > 0 ? next : ['all_iraq'];
-      }
-      return [...withoutAll, cityId];
-    });
-  };
+  const selectedCitiesSummary = useMemo(
+    () => selectedCities.map((id) => getCityLabel(id, lang)).join('، '),
+    [selectedCities, lang]
+  );
 
   const handleSubmit = async () => {
     if (!user?.email) {
@@ -400,28 +383,47 @@ export default function NewSponsorCampaignScreen() {
           <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
             {isAr ? 'المدن المستهدفة' : isKu ? 'شارەکان' : 'Target Cities'}
           </Text>
-          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            {CITIES.map((c) => {
-              const active = selectedCities.includes(c.id);
-              return (
-                <TouchableOpacity
-                  key={c.id}
-                  onPress={() => toggleCity(c.id)}
-                  style={[
-                    styles.cityChip,
-                    {
-                      backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
-                      borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
-                    },
-                  ]}
-                >
-                  <Text style={[{ fontSize: 12, fontWeight: '700', color: active ? '#0F172A' : colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                    {isAr ? c.ar : isKu ? c.ku : c.en}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={() => setCityPickerOpen(true)}
+            style={[
+              styles.citySelectorBtn,
+              {
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+            ]}
+          >
+            <View style={[styles.citySelectorIcon, { backgroundColor: `${colors.primary}20` }]}>
+              <Ionicons name="location" size={18} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                numberOfLines={1}
+                style={[
+                  { fontSize: 13.5, fontWeight: '700', color: colors.black, textAlign },
+                  isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                ]}
+              >
+                {selectedCitiesSummary}
+              </Text>
+              <Text
+                style={[
+                  { fontSize: 11.5, color: colors.gray500, textAlign, marginTop: 2 },
+                  isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                ]}
+              >
+                {isKu ? 'گەڕان و دیاریکردن لەسەر نەخشە' : 'Search or pick on map'}
+              </Text>
+            </View>
+            <View style={[styles.cityCountPill, { backgroundColor: `${colors.primary}20` }]}>
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>
+                {selectedCities.length}
+              </Text>
+            </View>
+            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.gray400} />
+          </TouchableOpacity>
 
           <View style={[styles.twoCols, { flexDirection: isRTL ? 'row-reverse' : 'row', marginTop: 14 }]}>
             <View style={{ flex: 1 }}>
@@ -607,6 +609,12 @@ export default function NewSponsorCampaignScreen() {
       </ScrollView>
 
       <TopUpModal visible={topUpOpen} onClose={() => setTopUpOpen(false)} />
+      <CityPickerModal
+        visible={cityPickerOpen}
+        selectedCities={selectedCities}
+        onChange={setSelectedCities}
+        onClose={() => setCityPickerOpen(false)}
+      />
     </View>
   );
 }
@@ -665,6 +673,26 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 10,
     borderWidth: 1,
+  },
+  citySelectorBtn: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    alignItems: 'center',
+    gap: 10,
+  },
+  citySelectorIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cityCountPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
   input: {
     height: 46,
