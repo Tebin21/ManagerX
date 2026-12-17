@@ -13,7 +13,6 @@ import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
 import { DashboardLiquidNav } from '@/components/dashboard/DashboardLiquidNav';
-import { PremiumCard } from '@/components/ui/PremiumCard';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useRTL } from '@/lib/rtl';
@@ -327,33 +326,6 @@ export default function SponsorHubScreen() {
             );
           })}
         </View>
-
-        {/* Supported Payment Methods Strip */}
-        <PremiumCard style={{ marginTop: 12 }}>
-          <Text style={[styles.stripTitle, { color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-            {isAr ? 'طرق شحن الرصيد المدعومة' : isKu ? 'شێوازەکانی پارەدانی بەردەست' : 'Supported Payment Methods'}
-          </Text>
-          <View style={[styles.methodsStrip, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            {(['fib', 'qi', 'fastpay', 'asiapay'] as const).map((id) => {
-              const m = settings.paymentMethods[id];
-              return (
-                <TouchableOpacity
-                  key={id}
-                  onPress={() => setTopUpOpen(true)}
-                  style={[
-                    styles.methodChip,
-                    {
-                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
-                    },
-                  ]}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: colors.black }}>{m?.name || id.toUpperCase()}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </PremiumCard>
       </ScrollView>
 
       <TopUpModal visible={topUpOpen} onClose={() => setTopUpOpen(false)} />
