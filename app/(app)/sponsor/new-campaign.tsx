@@ -63,7 +63,21 @@ export default function NewSponsorCampaignScreen() {
   const [postUrl, setPostUrl] = useState('');
   const [sparkCode, setSparkCode] = useState('');
   const [selectedCities, setSelectedCities] = useState<string[]>(['erbil']);
-  const [ageRange, setAgeRange] = useState('18 - 45');
+  const [minAgeText, setMinAgeText] = useState('18');
+  const [maxAgeText, setMaxAgeText] = useState('45');
+
+  const adjustAge = (which: 'min' | 'max', delta: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const curMin = Math.max(13, Math.min(65, parseInt(minAgeText, 10) || 18));
+    const curMax = Math.max(13, Math.min(65, parseInt(maxAgeText, 10) || 45));
+    if (which === 'min') {
+      const next = Math.max(13, Math.min(curMax, curMin + delta));
+      setMinAgeText(String(next));
+    } else {
+      const next = Math.max(curMin, Math.min(65, curMax + delta));
+      setMaxAgeText(String(next));
+    }
+  };
   const [gender, setGender] = useState<'all' | 'male' | 'female'>('all');
   const [budgetText, setBudgetText] = useState('25');
   const [durationDays, setDurationDays] = useState(5);
@@ -192,7 +206,7 @@ export default function NewSponsorCampaignScreen() {
         postUrl: postUrl.trim(),
         sparkCode: sparkCode.trim(),
         targetCities: selectedCities,
-        ageRange,
+        ageRange: `${parseInt(minAgeText, 10) || 18} - ${parseInt(maxAgeText, 10) || 45}`,
         gender,
         notes: notes.trim(),
         budgetUSD,
@@ -425,51 +439,107 @@ export default function NewSponsorCampaignScreen() {
             <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.gray400} />
           </TouchableOpacity>
 
-          <View style={[styles.twoCols, { flexDirection: isRTL ? 'row-reverse' : 'row', marginTop: 14 }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.smallLabel, { color: colors.gray500, textAlign }]}>
-                {isKu ? 'تەمەن' : 'Age Range'}
-              </Text>
-              <TextInput
-                value={ageRange}
-                onChangeText={setAgeRange}
+          {/* Age Range with fixed '-' and +/- buttons + manual input */}
+          <View style={{ marginTop: 14 }}>
+            <Text style={[styles.smallLabel, { color: colors.gray500, textAlign }]}>
+              {isAr ? 'الفئة العمرية' : isKu ? 'تەمەن' : 'Age Range'}
+            </Text>
+            <View style={styles.ageStepperRow}>
+              {/* Min Age Control */}
+              <View
                 style={[
-                  styles.input,
+                  styles.ageBox,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
                     borderColor: isDark ? '#334155' : '#E2E8F0',
-                    color: colors.black,
-                    textAlign: 'center',
                   },
                 ]}
-              />
-            </View>
-            <View style={{ flex: 1.4 }}>
-              <Text style={[styles.smallLabel, { color: colors.gray500, textAlign }]}>
-                {isKu ? 'ڕەگەز' : 'Gender'}
-              </Text>
-              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 6 }}>
-                {(['all', 'male', 'female'] as const).map((g) => {
-                  const active = gender === g;
-                  return (
-                    <TouchableOpacity
-                      key={g}
-                      onPress={() => setGender(g)}
-                      style={[
-                        styles.genderBtn,
-                        {
-                          backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
-                          borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
-                        },
-                      ]}
-                    >
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
-                        {g === 'all' ? (isKu ? 'هەموو' : 'All') : g === 'male' ? (isKu ? 'نێر' : 'Male') : (isKu ? 'مێ' : 'Female')}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
+              >
+                <TouchableOpacity
+                  onPress={() => adjustAge('min', -1)}
+                  style={[styles.ageStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                >
+                  <Ionicons name="remove" size={16} color={colors.black} />
+                </TouchableOpacity>
+                <TextInput
+                  value={minAgeText}
+                  onChangeText={(t) => setMinAgeText(t.replace(/[^0-9]/g, '').slice(0, 2))}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  style={[styles.ageInput, { color: colors.black }]}
+                />
+                <TouchableOpacity
+                  onPress={() => adjustAge('min', 1)}
+                  style={[styles.ageStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                >
+                  <Ionicons name="add" size={16} color={colors.black} />
+                </TouchableOpacity>
               </View>
+
+              {/* Fixed Dash */}
+              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.gray400, paddingHorizontal: 4 }}>
+                -
+              </Text>
+
+              {/* Max Age Control */}
+              <View
+                style={[
+                  styles.ageBox,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => adjustAge('max', -1)}
+                  style={[styles.ageStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                >
+                  <Ionicons name="remove" size={16} color={colors.black} />
+                </TouchableOpacity>
+                <TextInput
+                  value={maxAgeText}
+                  onChangeText={(t) => setMaxAgeText(t.replace(/[^0-9]/g, '').slice(0, 2))}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  style={[styles.ageInput, { color: colors.black }]}
+                />
+                <TouchableOpacity
+                  onPress={() => adjustAge('max', 1)}
+                  style={[styles.ageStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                >
+                  <Ionicons name="add" size={16} color={colors.black} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+
+          {/* Gender */}
+          <View style={{ marginTop: 14 }}>
+            <Text style={[styles.smallLabel, { color: colors.gray500, textAlign }]}>
+              {isAr ? 'الجنس' : isKu ? 'ڕەگەز' : 'Gender'}
+            </Text>
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8 }}>
+              {(['all', 'male', 'female'] as const).map((g) => {
+                const active = gender === g;
+                return (
+                  <TouchableOpacity
+                    key={g}
+                    onPress={() => setGender(g)}
+                    style={[
+                      styles.genderBtn,
+                      {
+                        backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
+                        borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
+                      {g === 'all' ? (isKu ? 'هەموو' : 'All') : g === 'male' ? (isKu ? 'نێر' : 'Male') : (isKu ? 'مێ' : 'Female')}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
         </PremiumCard>
@@ -702,6 +772,35 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   twoCols: { gap: 10 },
+  ageStepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  ageBox: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  ageStepBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ageInput: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '800',
+    paddingVertical: 0,
+  },
   genderBtn: {
     flex: 1,
     height: 46,
