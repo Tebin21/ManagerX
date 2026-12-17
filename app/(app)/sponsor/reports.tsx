@@ -112,7 +112,7 @@ export default function SponsorReportsScreen() {
 
         {/* Platform Filter */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.pillsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          {(['all', 'tiktok', 'instagram', 'facebook', 'youtube'] as const).map((pf) => {
+          {(['all', 'tiktok', 'instagram', 'facebook_instagram', 'facebook', 'youtube'] as const).map((pf) => {
             const active = platformFilter === pf;
             return (
               <TouchableOpacity
@@ -127,7 +127,7 @@ export default function SponsorReportsScreen() {
                 ]}
               >
                 <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
-                  {pf === 'all' ? (isKu ? 'هەمووی' : 'All') : pf.toUpperCase()}
+                  {pf === 'all' ? (isKu ? 'هەمووی' : 'All') : pf === 'facebook_instagram' ? 'FB & IG' : pf.toUpperCase()}
                 </Text>
               </TouchableOpacity>
             );
@@ -174,13 +174,13 @@ export default function SponsorReportsScreen() {
           <Text style={[{ fontSize: 14, fontWeight: '800', color: colors.black, marginBottom: 12, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
             {isKu ? 'دابەشبوون بەپێی پلاتفۆرم' : 'Breakdown by Platform'}
           </Text>
-          {(['tiktok', 'instagram', 'facebook', 'youtube'] as SponsorPlatform[]).map((pf) => {
+          {(['tiktok', 'instagram', 'facebook_instagram', 'facebook', 'youtube'] as SponsorPlatform[]).map((pf) => {
             const list = filtered.filter((c) => c.platform === pf);
             const total = list.reduce((a, b) => a + b.budgetUSD, 0);
             const views = list.reduce((a, b) => a + (b.metrics?.views || 0), 0);
             return (
               <View key={pf} style={[styles.platRow, { flexDirection: isRTL ? 'row-reverse' : 'row', borderBottomColor: colors.gray200 }]}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black, width: 90 }}>{pf.toUpperCase()}</Text>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black, width: 90 }}>{pf === 'facebook_instagram' ? 'FB & IG' : pf.toUpperCase()}</Text>
                 <Text style={{ fontSize: 12, color: colors.gray500, flex: 1 }}>
                   {list.length} {isKu ? 'کەمپەین' : 'ads'} • {fmtIQD(views)} {isKu ? 'بینەر' : 'views'}
                 </Text>

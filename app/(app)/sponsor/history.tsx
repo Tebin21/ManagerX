@@ -34,9 +34,13 @@ const STATUS_COLORS: Record<SponsorCampaignStatus, string> = {
 const PLATFORM_COLORS: Record<SponsorPlatform, string> = {
   tiktok: '#EC4899',
   instagram: '#E1306C',
+  facebook_instagram: '#8B5CF6',
   facebook: '#1877F2',
   youtube: '#EF4444',
 };
+
+const PLATFORM_LABEL = (pf: SponsorPlatform) =>
+  pf === 'facebook_instagram' ? 'FB & IG' : pf.toUpperCase();
 
 export default function SponsorHistoryScreen() {
   const router = useRouter();
@@ -129,7 +133,7 @@ export default function SponsorHistoryScreen() {
 
         {/* Platform Filter Pills */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.pillsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          {(['all', 'tiktok', 'instagram', 'facebook', 'youtube'] as const).map((pf) => {
+          {(['all', 'tiktok', 'instagram', 'facebook_instagram', 'facebook', 'youtube'] as const).map((pf) => {
             const active = platformFilter === pf;
             return (
               <TouchableOpacity
@@ -144,7 +148,7 @@ export default function SponsorHistoryScreen() {
                 ]}
               >
                 <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFFFFF' : colors.black }}>
-                  {pf === 'all' ? (isKu ? 'هەموو پلاتفۆرمەکان' : 'All Platforms') : pf.toUpperCase()}
+                  {pf === 'all' ? (isKu ? 'هەموو پلاتفۆرمەکان' : 'All Platforms') : PLATFORM_LABEL(pf)}
                 </Text>
               </TouchableOpacity>
             );
@@ -168,7 +172,7 @@ export default function SponsorHistoryScreen() {
                 <PremiumCard style={styles.itemCard}>
                   <View style={[styles.itemTop, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                     <View style={[styles.platformBadge, { backgroundColor: `${pfColor}18` }]}>
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: pfColor }}>{c.platform.toUpperCase()}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: pfColor }}>{PLATFORM_LABEL(c.platform)}</Text>
                     </View>
                     <View style={[styles.statusBadge, { backgroundColor: `${stColor}18` }]}>
                       <Text style={{ fontSize: 11.5, fontWeight: '800', color: stColor }}>{statusLabel(c.status)}</Text>

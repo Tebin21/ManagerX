@@ -28,11 +28,17 @@ import type { SponsorObjective, SponsorPlatform } from '@/lib/sponsor/types';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 import { fmtIQD } from '@/utils/formatters';
 
-const PLATFORMS: Array<{ id: SponsorPlatform; label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = [
-  { id: 'tiktok', label: 'TikTok', icon: 'logo-tiktok', color: '#EC4899' },
-  { id: 'instagram', label: 'Instagram', icon: 'logo-instagram', color: '#E1306C' },
-  { id: 'facebook', label: 'Facebook', icon: 'logo-facebook', color: '#1877F2' },
-  { id: 'youtube', label: 'YouTube', icon: 'logo-youtube', color: '#EF4444' },
+const PLATFORMS: Array<{
+  id: SponsorPlatform;
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  isCombo?: boolean;
+}> = [
+  { id: 'tiktok', icon: 'logo-tiktok', color: '#EC4899' },
+  { id: 'instagram', icon: 'logo-instagram', color: '#E1306C' },
+  { id: 'facebook_instagram', icon: 'logo-facebook', color: '#8B5CF6', isCombo: true },
+  { id: 'facebook', icon: 'logo-facebook', color: '#1877F2' },
+  { id: 'youtube', icon: 'logo-youtube', color: '#EF4444' },
 ];
 
 const CITIES = [
@@ -182,24 +188,37 @@ export default function NewSponsorCampaignScreen() {
           <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
             {isAr ? 'اختر المنصة' : isKu ? 'پلاتفۆرم هەڵبژێرە' : 'Select Platform'}
           </Text>
-          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.platformRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             {PLATFORMS.map((p) => {
               const active = platform === p.id;
               return (
                 <TouchableOpacity
                   key={p.id}
-                  onPress={() => setPlatform(p.id)}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setPlatform(p.id);
+                  }}
                   style={[
-                    styles.choicePill,
+                    styles.platformIconBtn,
+                    p.isCombo && { flex: 1.5 },
                     {
-                      backgroundColor: active ? `${p.color}20` : (isDark ? '#1E293B' : '#F8FAFC'),
+                      backgroundColor: active ? `${p.color}22` : (isDark ? '#1E293B' : '#F8FAFC'),
                       borderColor: active ? p.color : (isDark ? '#334155' : '#E2E8F0'),
-                      flexDirection: isRTL ? 'row-reverse' : 'row',
                     },
                   ]}
                 >
-                  <Ionicons name={p.icon} size={18} color={p.color} />
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: colors.black }}>{p.label}</Text>
+                  {p.isCombo ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                      <Ionicons name="logo-facebook" size={20} color="#1877F2" />
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: active ? '#8B5CF6' : colors.gray400 }}>
+                        &
+                      </Text>
+                      <Ionicons name="logo-instagram" size={20} color="#E1306C" />
+                    </View>
+                  ) : (
+                    <Ionicons name={p.icon} size={22} color={p.color} />
+                  )}
                 </TouchableOpacity>
               );
             })}
@@ -242,7 +261,15 @@ export default function NewSponsorCampaignScreen() {
           <TextInput
             value={postUrl}
             onChangeText={setPostUrl}
-            placeholder="https://www.tiktok.com/@..."
+            placeholder={
+              platform === 'tiktok'
+                ? 'https://www.tiktok.com/@...'
+                : platform === 'youtube'
+                  ? 'https://www.youtube.com/...'
+                  : platform === 'facebook'
+                    ? 'https://www.facebook.com/...'
+                    : 'https://www.instagram.com/...'
+            }
             placeholderTextColor={colors.gray400}
             autoCapitalize="none"
             keyboardType="url"
@@ -502,6 +529,19 @@ const styles = StyleSheet.create({
   secTitle: { fontSize: 14, fontWeight: '800', marginBottom: 10 },
   smallLabel: { fontSize: 12, fontWeight: '600', marginBottom: 6 },
   gridRow: { flexWrap: 'wrap', gap: 8 },
+  platformRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  platformIconBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   choicePill: {
     paddingHorizontal: 12,
     paddingVertical: 9,
