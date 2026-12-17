@@ -491,7 +491,7 @@ Return ONLY valid JSON matching this exact shape (no markdown, no code fences):
     }
 
     // Gemini API
-    const model = params.aiModel?.trim() || 'gemini-2.5-flash';
+    const model = params.aiModel?.trim() || 'gemini-3.5-flash-lite';
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
@@ -726,32 +726,40 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
       const json = await res.json();
       rawJsonText = json?.choices?.[0]?.message?.content;
     } else {
-      const model = params.aiModel?.trim() || 'gemini-2.5-flash';
+      const requestedModel = params.aiModel?.trim() || 'gemini-3.5-flash-lite';
+      const candidateModels = Array.from(
+        new Set([requestedModel, 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3-flash-preview'])
+      );
       const conversationText = params.history
         .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.text}`)
         .join('\n');
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: `${systemInstruction}\n\nConversation so far:\n${conversationText}` }],
+
+      for (const model of candidateModels) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: 'user',
+                  parts: [{ text: `${systemInstruction}\n\nConversation so far:\n${conversationText}` }],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.55,
+                responseMimeType: 'application/json',
               },
-            ],
-            generationConfig: {
-              temperature: 0.55,
-              responseMimeType: 'application/json',
-            },
-          }),
+            }),
+          }
+        );
+        if (res.ok) {
+          const json = await res.json();
+          rawJsonText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (rawJsonText) break;
         }
-      );
-      if (!res.ok) return localFallback;
-      const json = await res.json();
-      rawJsonText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      }
     }
 
     if (!rawJsonText) return localFallback;

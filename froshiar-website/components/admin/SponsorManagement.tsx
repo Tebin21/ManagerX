@@ -118,7 +118,7 @@ const DEFAULT_SETTINGS: SponsorSettings = {
   exchangeRateIQD: 1310,
   aiProvider: 'gemini',
   aiApiKey: '',
-  aiModel: '',
+  aiModel: 'gemini-3.5-flash-lite',
   paymentMethods: {
     fib: {
       id: 'fib',
@@ -746,7 +746,14 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                 <label className="text-xs font-bold block mb-1">{isKu ? 'جۆری AI' : 'AI Provider'}</label>
                 <select
                   value={settings.aiProvider || 'gemini'}
-                  onChange={(e) => setSettings((p) => ({ ...p, aiProvider: e.target.value as 'gemini' | 'openai' }))}
+                  onChange={(e) => {
+                    const nextProv = e.target.value as 'gemini' | 'openai';
+                    setSettings((p) => ({
+                      ...p,
+                      aiProvider: nextProv,
+                      aiModel: nextProv === 'openai' ? 'gpt-4o-mini' : 'gemini-3.5-flash-lite',
+                    }));
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
                 >
                   <option value="gemini">Google Gemini</option>
@@ -759,19 +766,35 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                   type="password"
                   value={settings.aiApiKey || ''}
                   onChange={(e) => setSettings((p) => ({ ...p, aiApiKey: e.target.value }))}
-                  placeholder={settings.aiProvider === 'openai' ? 'sk-...' : 'AIza...'}
+                  placeholder={settings.aiProvider === 'openai' ? 'sk-...' : 'AQ... / AIza...'}
                   className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold block mb-1">{isKu ? 'مۆدێل (ئارەزوومەندانە)' : 'Model (Optional)'}</label>
-                <input
-                  type="text"
-                  value={settings.aiModel || ''}
+                <label className="text-xs font-bold block mb-1">{isKu ? 'مۆدێل' : 'Model'}</label>
+                <select
+                  value={
+                    settings.aiModel ||
+                    (settings.aiProvider === 'openai' ? 'gpt-4o-mini' : 'gemini-3.5-flash-lite')
+                  }
                   onChange={(e) => setSettings((p) => ({ ...p, aiModel: e.target.value }))}
-                  placeholder={settings.aiProvider === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash'}
                   className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
-                />
+                >
+                  {(settings.aiProvider || 'gemini') === 'openai' ? (
+                    <>
+                      <option value="gpt-4o-mini">gpt-4o-mini (پێشنیارکراو)</option>
+                      <option value="gpt-4o">gpt-4o</option>
+                      <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (پێشنیارکراو)</option>
+                      <option value="gemini-flash-latest">gemini-flash-latest</option>
+                      <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+                      <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview</option>
+                    </>
+                  )}
+                </select>
               </div>
             </div>
           </div>
