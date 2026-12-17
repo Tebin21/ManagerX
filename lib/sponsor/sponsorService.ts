@@ -115,6 +115,10 @@ export function mergeSponsorSettings(raw?: Partial<SponsorSettings> | null): Spo
     aiProvider: raw.aiProvider === 'openai' ? 'openai' : 'gemini',
     aiApiKey: typeof raw.aiApiKey === 'string' ? raw.aiApiKey.trim() : '',
     aiModel: typeof raw.aiModel === 'string' ? raw.aiModel.trim() : '',
+    globalTopUpNote:
+      typeof raw.globalTopUpNote === 'string'
+        ? raw.globalTopUpNote
+        : 'تکایە دڵنیا بەرەوە لە ناردنی ژمارەکە و داواکارییەکەت.',
     paymentMethods: {
       fib: { ...DEFAULT_SPONSOR_SETTINGS.paymentMethods.fib, ...(raw.paymentMethods?.fib || {}) },
       qi: { ...DEFAULT_SPONSOR_SETTINGS.paymentMethods.qi, ...(raw.paymentMethods?.qi || {}) },

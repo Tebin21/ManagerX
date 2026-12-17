@@ -72,6 +72,7 @@ interface SponsorSettings {
   aiProvider?: 'gemini' | 'openai';
   aiApiKey?: string;
   aiModel?: string;
+  globalTopUpNote?: string;
   paymentMethods: Record<PaymentMethodId, PaymentMethodCfg>;
   tutorials: TutorialItem[];
   updatedAt?: string;
@@ -123,6 +124,7 @@ const DEFAULT_SETTINGS: SponsorSettings = {
   aiProvider: 'gemini',
   aiApiKey: '',
   aiModel: 'gemini-3.5-flash-lite',
+  globalTopUpNote: 'تکایە دڵنیا بەرەوە لە ناردنی ژمارەکە و داواکارییەکەت.',
   paymentMethods: {
     fib: {
       id: 'fib',
@@ -815,6 +817,20 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
             </div>
           </div>
 
+          {/* Global Top-up Note */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-2 ${cardBg}`}>
+            <label className="text-xs font-bold block">
+              {isKu ? 'تێبینیی گشتی بۆ هەموو پەیمێنتەکان (لە ژێر ژمارەکە دەردەکەوێت)' : 'Global Top-Up Note (Shown on all payment methods)'}
+            </label>
+            <textarea
+              rows={2}
+              value={settings.globalTopUpNote ?? ''}
+              onChange={(e) => setSettings((p) => ({ ...p, globalTopUpNote: e.target.value }))}
+              placeholder="تکایە دڵنیا بەرەوە لە ناردنی ژمارەکە و داواکارییەکەت."
+              className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+            />
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {(['fib', 'qi', 'fastpay', 'asiapay'] as PaymentMethodId[]).map((id) => {
               const pm = settings.paymentMethods[id];
@@ -853,18 +869,49 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                     className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
                   />
 
-                  <input
-                    type="text"
-                    placeholder={isKu ? 'ناوی خاوەن هەژمار' : 'Account Name'}
-                    value={pm.accountName}
-                    onChange={(e) =>
-                      setSettings((p) => ({
-                        ...p,
-                        paymentMethods: { ...p.paymentMethods, [id]: { ...pm, accountName: e.target.value } },
-                      }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
-                  />
+                  <div>
+                    <label className="text-[11px] text-slate-400 block mb-1">
+                      {isKu ? 'ناوی ئەکاونت (لە ژێر ژمارەکە دەردەکەوێت)' : 'Account Name'}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={isKu ? 'ناوی ئەکاونت...' : 'Account Name'}
+                      value={pm.accountName}
+                      onChange={(e) =>
+                        setSettings((p) => ({
+                          ...p,
+                          paymentMethods: { ...p.paymentMethods, [id]: { ...pm, accountName: e.target.value } },
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] text-slate-400 block mb-1">
+                      {isKu ? 'تێبینیی تایبەت بەم پەیمێنتە (ئارەزوومەندانە)' : 'Note for this method (Optional)'}
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder={isKu ? 'تێبینیی تایبەت بەم پەیمێنتە...' : 'Custom note for this payment method...'}
+                      value={pm.instructionsKu || ''}
+                      onChange={(e) =>
+                        setSettings((p) => ({
+                          ...p,
+                          paymentMethods: {
+                            ...p.paymentMethods,
+                            [id]: {
+                              ...pm,
+                              instructionsKu: e.target.value,
+                              instructionsEn: e.target.value,
+                              instructionsAr: e.target.value,
+                            },
+                          },
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                    />
+                  </div>
 
                   <div className="flex items-center gap-2">
                     <label className="px-3 py-2 rounded-xl border border-slate-700/40 text-xs font-bold cursor-pointer">

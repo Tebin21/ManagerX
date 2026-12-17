@@ -239,6 +239,20 @@ export function TopUpModal({ visible, onClose }: Props) {
 
   const methodColor = METHOD_COLORS[activeMethod?.id || 'fib'] || colors.primary;
   const onMethodText = activeMethod?.id === 'qi' ? '#0F172A' : '#FFFFFF';
+  const defaultKuNote = 'تکایە دڵنیا بەرەوە لە ناردنی ژمارەکە و داواکارییەکەت.';
+  const perMethodNote = (
+    isAr
+      ? activeMethod?.instructionsAr
+      : isKu
+      ? activeMethod?.instructionsKu
+      : activeMethod?.instructionsEn
+  )?.trim();
+  const globalNote = (
+    settings.globalTopUpNote !== undefined ? settings.globalTopUpNote : defaultKuNote
+  ).trim();
+  const displayNotes = Array.from(
+    new Set([perMethodNote, globalNote].filter((n): n is string => Boolean(n && n.length > 0)))
+  );
 
   return (
     <Modal
@@ -521,6 +535,36 @@ export function TopUpModal({ visible, onClose }: Props) {
                 ) : null}
               </TouchableOpacity>
 
+              {/* Clean Note Box below Account Number */}
+              {displayNotes.length > 0 && (
+                <View
+                  style={[
+                    styles.noteBanner,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: `${methodColor}40`,
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                    },
+                  ]}
+                >
+                  <Ionicons name="information-circle-outline" size={18} color={methodColor} style={{ marginTop: 1 }} />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    {displayNotes.map((note, idx) => (
+                      <Text
+                        key={idx}
+                        style={[
+                          styles.noteText,
+                          { color: colors.black, textAlign },
+                          isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                        ]}
+                      >
+                        {note}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+              )}
+
               {/* Upload Payment Proof */}
               <Text style={[styles.label, { color: colors.black, textAlign, marginTop: 14 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
                 {isAr ? 'رفع إثبات الدفع' : isKu ? 'بەڵگەی پارەدان (سکرینشۆت)' : 'Payment Proof'}
@@ -744,6 +788,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
+  },
+  noteBanner: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    gap: 8,
+    alignItems: 'flex-start',
+  },
+  noteText: {
+    fontSize: 12.5,
+    lineHeight: 19,
   },
   qrCompactFrame: {
     width: 64,

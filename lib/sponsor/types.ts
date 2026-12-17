@@ -59,6 +59,7 @@ export interface SponsorSettings {
   aiProvider?: 'gemini' | 'openai';
   aiApiKey?: string;
   aiModel?: string;
+  globalTopUpNote?: string;
   paymentMethods: Record<PaymentMethodId, SponsorPaymentMethodConfig>;
   tutorials: SponsorTutorialItem[];
   updatedAt?: string;
