@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
 import { AppHeader } from '@/components/common/AppHeader';
@@ -53,7 +54,9 @@ export default function SponsorHistoryScreen() {
 
   const { campaigns } = useSponsorStore();
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | SponsorCampaignStatus>('all');
+  const [statusPickerOpen, setStatusPickerOpen] = useState(false);
   const [platformFilter, setPlatformFilter] = useState<'all' | SponsorPlatform>('all');
   const [selectedCampaign, setSelectedCampaign] = useState<SponsorCampaign | null>(null);
 
@@ -86,74 +89,146 @@ export default function SponsorHistoryScreen() {
       />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}>
-        {/* Search */}
-        <View
-          style={[
-            styles.searchBox,
-            {
-              flexDirection: isRTL ? 'row-reverse' : 'row',
-              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              borderColor: isDark ? '#334155' : '#E2E8F0',
-            },
-          ]}
-        >
-          <Ionicons name="search" size={18} color={colors.gray400} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder={isKu ? 'گەڕان بەدوای لینک یان شار...' : 'Search link or city...'}
-            placeholderTextColor={colors.gray400}
-            style={[styles.searchInput, { color: colors.black, textAlign }]}
-          />
+        {/* Compact Top Filter Bar: Search Icon + Status Select Dropdown */}
+        <View style={[styles.topFilterRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setSearchOpen((v) => {
+                if (v) setSearch('');
+                return !v;
+              });
+            }}
+            style={[
+              styles.searchIconBtn,
+              {
+                backgroundColor: searchOpen || search.trim() ? colors.primary : (isDark ? '#1E293B' : '#FFFFFF'),
+                borderColor: searchOpen || search.trim() ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+              },
+            ]}
+          >
+            <Ionicons
+              name={searchOpen ? 'close' : 'search'}
+              size={20}
+              color={searchOpen || search.trim() ? '#0F172A' : colors.black}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setStatusPickerOpen(true);
+            }}
+            style={[
+              styles.statusSelectBtn,
+              {
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: statusFilter !== 'all' ? STATUS_COLORS[statusFilter] : (isDark ? '#334155' : '#E2E8F0'),
+              },
+            ]}
+          >
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: statusFilter === 'all' ? colors.primary : STATUS_COLORS[statusFilter],
+                }}
+              />
+              <Text style={[{ fontSize: 13, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {statusFilter === 'all' ? (isKu ? 'هەموو دۆخەکان' : 'All Statuses') : statusLabel(statusFilter)}
+              </Text>
+            </View>
+            <Ionicons name="chevron-down" size={18} color={colors.gray500} />
+          </TouchableOpacity>
         </View>
 
-        {/* Status Filter Pills */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.pillsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          {(['all', 'pending', 'active', 'completed', 'rejected'] as const).map((st) => {
-            const active = statusFilter === st;
-            return (
-              <TouchableOpacity
-                key={st}
-                onPress={() => setStatusFilter(st)}
-                style={[
-                  styles.pill,
-                  {
-                    backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#FFFFFF'),
-                    borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
-                  },
-                ]}
-              >
-                <Text style={[{ fontSize: 12, fontWeight: '700', color: active ? '#0F172A' : colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                  {st === 'all' ? (isKu ? 'هەمووی' : 'All') : statusLabel(st)}
-                </Text>
+        {/* Expandable Search Input */}
+        {searchOpen && (
+          <View
+            style={[
+              styles.searchBox,
+              {
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+            ]}
+          >
+            <Ionicons name="search" size={18} color={colors.gray400} />
+            <TextInput
+              autoFocus
+              value={search}
+              onChangeText={setSearch}
+              placeholder={isKu ? 'گەڕان بەدوای لینک یان شار...' : 'Search link or city...'}
+              placeholderTextColor={colors.gray400}
+              style={[styles.searchInput, { color: colors.black, textAlign }]}
+            />
+            {search.length > 0 && (
+              <TouchableOpacity onPress={() => setSearch('')}>
+                <Ionicons name="close-circle" size={18} color={colors.gray400} />
               </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+            )}
+          </View>
+        )}
 
-        {/* Platform Filter Pills */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.pillsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          {(['all', 'tiktok', 'instagram', 'facebook_instagram', 'facebook', 'youtube'] as const).map((pf) => {
+        {/* 5 Square Platform Icon Buttons */}
+        <View style={[styles.platformIconsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          {(['tiktok', 'instagram', 'facebook_instagram', 'facebook', 'youtube'] as const).map((pf) => {
             const active = platformFilter === pf;
+            const color = PLATFORM_COLORS[pf];
             return (
               <TouchableOpacity
                 key={pf}
-                onPress={() => setPlatformFilter(pf)}
+                activeOpacity={0.82}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setPlatformFilter((prev) => (prev === pf ? 'all' : pf));
+                }}
                 style={[
-                  styles.pill,
+                  styles.platformSquareBtn,
                   {
-                    backgroundColor: active ? (pf === 'all' ? colors.primary : PLATFORM_COLORS[pf]) : (isDark ? '#1E293B' : '#FFFFFF'),
-                    borderColor: active ? 'transparent' : (isDark ? '#334155' : '#E2E8F0'),
+                    backgroundColor: active ? `${color}1C` : (isDark ? '#1E293B' : '#FFFFFF'),
+                    borderColor: active ? color : (isDark ? '#334155' : '#E2E8F0'),
                   },
                 ]}
               >
-                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFFFFF' : colors.black }}>
-                  {pf === 'all' ? (isKu ? 'هەموو پلاتفۆرمەکان' : 'All Platforms') : PLATFORM_LABEL(pf)}
-                </Text>
+                {pf === 'facebook_instagram' ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                    <Ionicons
+                      name="logo-facebook"
+                      size={16}
+                      color={active ? '#1877F2' : (isDark ? '#CBD5E1' : '#334155')}
+                    />
+                    <Ionicons
+                      name="logo-instagram"
+                      size={16}
+                      color={active ? '#E1306C' : (isDark ? '#CBD5E1' : '#334155')}
+                    />
+                  </View>
+                ) : (
+                  <Ionicons
+                    name={
+                      pf === 'tiktok'
+                        ? 'logo-tiktok'
+                        : pf === 'instagram'
+                        ? 'logo-instagram'
+                        : pf === 'facebook'
+                        ? 'logo-facebook'
+                        : 'logo-youtube'
+                    }
+                    size={21}
+                    color={active ? color : (isDark ? '#CBD5E1' : '#334155')}
+                  />
+                )}
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
+        </View>
 
         {/* List */}
         {filtered.length === 0 ? (
@@ -218,6 +293,68 @@ export default function SponsorHistoryScreen() {
         )}
       </ScrollView>
 
+      {/* Status Select Picker Modal */}
+      <Modal
+        visible={statusPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setStatusPickerOpen(false)}
+        supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
+      >
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} onPress={() => setStatusPickerOpen(false)} />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+            ]}
+          >
+            <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <Text style={[{ fontSize: 15.5, fontWeight: '900', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {isKu ? 'هەڵبژاردنی دۆخ' : 'Select Status'}
+              </Text>
+              <TouchableOpacity onPress={() => setStatusPickerOpen(false)}>
+                <Ionicons name="close" size={22} color={colors.black} />
+              </TouchableOpacity>
+            </View>
+            {(['all', 'pending', 'active', 'completed', 'rejected'] as const).map((st) => {
+              const active = statusFilter === st;
+              const dotColor = st === 'all' ? colors.primary : STATUS_COLORS[st];
+              return (
+                <TouchableOpacity
+                  key={st}
+                  activeOpacity={0.82}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setStatusFilter(st);
+                    setStatusPickerOpen(false);
+                  }}
+                  style={[
+                    styles.statusOptionRow,
+                    {
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                      backgroundColor: active ? `${dotColor}18` : (isDark ? '#1E293B' : '#F8FAFC'),
+                      borderColor: active ? dotColor : (isDark ? '#334155' : '#E2E8F0'),
+                    },
+                  ]}
+                >
+                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dotColor }} />
+                    <Text style={[{ fontSize: 14, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                      {st === 'all' ? (isKu ? 'هەموو دۆخەکان' : 'All Statuses') : statusLabel(st)}
+                    </Text>
+                  </View>
+                  {active && <Ionicons name="checkmark-circle" size={20} color={dotColor} />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
+
       {/* Campaign Detail Modal */}
       <Modal
         visible={!!selectedCampaign}
@@ -276,6 +413,47 @@ export default function SponsorHistoryScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { padding: 16, paddingBottom: 40, gap: 10 },
+  topFilterRow: {
+    gap: 10,
+    alignItems: 'center',
+  },
+  searchIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1.2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusSelectBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1.2,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  platformIconsRow: {
+    gap: 8,
+    alignItems: 'center',
+  },
+  platformSquareBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1.3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusOptionRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   searchBox: {
     height: 46,
     borderRadius: 14,
