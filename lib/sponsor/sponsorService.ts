@@ -266,6 +266,7 @@ export async function submitTopUpRequest(params: {
 }): Promise<string> {
   const db = getFirebaseFirestore();
   const id = `topup_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const createdAt = new Date().toISOString();
   const payload: Omit<SponsorTopUp, 'id'> = {
     email: params.email.trim().toLowerCase(),
     displayName: params.displayName || '',
@@ -275,10 +276,52 @@ export async function submitTopUpRequest(params: {
     method: params.method,
     screenshotUrl: params.screenshotUrl,
     status: 'pending',
-    createdAt: new Date().toISOString(),
+    createdAt,
   };
-  await setDoc(doc(db, 'sponsor_topups', id), payload);
-  return id;
+
+  const sdkWrite = setDoc(doc(db, 'sponsor_topups', id), payload);
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error('TOPUP_SDK_TIMEOUT')), 8_000)
+  );
+
+  try {
+    await Promise.race([sdkWrite, timeout]);
+    return id;
+  } catch (err) {
+    console.warn('[Sponsor] SDK setDoc slow/failed, trying REST fallback:', err);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    try {
+      const res = await fetch(
+        `https://firestore.googleapis.com/v1/projects/managerx-bac3a/databases/(default)/documents/sponsor_topups/${id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            fields: {
+              email: { stringValue: payload.email },
+              displayName: { stringValue: payload.displayName || '' },
+              businessName: { stringValue: payload.businessName || '' },
+              amountIQD: { integerValue: String(Math.round(payload.amountIQD)) },
+              amountUSD: { doubleValue: payload.amountUSD },
+              method: { stringValue: payload.method },
+              screenshotUrl: { stringValue: payload.screenshotUrl },
+              status: { stringValue: 'pending' },
+              createdAt: { stringValue: createdAt },
+            },
+          }),
+        }
+      );
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(`REST_${res.status}: ${text}`);
+      }
+      return id;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 }
 
 export async function submitSponsorCampaign(params: {

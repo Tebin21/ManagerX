@@ -105,13 +105,27 @@ export function TopUpModal({ visible, onClose }: Props) {
         }
       }
 
+      const pickerOpts = {
+        mediaTypes: ['images'] as ['images'],
+        base64: true,
+        quality: 0.15,
+        exif: false,
+        allowsEditing: false,
+      };
       const result = useCamera
-        ? await ImagePicker.launchCameraAsync({ base64: true, quality: 0.45, allowsEditing: false })
-        : await ImagePicker.launchImageLibraryAsync({ base64: true, quality: 0.45, allowsEditing: false });
+        ? await ImagePicker.launchCameraAsync(pickerOpts)
+        : await ImagePicker.launchImageLibraryAsync(pickerOpts);
 
       if (!result.canceled && result.assets?.[0]) {
         const asset = result.assets[0];
         if (asset.base64) {
+          if (asset.base64.length > 900_000) {
+            Alert.alert(
+              isKu ? 'وێنەکە زۆر گەورەیە' : 'Image Too Large',
+              isKu ? 'تکایە سکرینشۆتێکی بچووکتر هەڵبژێرە.' : 'Please choose a smaller screenshot.'
+            );
+            return;
+          }
           const mime = asset.mimeType || 'image/jpeg';
           setScreenshotDataUrl(`data:${mime};base64,${asset.base64}`);
         } else if (asset.uri) {
