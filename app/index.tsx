@@ -84,7 +84,13 @@ export default function Index() {
       }
 
       const activeMainTab = useMainNavStore.getState().activeMainTab;
-      router.replace(activeMainTab === 'sponsor' ? '/(app)/sponsor' : '/(app)/dashboard');
+      router.replace(
+        activeMainTab === 'sponsor'
+          ? '/(app)/sponsor'
+          : activeMainTab === 'bot'
+            ? '/(app)/bot'
+            : '/(app)/dashboard',
+      );
       return;
     }
 

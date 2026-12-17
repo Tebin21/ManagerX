@@ -1,0 +1,435 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getFirebaseFirestore, doc, runTransaction } from '@/lib/firebase';
+import type { BotPlatform } from './types';
+
+export interface BotAiAction {
+  type: 'publish_post' | 'auto_reply_setup';
+  platform: BotPlatform;
+  caption: string;
+  mediaType: 'image' | 'video' | 'text';
+  autoReplyComments: boolean;
+  autoReplyMessages: boolean;
+  headline: string;
+  sampleCommentReply: string;
+  sampleDmReply: string;
+}
+
+export interface BotChatMessage {
+  id: string;
+  role: 'assistant' | 'user';
+  text: string;
+  choices?: string[];
+  action?: BotAiAction | null;
+  source?: 'gemini' | 'openai' | 'local';
+  imageUri?: string;
+  imageBase64?: string;
+  audioBase64?: string;
+  audioDurationSec?: number;
+  isVoice?: boolean;
+}
+
+export interface BotChatSession {
+  id: string;
+  title: string;
+  messages: BotChatMessage[];
+  updatedAt: string;
+}
+
+export interface BotChatTurnResult {
+  reply: string;
+  choices: string[];
+  action: BotAiAction | null;
+  source?: 'gemini' | 'openai' | 'local';
+  hasError?: boolean;
+}
+
+function getBotChatsKey(email?: string | null): string {
+  const clean = (email || 'guest').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+  return `@froshiar_bot_chats_${clean}`;
+}
+
+export async function loadUserBotChats(email?: string | null): Promise<BotChatSession[]> {
+  try {
+    const raw = await AsyncStorage.getItem(getBotChatsKey(email));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveUserBotChats(
+  email: string | null | undefined,
+  sessions: BotChatSession[]
+): Promise<void> {
+  try {
+    const compact = sessions.slice(0, 30).map((s) => ({
+      ...s,
+      messages: s.messages.map(({ imageBase64, audioBase64, ...rest }) => rest),
+    }));
+    await AsyncStorage.setItem(getBotChatsKey(email), JSON.stringify(compact));
+  } catch {}
+}
+
+export async function clearUserBotChats(email?: string | null): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(getBotChatsKey(email));
+  } catch {}
+}
+
+async function fetchLiveAiConfigFallback(): Promise<{
+  aiProvider?: 'gemini' | 'openai';
+  aiApiKey?: string;
+  aiModel?: string;
+}> {
+  try {
+    const res = await fetch(
+      'https://firestore.googleapis.com/v1/projects/managerx-bac3a/databases/(default)/documents/app_config/sponsor_settings'
+    );
+    if (!res.ok) return {};
+    const data = await res.json();
+    const f = data?.fields || {};
+    return {
+      aiProvider: f.aiProvider?.stringValue === 'openai' ? 'openai' : 'gemini',
+      aiApiKey: f.aiApiKey?.stringValue?.trim() || '',
+      aiModel: f.aiModel?.stringValue?.trim() || '',
+    };
+  } catch {
+    return {};
+  }
+}
+
+async function recordBotTelemetry(entry: {
+  status: 'ok' | 'error';
+  provider: 'gemini' | 'openai';
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  errorMessage?: string;
+  userEmail?: string;
+}) {
+  try {
+    const db = getFirebaseFirestore();
+    const statsRef = doc(db, 'app_config', 'sponsor_ai_stats');
+    const nowIso = new Date().toISOString();
+    const logItem = {
+      id: `bot_log_${Date.now()}`,
+      status: entry.status,
+      provider: entry.provider,
+      model: entry.model,
+      promptTokens: entry.promptTokens,
+      completionTokens: entry.completionTokens,
+      totalTokens: entry.totalTokens,
+      errorMessage: entry.errorMessage || '',
+      userEmail: entry.userEmail || '',
+      createdAt: nowIso,
+    };
+
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(statsRef);
+      const cur = snap.exists() ? (snap.data() as any) : {};
+      const prevLogs = Array.isArray(cur.recentLogs) ? cur.recentLogs : [];
+      const nextLogs = [logItem, ...prevLogs].slice(0, 25);
+
+      tx.set(
+        statsRef,
+        {
+          totalRequests: (Number(cur.totalRequests) || 0) + 1,
+          successCount: (Number(cur.successCount) || 0) + (entry.status === 'ok' ? 1 : 0),
+          errorCount: (Number(cur.errorCount) || 0) + (entry.status === 'error' ? 1 : 0),
+          promptTokens: (Number(cur.promptTokens) || 0) + entry.promptTokens,
+          completionTokens: (Number(cur.completionTokens) || 0) + entry.completionTokens,
+          totalTokens: (Number(cur.totalTokens) || 0) + entry.totalTokens,
+          lastStatus: entry.status,
+          lastError: entry.errorMessage || '',
+          lastProvider: entry.provider,
+          lastModel: entry.model,
+          lastUsedAt: nowIso,
+          recentLogs: nextLogs,
+        },
+        { merge: true }
+      );
+    });
+  } catch {}
+}
+
+const VALID_PLATFORMS: BotPlatform[] = [
+  'instagram',
+  'facebook',
+  'facebook_instagram',
+  'tiktok',
+  'youtube',
+];
+
+function sanitizeBotAction(raw: any, lang: 'ku' | 'ar' | 'en'): BotAiAction | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const platform: BotPlatform = VALID_PLATFORMS.includes(raw.platform)
+    ? raw.platform
+    : 'facebook_instagram';
+  const mediaType: 'image' | 'video' | 'text' =
+    raw.mediaType === 'video' || raw.mediaType === 'text' || raw.mediaType === 'image'
+      ? raw.mediaType
+      : 'image';
+
+  return {
+    type: raw.type === 'auto_reply_setup' ? 'auto_reply_setup' : 'publish_post',
+    platform,
+    caption:
+      typeof raw.caption === 'string' && raw.caption.trim()
+        ? raw.caption.trim()
+        : lang === 'ar'
+        ? 'عرض جديد ومميز متوفر الآن! راسلنا على الخاص للتفاصيل.'
+        : lang === 'ku'
+        ? 'بەرهەم و ئۆفەری نوێ گەیشت! بۆ داواکردن و زانینی نرخ نامە بنێرە 💬'
+        : 'New offer available now! Message us for details.',
+    mediaType,
+    autoReplyComments: raw.autoReplyComments !== false,
+    autoReplyMessages: raw.autoReplyMessages !== false,
+    headline:
+      typeof raw.headline === 'string' && raw.headline.trim()
+        ? raw.headline.trim()
+        : lang === 'ku'
+        ? 'پۆست و وەڵامدانەوەی ئۆتۆماتیک ئامادەیە'
+        : 'Ready-to-Publish Bot Action',
+    sampleCommentReply:
+      typeof raw.sampleCommentReply === 'string' && raw.sampleCommentReply.trim()
+        ? raw.sampleCommentReply.trim()
+        : lang === 'ku'
+        ? 'سڵاو بەڕێز، وردەکاری و نرخمان بۆ ناردیتە ناو نامە 📩'
+        : 'Thank you! Sent full details to your DM.',
+    sampleDmReply:
+      typeof raw.sampleDmReply === 'string' && raw.sampleDmReply.trim()
+        ? raw.sampleDmReply.trim()
+        : lang === 'ku'
+        ? 'بەخێربێیت! چۆن دەتوانین یارمەتیت بدەین؟ گەیاندنمان بۆ هەموو شارەکان هەیە 🚚'
+        : 'Welcome! How can we help you today?',
+  };
+}
+
+export async function chatWithBotAiAsync(params: {
+  history: BotChatMessage[];
+  lang: 'ku' | 'ar' | 'en';
+  aiProvider?: 'gemini' | 'openai';
+  aiApiKey?: string;
+  aiModel?: string;
+  userEmail?: string;
+}): Promise<BotChatTurnResult> {
+  const errorFallback: BotChatTurnResult = {
+    reply: '',
+    choices: [],
+    action: null,
+    source: 'local',
+    hasError: true,
+  };
+
+  let apiKey = params.aiApiKey?.trim();
+  let cfgProvider = params.aiProvider;
+  let cfgModel = params.aiModel;
+
+  if (!apiKey) {
+    const live = await fetchLiveAiConfigFallback();
+    apiKey = live.aiApiKey;
+    if (!cfgProvider) cfgProvider = live.aiProvider;
+    if (!cfgModel) cfgModel = live.aiModel;
+  }
+
+  if (!apiKey) return errorFallback;
+
+  const provider = cfgProvider || (apiKey.startsWith('sk-') ? 'openai' : 'gemini');
+  const defaultLangName =
+    params.lang === 'ar' ? 'Arabic' : params.lang === 'en' ? 'English' : 'Kurdish Sorani';
+
+  const systemInstruction = `You are Froshiar Bot AI, an intelligent MCP-inspired social media automation assistant inside Froshiar (Iraq & Kurdistan).
+Capabilities:
+- Auto-reply to customer comments & DMs (messages) across Instagram, Facebook, TikTok, and YouTube.
+- Create & publish/schedule image, video, or text posts with persuasive captions.
+- Language auto-detection: detect the language of the user's latest message (text or voice: Kurdish Sorani, Arabic, or English) and reply in that exact same language (default to ${defaultLangName}).
+- If the user attaches a photo, analyze it and write a great social media post caption + comment/DM auto-reply templates for it.
+- Ask 1 concise follow-up question with 2-4 clickable "choices" when details are missing, OR set "action" when ready to publish or activate auto-replies.
+
+Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
+{
+  "reply": string,
+  "choices": array of 0-4 short clickable strings,
+  "action": null OR {
+    "type": "publish_post" | "auto_reply_setup",
+    "platform": "instagram" | "facebook" | "facebook_instagram" | "tiktok" | "youtube",
+    "caption": string (ready-to-post caption in user's language),
+    "mediaType": "image" | "video" | "text",
+    "autoReplyComments": boolean,
+    "autoReplyMessages": boolean,
+    "headline": string,
+    "sampleCommentReply": string,
+    "sampleDmReply": string
+  }
+}`;
+
+  try {
+    let rawJsonText: string | undefined;
+    let modelUsed =
+      cfgModel?.trim() || (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-3.5-flash-lite');
+    let promptTokens = 0;
+    let completionTokens = 0;
+    let totalTokens = 0;
+    let lastError = '';
+
+    if (provider === 'openai') {
+      const model = modelUsed;
+      const openAiMessages = params.history.map((m) => {
+        if (m.role === 'user' && m.imageBase64) {
+          return {
+            role: 'user',
+            content: [
+              { type: 'text', text: m.text || 'Create a social post and auto-reply for this photo.' },
+              { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${m.imageBase64}` } },
+            ],
+          };
+        }
+        return { role: m.role, content: m.text };
+      });
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.55,
+          response_format: { type: 'json_object' },
+          messages: [{ role: 'system', content: systemInstruction }, ...openAiMessages],
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        lastError = `OpenAI HTTP ${res.status}: ${errText.slice(0, 180)}`;
+        recordBotTelemetry({
+          status: 'error',
+          provider,
+          model,
+          promptTokens: 0,
+          completionTokens: 0,
+          totalTokens: 0,
+          errorMessage: lastError,
+          userEmail: params.userEmail,
+        });
+        return errorFallback;
+      }
+      const json = await res.json();
+      rawJsonText = json?.choices?.[0]?.message?.content;
+      promptTokens = Number(json?.usage?.prompt_tokens) || 0;
+      completionTokens = Number(json?.usage?.completion_tokens) || 0;
+      totalTokens = Number(json?.usage?.total_tokens) || promptTokens + completionTokens;
+    } else {
+      const requestedModel = cfgModel?.trim() || 'gemini-3.5-flash-lite';
+      const candidateModels = Array.from(
+        new Set([
+          requestedModel,
+          'gemini-3.5-flash-lite',
+          'gemini-flash-latest',
+          'gemini-3-flash-preview',
+        ])
+      );
+
+      const geminiContents = [
+        { role: 'user', parts: [{ text: systemInstruction }] },
+        ...params.history.map((m) => {
+          const parts: any[] = [];
+          if (m.text?.trim()) parts.push({ text: m.text });
+          if (m.imageBase64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: m.imageBase64 } });
+          if (m.audioBase64) {
+            parts.push({ inlineData: { mimeType: 'audio/mp4', data: m.audioBase64 } });
+            if (!m.text?.trim()) {
+              parts.push({
+                text: 'Listen to this voice message (Kurdish Sorani, Arabic, or English) and respond in the same language.',
+              });
+            }
+          }
+          if (parts.length === 0) parts.push({ text: '...' });
+          return { role: m.role === 'user' ? 'user' : 'model', parts };
+        }),
+      ];
+
+      for (const model of candidateModels) {
+        modelUsed = model;
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: geminiContents,
+              generationConfig: {
+                temperature: 0.55,
+                responseMimeType: 'application/json',
+              },
+            }),
+          }
+        );
+        if (res.ok) {
+          const json = await res.json();
+          rawJsonText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          promptTokens = Number(json?.usageMetadata?.promptTokenCount) || 0;
+          completionTokens = Number(json?.usageMetadata?.candidatesTokenCount) || 0;
+          totalTokens =
+            Number(json?.usageMetadata?.totalTokenCount) || promptTokens + completionTokens;
+          if (rawJsonText) break;
+        } else {
+          const errText = await res.text().catch(() => '');
+          lastError = `Gemini (${model}) HTTP ${res.status}: ${errText.slice(0, 180)}`;
+        }
+      }
+    }
+
+    if (!rawJsonText) {
+      recordBotTelemetry({
+        status: 'error',
+        provider,
+        model: modelUsed,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        errorMessage: lastError || 'Empty AI response',
+        userEmail: params.userEmail,
+      });
+      return errorFallback;
+    }
+
+    const cleaned = rawJsonText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+
+    recordBotTelemetry({
+      status: 'ok',
+      provider,
+      model: modelUsed,
+      promptTokens,
+      completionTokens,
+      totalTokens,
+      userEmail: params.userEmail,
+    });
+
+    return {
+      reply: typeof parsed.reply === 'string' && parsed.reply.trim() ? parsed.reply.trim() : '',
+      choices: Array.isArray(parsed.choices)
+        ? parsed.choices.filter((c: unknown) => typeof c === 'string').slice(0, 4)
+        : [],
+      action: parsed.action ? sanitizeBotAction(parsed.action, params.lang) : null,
+      source: provider,
+      hasError: false,
+    };
+  } catch (err: any) {
+    recordBotTelemetry({
+      status: 'error',
+      provider,
+      model: cfgModel?.trim() || (provider === 'openai' ? 'gpt-4o-mini' : 'gemini-3.5-flash-lite'),
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      errorMessage: err?.message ? String(err.message).slice(0, 180) : 'Network error',
+      userEmail: params.userEmail,
+    });
+    return errorFallback;
+  }
+}

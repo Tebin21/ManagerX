@@ -132,6 +132,7 @@ export default function AppLayout() {
       >
         <Stack.Screen name="dashboard/index" options={{ animation: 'none' }} />
         <Stack.Screen name="sponsor/index" options={{ animation: 'none' }} />
+        <Stack.Screen name="bot/index" options={{ animation: 'none' }} />
       </Stack>
     </ErrorBoundary>
   );
