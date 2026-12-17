@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   TextInput,
   StyleSheet,
-  Modal,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -63,7 +62,7 @@ export default function SelectCitiesScreen() {
     Array<{ id: string; name: string; subtitle: string; lat: number; lng: number }>
   >([]);
   const [searchingPlaces, setSearchingPlaces] = useState(false);
-  const [citiesTableOpen, setCitiesTableOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
 
   // Sync initial center on the first selected city, or center on Iraq when empty
   useEffect(() => {
@@ -422,7 +421,7 @@ export default function SelectCitiesScreen() {
           </View>
         )}
 
-        {/* City Selection Button -> opens clean separated table modal */}
+        {/* City Selection Section (Open by default; collapses only when Map is opened) */}
         <View>
           <Text style={[{ fontSize: 12.5, fontWeight: '800', color: colors.gray500, marginBottom: 8, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
             {isAr ? 'المدن المختارة' : isKu ? 'هەڵبژاردنی شارەکان' : 'Select Cities'}
@@ -431,14 +430,14 @@ export default function SelectCitiesScreen() {
             activeOpacity={0.82}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              setCitiesTableOpen(true);
+              setMapOpen(false);
             }}
             style={[
               styles.dropdownTrigger,
               {
                 flexDirection: isRTL ? 'row-reverse' : 'row',
                 backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                borderColor: isDark ? '#334155' : '#E2E8F0',
+                borderColor: !mapOpen ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
               },
             ]}
           >
@@ -465,10 +464,10 @@ export default function SelectCitiesScreen() {
                 {selectedCities.length}
               </Text>
             </View>
-            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.gray400} />
+            <Ionicons name={!mapOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.gray400} />
           </TouchableOpacity>
 
-          {/* Removable Selected Locations Chips (tap chip to focus & adjust its own km) */}
+          {/* Removable Selected Locations Chips */}
           {selectedCities.length > 0 && (
             <View style={[styles.selectedChipsWrap, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               {selectedCities.map((cid) => {
@@ -500,18 +499,236 @@ export default function SelectCitiesScreen() {
               })}
             </View>
           )}
+
+          {/* Inline Cities Table (visible whenever Map is closed) */}
+          {!mapOpen && (
+            <View style={{ marginTop: 12, gap: 12 }}>
+              {/* Single Unified 3-Way Segmented Switch: All Kurdistan | All Arab Cities | All Iraq */}
+              <View
+                style={[
+                  styles.segmentedBar,
+                  {
+                    flexDirection: isRTL ? 'row-reverse' : 'row',
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
+              >
+                {(
+                  [
+                    {
+                      key: 'kurdistan' as const,
+                      label: isAr ? 'كل كردستان' : isKu ? 'هەموو کوردستان' : 'All Kurdistan',
+                      on: allKurdistanOn,
+                    },
+                    {
+                      key: 'iraq' as const,
+                      label: isAr ? 'كل المدن العربية' : isKu ? 'شارە عەرەبییەکان' : 'Arab Cities',
+                      on: allArabOn,
+                    },
+                    {
+                      key: 'all' as const,
+                      label: isAr ? 'كل العراق' : isKu ? 'هەموو عێراق' : 'All Iraq',
+                      on: allIraqOn,
+                    },
+                  ]
+                ).map((item) => (
+                  <TouchableOpacity
+                    key={item.key}
+                    activeOpacity={0.82}
+                    onPress={() => toggleRegionSwitch(item.key)}
+                    style={[
+                      styles.segmentBtn,
+                      item.on && {
+                        backgroundColor: '#10B981',
+                        shadowColor: '#000',
+                        shadowOpacity: 0.14,
+                        shadowRadius: 4,
+                        shadowOffset: { width: 0, height: 1 },
+                        elevation: 2,
+                      },
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        {
+                          fontSize: 11.5,
+                          fontWeight: '800',
+                          color: item.on ? '#FFFFFF' : colors.gray500,
+                          textAlign: 'center',
+                        },
+                        isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Two Columns Side-by-Side: Left = Arab Cities, Right = Kurdistan Cities */}
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                {/* Left Column: Iraqi / Arab Cities */}
+                <View
+                  style={[
+                    styles.tableSection,
+                    {
+                      flex: 1,
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                >
+                  <View style={[styles.sectionHeader, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}>
+                    <Text numberOfLines={1} style={[{ fontSize: 12, fontWeight: '800', color: colors.gray500, textAlign: 'center' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                      {isAr ? 'المدن العراقية' : isKu ? 'شارە عەرەبییەکان' : 'Arab Cities'}
+                    </Text>
+                  </View>
+                  {arabCities.map((c) => {
+                    const active = allIraqOn || selectedCities.includes(c.id);
+                    return (
+                      <TouchableOpacity
+                        key={c.id}
+                        activeOpacity={0.75}
+                        onPress={() => toggleCity(c.id)}
+                        style={[
+                          styles.tableRow,
+                          {
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                            borderBottomColor: isDark ? '#273549' : '#E2E8F0',
+                            backgroundColor: active ? '#10B98118' : 'transparent',
+                            paddingHorizontal: 10,
+                          },
+                        ]}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            {
+                              flex: 1,
+                              fontSize: 12.5,
+                              fontWeight: active ? '800' : '600',
+                              color: active ? '#10B981' : colors.black,
+                              textAlign,
+                            },
+                            isKu && { fontFamily: active ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
+                          ]}
+                        >
+                          {isAr ? c.ar : isKu ? c.ku : c.en}
+                        </Text>
+                        <Ionicons
+                          name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={18}
+                          color={active ? '#10B981' : colors.gray400}
+                        />
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Right Column: Kurdistan Cities */}
+                <View
+                  style={[
+                    styles.tableSection,
+                    {
+                      flex: 1,
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                >
+                  <View style={[styles.sectionHeader, { backgroundColor: `${colors.primary}1A` }]}>
+                    <Text numberOfLines={1} style={[{ fontSize: 12, fontWeight: '800', color: colors.primary, textAlign: 'center' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                      {isAr ? 'كردستان' : isKu ? 'شارەکانی کوردستان' : 'Kurdistan'}
+                    </Text>
+                  </View>
+                  {kurdishCities.map((c) => {
+                    const active = allIraqOn || selectedCities.includes(c.id);
+                    return (
+                      <TouchableOpacity
+                        key={c.id}
+                        activeOpacity={0.75}
+                        onPress={() => toggleCity(c.id)}
+                        style={[
+                          styles.tableRow,
+                          {
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                            borderBottomColor: isDark ? '#273549' : '#E2E8F0',
+                            backgroundColor: active ? '#10B98118' : 'transparent',
+                            paddingHorizontal: 10,
+                          },
+                        ]}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            {
+                              flex: 1,
+                              fontSize: 12.5,
+                              fontWeight: active ? '800' : '600',
+                              color: active ? '#10B981' : colors.black,
+                              textAlign,
+                            },
+                            isKu && { fontFamily: active ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
+                          ]}
+                        >
+                          {isAr ? c.ar : isKu ? c.ku : c.en}
+                        </Text>
+                        <Ionicons
+                          name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={18}
+                          color={active ? '#10B981' : colors.gray400}
+                        />
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          )}
         </View>
 
-        {/* Full Google Map (Iraq Only, Meta-style Center Radius) */}
-        <View
-          style={[
-            styles.mapCard,
-            {
-              backgroundColor: isDark ? '#0B1324' : '#FFFFFF',
-              borderColor: isDark ? '#1E293B' : '#E2E8F0',
-            },
-          ]}
-        >
+        {/* Pick on Map Button (when closed) OR Full Google Map (when opened) */}
+        {!mapOpen ? (
+          <TouchableOpacity
+            activeOpacity={0.84}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              setMapOpen(true);
+            }}
+            style={[
+              styles.openMapBtn,
+              {
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: colors.primary,
+              },
+            ]}
+          >
+            <View style={[styles.openMapIcon, { backgroundColor: `${colors.primary}20` }]}>
+              <Ionicons name="map" size={20} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[{ fontSize: 14, fontWeight: '800', color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {isAr ? 'تحديد على الخريطة' : isKu ? 'لەسەر ماپ دیاری بکە' : 'Pick on Map'}
+              </Text>
+              <Text style={[{ fontSize: 11.5, color: colors.gray500, textAlign, marginTop: 1 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                {isKu ? 'کردنەوەی نەخشەی عێراق بۆ دیاریکردنی شوێن و مەودا' : 'Open Iraq map to pin & adjust radius'}
+              </Text>
+            </View>
+            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.primary} />
+          </TouchableOpacity>
+        ) : (
+          <View
+            style={[
+              styles.mapCard,
+              {
+                backgroundColor: isDark ? '#0B1324' : '#FFFFFF',
+                borderColor: isDark ? '#1E293B' : '#E2E8F0',
+              },
+            ]}
+          >
           <View style={[styles.mapTopBar, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name="map" size={16} color={colors.primary} />
@@ -634,6 +851,7 @@ export default function SelectCitiesScreen() {
             </View>
           )}
         </View>
+        )}
       </ScrollView>
 
       {/* Bottom Confirm */}
@@ -656,231 +874,6 @@ export default function SelectCitiesScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Clean Centered Table Modal separating Kurdistan & Arab Cities */}
-      <Modal
-        visible={citiesTableOpen}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setCitiesTableOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                borderColor: isDark ? '#1E293B' : '#E2E8F0',
-              },
-            ]}
-          >
-            <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              <Text style={[{ fontSize: 16, fontWeight: '800', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isKu ? 'هەڵبژاردنی شارەکان' : 'Select Cities'}
-              </Text>
-              <TouchableOpacity
-                onPress={() => setCitiesTableOpen(false)}
-                style={[styles.closeBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}
-              >
-                <Ionicons name="close" size={20} color={colors.black} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
-              {/* Single Unified 3-Way Segmented Switch: All Kurdistan | All Arab Cities | All Iraq */}
-              <View
-                style={[
-                  styles.segmentedBar,
-                  {
-                    flexDirection: isRTL ? 'row-reverse' : 'row',
-                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                  },
-                ]}
-              >
-                {(
-                  [
-                    {
-                      key: 'kurdistan' as const,
-                      label: isAr ? 'كل كردستان' : isKu ? 'هەموو کوردستان' : 'All Kurdistan',
-                      on: allKurdistanOn,
-                    },
-                    {
-                      key: 'iraq' as const,
-                      label: isAr ? 'كل المدن العربية' : isKu ? 'شارە عەرەبییەکان' : 'Arab Cities',
-                      on: allArabOn,
-                    },
-                    {
-                      key: 'all' as const,
-                      label: isAr ? 'كل العراق' : isKu ? 'هەموو عێراق' : 'All Iraq',
-                      on: allIraqOn,
-                    },
-                  ]
-                ).map((item) => (
-                  <TouchableOpacity
-                    key={item.key}
-                    activeOpacity={0.82}
-                    onPress={() => toggleRegionSwitch(item.key)}
-                    style={[
-                      styles.segmentBtn,
-                      item.on && {
-                        backgroundColor: '#10B981',
-                        shadowColor: '#000',
-                        shadowOpacity: 0.14,
-                        shadowRadius: 4,
-                        shadowOffset: { width: 0, height: 1 },
-                        elevation: 2,
-                      },
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        {
-                          fontSize: 11.5,
-                          fontWeight: '800',
-                          color: item.on ? '#FFFFFF' : colors.gray500,
-                          textAlign: 'center',
-                        },
-                        isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {/* Two Columns Side-by-Side: Left = Arab Cities, Right = Kurdistan Cities */}
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-                {/* Left Column: Iraqi / Arab Cities */}
-                <View
-                  style={[
-                    styles.tableSection,
-                    {
-                      flex: 1,
-                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
-                    },
-                  ]}
-                >
-                  <View style={[styles.sectionHeader, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}>
-                    <Text numberOfLines={1} style={[{ fontSize: 12, fontWeight: '800', color: colors.gray500, textAlign: 'center' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                      {isAr ? 'المدن العراقية' : isKu ? 'شارە عەرەبییەکان' : 'Arab Cities'}
-                    </Text>
-                  </View>
-                  {arabCities.map((c) => {
-                    const active = allIraqOn || selectedCities.includes(c.id);
-                    return (
-                      <TouchableOpacity
-                        key={c.id}
-                        activeOpacity={0.75}
-                        onPress={() => toggleCity(c.id)}
-                        style={[
-                          styles.tableRow,
-                          {
-                            flexDirection: isRTL ? 'row-reverse' : 'row',
-                            borderBottomColor: isDark ? '#273549' : '#E2E8F0',
-                            backgroundColor: active ? '#10B98118' : 'transparent',
-                            paddingHorizontal: 10,
-                          },
-                        ]}
-                      >
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            {
-                              flex: 1,
-                              fontSize: 12.5,
-                              fontWeight: active ? '800' : '600',
-                              color: active ? '#10B981' : colors.black,
-                              textAlign,
-                            },
-                            isKu && { fontFamily: active ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
-                          ]}
-                        >
-                          {isAr ? c.ar : isKu ? c.ku : c.en}
-                        </Text>
-                        <Ionicons
-                          name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                          size={18}
-                          color={active ? '#10B981' : colors.gray400}
-                        />
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                {/* Right Column: Kurdistan Cities */}
-                <View
-                  style={[
-                    styles.tableSection,
-                    {
-                      flex: 1,
-                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
-                    },
-                  ]}
-                >
-                  <View style={[styles.sectionHeader, { backgroundColor: `${colors.primary}1A` }]}>
-                    <Text numberOfLines={1} style={[{ fontSize: 12, fontWeight: '800', color: colors.primary, textAlign: 'center' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                      {isAr ? 'كردستان' : isKu ? 'شارەکانی کوردستان' : 'Kurdistan'}
-                    </Text>
-                  </View>
-                  {kurdishCities.map((c) => {
-                    const active = allIraqOn || selectedCities.includes(c.id);
-                    return (
-                      <TouchableOpacity
-                        key={c.id}
-                        activeOpacity={0.75}
-                        onPress={() => toggleCity(c.id)}
-                        style={[
-                          styles.tableRow,
-                          {
-                            flexDirection: isRTL ? 'row-reverse' : 'row',
-                            borderBottomColor: isDark ? '#273549' : '#E2E8F0',
-                            backgroundColor: active ? '#10B98118' : 'transparent',
-                            paddingHorizontal: 10,
-                          },
-                        ]}
-                      >
-                        <Text
-                          numberOfLines={1}
-                          style={[
-                            {
-                              flex: 1,
-                              fontSize: 12.5,
-                              fontWeight: active ? '800' : '600',
-                              color: active ? '#10B981' : colors.black,
-                              textAlign,
-                            },
-                            isKu && { fontFamily: active ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
-                          ]}
-                        >
-                          {isAr ? c.ar : isKu ? c.ku : c.en}
-                        </Text>
-                        <Ionicons
-                          name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                          size={18}
-                          color={active ? '#10B981' : colors.gray400}
-                        />
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            </ScrollView>
-
-            <TouchableOpacity
-              onPress={() => setCitiesTableOpen(false)}
-              style={[styles.confirmBtn, { backgroundColor: colors.primary, marginTop: 10 }]}
-            >
-              <Text style={[{ fontSize: 14.5, fontWeight: '800', color: '#0F172A' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isKu ? 'تەواو' : 'Done'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -908,6 +901,20 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     gap: 10,
+  },
+  openMapBtn: {
+    borderRadius: 16,
+    borderWidth: 1.5,
+    padding: 13,
+    alignItems: 'center',
+    gap: 12,
+  },
+  openMapIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mapCard: {
     borderRadius: 16,
