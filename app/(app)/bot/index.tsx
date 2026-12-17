@@ -84,6 +84,16 @@ export default function BotHubScreen() {
       onPress: () => router.push('/(app)/bot/reports' as never),
     },
     {
+      id: 'capabilities',
+      icon: 'shield-checkmark-outline' as const,
+      color: '#D97706',
+      circleBg: '#FFFBEB',
+      circleBorder: '#FDE68A',
+      title: isAr ? 'صلاحيات البوت' : isKu ? 'دەسەڵاتەکانی بۆت' : 'Bot Capabilities',
+      sub: isAr ? 'مهام كل منصة' : isKu ? 'کارەکانی بۆت بۆ پلاتفۆرمەکان' : 'Permissions per platform',
+      onPress: () => router.push('/(app)/bot/capabilities' as never),
+    },
+    {
       id: 'tutorials',
       icon: 'play-circle-outline' as const,
       color: '#EA580C',
