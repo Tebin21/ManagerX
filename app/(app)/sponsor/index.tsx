@@ -71,7 +71,6 @@ export default function SponsorHubScreen() {
       circleBorder: '#A7F3D0',
       title: isAr ? 'إضافة رصيد' : isKu ? 'زیادکردنی باڵانس' : 'Add Balance',
       sub: 'FIB • Qi • FastPay • AsiaPay',
-      badge: pendingTopUpsCount > 0 ? `${pendingTopUpsCount}` : undefined,
       onPress: () => setTopUpOpen(true),
     },
     {
@@ -82,7 +81,6 @@ export default function SponsorHubScreen() {
       circleBorder: '#BAE6FD',
       title: isAr ? 'سجل المنشورات' : isKu ? 'مێژووی پۆستەکان' : 'Sponsored Posts',
       sub: isAr ? 'النتائج والبيانات' : isKu ? 'ئەنجام و داتاکان' : 'Results & live data',
-      badge: campaigns.length > 0 ? `${campaigns.length}` : undefined,
       onPress: () => router.push('/(app)/sponsor/history' as never),
     },
     {
@@ -113,7 +111,6 @@ export default function SponsorHubScreen() {
       circleBorder: '#FED7AA',
       title: isAr ? 'الشروحات والدروس' : isKu ? 'فێرکارییەکان' : 'Tutorials & Guides',
       sub: isAr ? 'تعلم كيفية عمل إعلان ناجح' : isKu ? 'فێربوونی سپۆنسەرکردن' : 'Step-by-step video guides',
-      badge: settings.tutorials.length > 0 ? `${settings.tutorials.length}` : undefined,
       onPress: () => router.push('/(app)/sponsor/tutorials' as never),
     },
   ];
@@ -232,18 +229,6 @@ export default function SponsorHubScreen() {
                   },
                 ]}
               >
-                {item.badge ? (
-                  <View
-                    style={[
-                      styles.cardBadge,
-                      { backgroundColor: item.color },
-                      isRTL ? { left: 12 } : { right: 12 },
-                    ]}
-                  >
-                    <Text style={styles.cardBadgeText}>{item.badge}</Text>
-                  </View>
-                ) : null}
-
                 {isWideCard ? (
                   <View style={[styles.wideCardInner, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                     <View
