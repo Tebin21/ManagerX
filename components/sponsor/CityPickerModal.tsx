@@ -26,28 +26,31 @@ export interface CityOption {
   ku: string;
   en: string;
   ar: string;
+  region: 'all' | 'kurdistan' | 'iraq';
   lat?: number;
   lng?: number;
 }
 
 export const SPONSOR_CITIES: CityOption[] = [
-  { id: 'all_iraq', ku: 'هەموو عێراق', en: 'All Iraq', ar: 'كل العراق' },
-  { id: 'erbil', ku: 'هەولێر', en: 'Erbil', ar: 'أربيل', lat: 36.1911, lng: 44.0092 },
-  { id: 'sulaymaniyah', ku: 'سلێمانی', en: 'Sulaymaniyah', ar: 'السليمانية', lat: 35.5613, lng: 45.4304 },
-  { id: 'duhok', ku: 'دهۆک', en: 'Duhok', ar: 'دهوك', lat: 36.8669, lng: 42.9885 },
-  { id: 'halabja', ku: 'هەڵەبجە', en: 'Halabja', ar: 'حلبجة', lat: 35.1778, lng: 45.9861 },
-  { id: 'kirkuk', ku: 'کەرکوک', en: 'Kirkuk', ar: 'كركوك', lat: 35.4681, lng: 44.3922 },
-  { id: 'zakho', ku: 'زاخۆ', en: 'Zakho', ar: 'زاخو', lat: 37.1487, lng: 42.6859 },
-  { id: 'soran', ku: 'سۆران', en: 'Soran', ar: 'سوران', lat: 36.6536, lng: 44.5441 },
-  { id: 'ranya', ku: 'ڕانیە', en: 'Ranya', ar: 'رانية', lat: 36.2551, lng: 44.8824 },
-  { id: 'kalar', ku: 'کەلار', en: 'Kalar', ar: 'كلار', lat: 34.629, lng: 45.322 },
-  { id: 'chamchamal', ku: 'چەمچەماڵ', en: 'Chamchamal', ar: 'جمجمال', lat: 35.5356, lng: 44.8342 },
-  { id: 'akre', ku: 'ئاکرێ', en: 'Akre', ar: 'عقرة', lat: 36.7414, lng: 43.8933 },
-  { id: 'mosul', ku: 'مووسڵ', en: 'Mosul', ar: 'الموصل', lat: 36.3489, lng: 43.1577 },
-  { id: 'baghdad', ku: 'بەغدا', en: 'Baghdad', ar: 'بغداد', lat: 33.3152, lng: 44.3661 },
-  { id: 'karbala', ku: 'کەربەلا', en: 'Karbala', ar: 'كربلاء', lat: 32.616, lng: 44.0249 },
-  { id: 'najaf', ku: 'نەجەف', en: 'Najaf', ar: 'النجف', lat: 32.0, lng: 44.336 },
-  { id: 'basra', ku: 'بەسڕە', en: 'Basra', ar: 'البصرة', lat: 30.5085, lng: 47.7804 },
+  { id: 'all_iraq', ku: 'هەموو عێراق', en: 'All Iraq', ar: 'كل العراق', region: 'all' },
+  // Kurdistan Cities first
+  { id: 'erbil', ku: 'هەولێر', en: 'Erbil', ar: 'أربيل', region: 'kurdistan', lat: 36.1911, lng: 44.0092 },
+  { id: 'sulaymaniyah', ku: 'سلێمانی', en: 'Sulaymaniyah', ar: 'السليمانية', region: 'kurdistan', lat: 35.5613, lng: 45.4304 },
+  { id: 'duhok', ku: 'دهۆک', en: 'Duhok', ar: 'دهوك', region: 'kurdistan', lat: 36.8669, lng: 42.9885 },
+  { id: 'halabja', ku: 'هەڵەبجە', en: 'Halabja', ar: 'حلبجة', region: 'kurdistan', lat: 35.1778, lng: 45.9861 },
+  { id: 'kirkuk', ku: 'کەرکوک', en: 'Kirkuk', ar: 'كركوك', region: 'kurdistan', lat: 35.4681, lng: 44.3922 },
+  { id: 'zakho', ku: 'زاخۆ', en: 'Zakho', ar: 'زاخو', region: 'kurdistan', lat: 37.1487, lng: 42.6859 },
+  { id: 'soran', ku: 'سۆران', en: 'Soran', ar: 'سوران', region: 'kurdistan', lat: 36.6536, lng: 44.5441 },
+  { id: 'ranya', ku: 'ڕانیە', en: 'Ranya', ar: 'رانية', region: 'kurdistan', lat: 36.2551, lng: 44.8824 },
+  { id: 'kalar', ku: 'کەلار', en: 'Kalar', ar: 'كلار', region: 'kurdistan', lat: 34.629, lng: 45.322 },
+  { id: 'chamchamal', ku: 'چەمچەماڵ', en: 'Chamchamal', ar: 'جمجمال', region: 'kurdistan', lat: 35.5356, lng: 44.8342 },
+  { id: 'akre', ku: 'ئاکرێ', en: 'Akre', ar: 'عقرة', region: 'kurdistan', lat: 36.7414, lng: 43.8933 },
+  // Iraqi / Arab Cities second
+  { id: 'baghdad', ku: 'بەغدا', en: 'Baghdad', ar: 'بغداد', region: 'iraq', lat: 33.3152, lng: 44.3661 },
+  { id: 'mosul', ku: 'مووسڵ', en: 'Mosul', ar: 'الموصل', region: 'iraq', lat: 36.3489, lng: 43.1577 },
+  { id: 'basra', ku: 'بەسڕە', en: 'Basra', ar: 'البصرة', region: 'iraq', lat: 30.5085, lng: 47.7804 },
+  { id: 'karbala', ku: 'کەربەلا', en: 'Karbala', ar: 'كربلاء', region: 'iraq', lat: 32.616, lng: 44.0249 },
+  { id: 'najaf', ku: 'نەجەف', en: 'Najaf', ar: 'النجف', region: 'iraq', lat: 32.0, lng: 44.336 },
 ];
 
 const RADIUS_OPTIONS = [
@@ -80,10 +83,13 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
   const isAr = lang === 'ar';
 
   const [search, setSearch] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [customPin, setCustomPin] = useState<CustomMapPin | null>(null);
   const [radiusKm, setRadiusKm] = useState<number>(25);
   const [mapInteracting, setMapInteracting] = useState(false);
   const [centerTarget, setCenterTarget] = useState<{ lat: number; lng: number; zoom?: number } | null>(null);
+
+  const isDropdownVisible = dropdownOpen || search.trim().length > 0;
 
   const filteredCities = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -321,40 +327,132 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
               )}
             </View>
 
-            {/* Preset Cities List */}
+            {/* City Selection Dropdown (Kurdistan first, then Iraq) */}
             <View>
               <Text style={[{ fontSize: 12.5, fontWeight: '800', color: colors.gray500, marginBottom: 8, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isKu ? 'شارە نموونەییەکان' : 'Preset Cities'}
+                {isAr ? 'اختر المدن' : isKu ? 'هەڵبژاردنی شارەکان' : 'Select Cities'}
               </Text>
-              <View style={[styles.chipsGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                {filteredCities.map((c) => {
-                  const active = selectedCities.includes(c.id);
-                  return (
-                    <TouchableOpacity
-                      key={c.id}
-                      onPress={() => toggleCity(c.id)}
-                      style={[
-                        styles.cityChip,
-                        {
-                          backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
-                          borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
-                          flexDirection: isRTL ? 'row-reverse' : 'row',
-                        },
-                      ]}
-                    >
-                      {active && <Ionicons name="checkmark-circle" size={14} color="#0F172A" />}
-                      <Text
-                        style={[
-                          { fontSize: 12.5, fontWeight: '700', color: active ? '#0F172A' : colors.black },
-                          isKu && { fontFamily: SETTINGS_KURDISH_FONT },
-                        ]}
-                      >
-                        {isAr ? c.ar : isKu ? c.ku : c.en}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setDropdownOpen((v) => !v);
+                }}
+                style={[
+                  styles.dropdownTrigger,
+                  {
+                    flexDirection: isRTL ? 'row-reverse' : 'row',
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDropdownVisible ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                  },
+                ]}
+              >
+                <Ionicons name="list-outline" size={18} color={colors.primary} />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    { flex: 1, fontSize: 13.5, fontWeight: '700', color: colors.black, textAlign },
+                    isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                  ]}
+                >
+                  {selectedCities.map((id) => getCityLabel(id, lang)).join('، ')}
+                </Text>
+                <View style={[styles.countBadge, { backgroundColor: `${colors.primary}22` }]}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>
+                    {selectedCities.length}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={isDropdownVisible ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={colors.gray400}
+                />
+              </TouchableOpacity>
+
+              {isDropdownVisible && (
+                <View
+                  style={[
+                    styles.dropdownList,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                >
+                  {(
+                    [
+                      { key: 'all', title: null },
+                      { key: 'kurdistan', title: isAr ? 'مدن إقليم كردستان' : isKu ? 'شارەکانی کوردستان' : 'Kurdistan Cities' },
+                      { key: 'iraq', title: isAr ? 'المدن العراقية الأخرى' : isKu ? 'شارەکانی تری عێراق' : 'Other Iraqi Cities' },
+                    ] as const
+                  ).map((group) => {
+                    const items = filteredCities.filter((c) => c.region === group.key);
+                    if (items.length === 0) return null;
+                    return (
+                      <View key={group.key}>
+                        {group.title && (
+                          <View
+                            style={[
+                              styles.groupHeader,
+                              {
+                                backgroundColor: isDark ? '#0F172A' : '#E2E8F0',
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                { fontSize: 11.5, fontWeight: '800', color: colors.primary, textAlign },
+                                isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                              ]}
+                            >
+                              {group.title}
+                            </Text>
+                          </View>
+                        )}
+                        {items.map((c) => {
+                          const active = selectedCities.includes(c.id);
+                          return (
+                            <TouchableOpacity
+                              key={c.id}
+                              activeOpacity={0.75}
+                              onPress={() => toggleCity(c.id)}
+                              style={[
+                                styles.dropdownRow,
+                                {
+                                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                                  borderBottomColor: isDark ? '#273549' : '#E2E8F0',
+                                  backgroundColor: active ? `${colors.primary}15` : 'transparent',
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  {
+                                    flex: 1,
+                                    fontSize: 13.5,
+                                    fontWeight: active ? '800' : '600',
+                                    color: active ? colors.primary : colors.black,
+                                    textAlign,
+                                  },
+                                  isKu && { fontFamily: active ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
+                                ]}
+                              >
+                                {isAr ? c.ar : isKu ? c.ku : c.en}
+                              </Text>
+                              <Ionicons
+                                name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                                size={20}
+                                color={active ? colors.primary : colors.gray400}
+                              />
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
             </View>
           </ScrollView>
 
@@ -447,17 +545,35 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
   },
-  chipsGrid: {
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  cityChip: {
+  dropdownTrigger: {
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.5,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 11,
-    borderWidth: 1,
     alignItems: 'center',
-    gap: 5,
+    gap: 10,
+  },
+  countBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  dropdownList: {
+    marginTop: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  groupHeader: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  dropdownRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    gap: 10,
   },
   footer: {
     paddingTop: 12,
