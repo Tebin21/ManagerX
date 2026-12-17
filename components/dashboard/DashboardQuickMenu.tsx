@@ -19,7 +19,11 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-export function DashboardQuickMenu() {
+interface DashboardQuickMenuProps {
+  hideCurrency?: boolean;
+}
+
+export function DashboardQuickMenu({ hideCurrency = false }: DashboardQuickMenuProps) {
   const { colors, isDark, toggle } = useAppTheme();
   const { isTablet, isTabletLandscape } = useResponsive();
   const { isRTL } = useRTL();
@@ -94,28 +98,30 @@ export function DashboardQuickMenu() {
               />
             </TouchableOpacity>
 
-            {/* 2. Second Icon: Dollar Exchange Rate ("ئایکۆنی دۆلارەکە با هەر ئایکۆنی دۆلار بێث بە سادیی") */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={handleOpenDollarModal}
-              style={[
-                styles.actionBtn,
-                {
-                  width: btnSize,
-                  height: btnSize,
-                  borderRadius: btnRadius,
-                  backgroundColor: colors.softBlue,
-                  borderColor: colors.primary + '1F',
-                },
-              ]}
-              hitSlop={8}
-            >
-              <Ionicons
-                name="logo-usd"
-                size={iconSize}
-                color={colors.primary}
-              />
-            </TouchableOpacity>
+            {/* 2. Second Icon: Dollar Exchange Rate (hidden in Sponsor Hub) */}
+            {!hideCurrency && (
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={handleOpenDollarModal}
+                style={[
+                  styles.actionBtn,
+                  {
+                    width: btnSize,
+                    height: btnSize,
+                    borderRadius: btnRadius,
+                    backgroundColor: colors.softBlue,
+                    borderColor: colors.primary + '1F',
+                  },
+                ]}
+                hitSlop={8}
+              >
+                <Ionicons
+                  name="logo-usd"
+                  size={iconSize}
+                  color={colors.primary}
+                />
+              </TouchableOpacity>
+            )}
           </View>
         )}
 
@@ -145,11 +151,12 @@ export function DashboardQuickMenu() {
         </TouchableOpacity>
       </View>
 
-      {/* Dollar Exchange Rate Modal ("تەبلێ سادە لە ناوەراست") */}
-      <QuickDollarRateModal
-        visible={dollarModalOpen}
-        onClose={() => setDollarModalOpen(false)}
-      />
+      {!hideCurrency && (
+        <QuickDollarRateModal
+          visible={dollarModalOpen}
+          onClose={() => setDollarModalOpen(false)}
+        />
+      )}
     </>
   );
 }

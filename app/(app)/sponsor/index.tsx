@@ -203,7 +203,7 @@ export default function SponsorHubScreen() {
           <BexDreLogoButton />
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <DashboardQuickMenu />
+            <DashboardQuickMenu hideCurrency />
 
             <TouchableOpacity
               onPress={() => router.push('/(app)/settings' as never)}
