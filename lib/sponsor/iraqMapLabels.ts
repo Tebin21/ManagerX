@@ -105,4 +105,59 @@ export const IRAQ_MAP_LABELS: IraqMapLabel[] = [
   { id: 'mangish', ku: 'مەنگیش', en: 'Mangish', ar: 'منكيش', lat: 37.0375, lng: 43.0928, tier: 4, minZoom: 11 },
   { id: 'fayda', ku: 'فایدە', en: 'Fayda', ar: 'فايدة', lat: 36.7578, lng: 42.9508, tier: 4, minZoom: 10 },
   { id: 'rovia', ku: 'ڕۆڤیا', en: 'Rovia', ar: 'روفيا', lat: 36.5789, lng: 43.5419, tier: 4, minZoom: 11 },
+
+  // Sulaymaniyah Neighborhoods (zoom 11-12+)
+  { id: 'raparin_suli', ku: 'ڕاپەڕین', en: 'Raparin', ar: 'رابرين', lat: 35.5815, lng: 45.3675, tier: 4, minZoom: 11 },
+  { id: 'azadi_suli', ku: 'ئازادی', en: 'Azadi', ar: 'آزادي', lat: 35.5535, lng: 45.4515, tier: 4, minZoom: 12 },
+  { id: 'tuimalik', ku: 'تووی مەلیک', en: 'Tui Malik', ar: 'توي ملك', lat: 35.5685, lng: 45.4585, tier: 4, minZoom: 11 },
+  { id: 'sarchinar', ku: 'سەرچنار', en: 'Sarchinar', ar: 'سرجنار', lat: 35.5735, lng: 45.3945, tier: 4, minZoom: 11 },
+  { id: 'bakhtyari_suli', ku: 'بەختیاری', en: 'Bakhtyari', ar: 'بختياري', lat: 35.5645, lng: 45.4085, tier: 4, minZoom: 12 },
+  { id: 'rzgari_suli', ku: 'ڕزگاری', en: 'Rzgari', ar: 'رزكاري', lat: 35.5575, lng: 45.4245, tier: 4, minZoom: 12 },
+  { id: 'ashti_suli', ku: 'ئاشتی', en: 'Ashti', ar: 'آشتي', lat: 35.5505, lng: 45.4395, tier: 4, minZoom: 12 },
+  { id: 'shorsh_suli', ku: 'شۆڕش', en: 'Shorsh', ar: 'شورش', lat: 35.5625, lng: 45.4685, tier: 4, minZoom: 12 },
+  { id: 'zargata', ku: 'زەرگەتە', en: 'Zargata', ar: 'زركتة', lat: 35.5705, lng: 45.4195, tier: 4, minZoom: 12 },
+  { id: 'hawarishar', ku: 'هەواری شار', en: 'Hawari Shar', ar: 'هواري شار', lat: 35.5965, lng: 45.4385, tier: 4, minZoom: 11 },
+  { id: 'qlyasan', ku: 'قلیاسان', en: 'Qlyasan', ar: 'قلياسان', lat: 35.5515, lng: 45.3745, tier: 4, minZoom: 11 },
+  { id: 'goyzha', ku: 'گۆیژە', en: 'Goyzha', ar: 'كويزة', lat: 35.5795, lng: 45.4745, tier: 4, minZoom: 11 },
+  { id: 'chwarbakh', ku: 'چوارباخ', en: 'Chwarbakh', ar: 'جوارباخ', lat: 35.5515, lng: 45.4295, tier: 4, minZoom: 12 },
+  { id: 'kaniba', ku: 'کانی با', en: 'Kani Ba', ar: 'كاني با', lat: 35.5385, lng: 45.4695, tier: 4, minZoom: 11 },
+
+  // Erbil Neighborhoods (zoom 11-12+)
+  { id: 'bakhtyari_erb', ku: 'بەختیاری', en: 'Bakhtyari', ar: 'بختياري', lat: 36.1975, lng: 43.9915, tier: 4, minZoom: 11 },
+  { id: 'azadi_erb', ku: 'ئازادی', en: 'Azadi', ar: 'آزادي', lat: 36.1665, lng: 44.0185, tier: 4, minZoom: 11 },
+  { id: 'shorsh_erb', ku: 'شۆڕش', en: 'Shorsh', ar: 'شورش', lat: 36.2125, lng: 44.0265, tier: 4, minZoom: 11 },
+  { id: 'rasti_erb', ku: 'ڕاستی', en: 'Rasti', ar: 'راستي', lat: 36.1785, lng: 44.0295, tier: 4, minZoom: 12 },
+  { id: 'iskan_erb', ku: 'ئیسکان', en: 'Iskan', ar: 'اسكان', lat: 36.1795, lng: 44.0135, tier: 4, minZoom: 12 },
+  { id: 'mantkawa', ku: 'مەنتکاوە', en: 'Mantkawa', ar: 'منتكاوة', lat: 36.1615, lng: 44.0365, tier: 4, minZoom: 12 },
+  { id: 'nawroz_erb', ku: 'نەورۆز', en: 'Nawroz', ar: 'نوروز', lat: 36.1695, lng: 43.9875, tier: 4, minZoom: 12 },
+  { id: 'setaqan', ku: 'سێتاقان', en: 'Setaqan', ar: 'سيتاقان', lat: 36.1905, lng: 44.0205, tier: 4, minZoom: 12 },
+  { id: 'havalan', ku: 'هەڤاڵان', en: 'Havalan', ar: 'هفالان', lat: 36.1745, lng: 44.0455, tier: 4, minZoom: 12 },
+  { id: 'bahari_nwe', ku: 'بەهاری نوێ', en: 'Bahari Nwe', ar: 'بهار الجديد', lat: 36.1835, lng: 43.9565, tier: 4, minZoom: 11 },
+  { id: 'hasarok5', ku: 'حەسارۆک', en: 'Hasarok', ar: 'حصاروك', lat: 36.1895, lng: 44.0635, tier: 4, minZoom: 11 },
+
+  // Duhok Neighborhoods
+  { id: 'nizarke', ku: 'نزارکێ', en: 'Nizarke', ar: 'نزاركي', lat: 36.8635, lng: 43.0255, tier: 4, minZoom: 11 },
+  { id: 'masike', ku: 'ماسیکێ', en: 'Masike', ar: 'ماسيكي', lat: 36.8545, lng: 42.9665, tier: 4, minZoom: 11 },
+  { id: 'zerka', ku: 'زەرکە', en: 'Zerka', ar: 'زركة', lat: 36.8755, lng: 42.9545, tier: 4, minZoom: 12 },
+  { id: 'baroshke', ku: 'بەرۆشکێ', en: 'Baroshke', ar: 'بروشكي', lat: 36.8585, lng: 42.9995, tier: 4, minZoom: 12 },
+  { id: 'malta_duhok', ku: 'ماڵتا', en: 'Malta', ar: 'مالطا', lat: 36.8685, lng: 42.9395, tier: 4, minZoom: 11 },
+
+  // Kirkuk Neighborhoods
+  { id: 'rahimawa', ku: 'ڕەحیماوا', en: 'Rahimawa', ar: 'رحيم آوا', lat: 35.4895, lng: 44.3845, tier: 4, minZoom: 11 },
+  { id: 'shorja_kirkuk', ku: 'شۆرجە', en: 'Shorja', ar: 'شورجة', lat: 35.4835, lng: 44.4145, tier: 4, minZoom: 11 },
+  { id: 'azadi_kirkuk', ku: 'ئازادی', en: 'Azadi', ar: 'آزادي', lat: 35.4755, lng: 44.4025, tier: 4, minZoom: 12 },
+  { id: 'iskan_kirkuk', ku: 'ئیسکان', en: 'Iskan', ar: 'اسكان', lat: 35.4765, lng: 44.3775, tier: 4, minZoom: 12 },
+  { id: 'arafa_kirkuk', ku: 'عەرەفە', en: 'Arafa', ar: 'عرفة', lat: 35.4995, lng: 44.3735, tier: 4, minZoom: 11 },
+  { id: 'panja_ali', ku: 'پەنجا عەلی', en: 'Panja Ali', ar: 'بنجة علي', lat: 35.4515, lng: 44.4175, tier: 4, minZoom: 11 },
+
+  // Halabja, Baghdad, Basra, Mosul Districts
+  { id: 'bamok', ku: 'بامۆک', en: 'Bamok', ar: 'باموك', lat: 35.1695, lng: 45.9745, tier: 4, minZoom: 11 },
+  { id: 'karrada', ku: 'کەڕادە', en: 'Karrada', ar: 'الكرادة', lat: 33.3055, lng: 44.4265, tier: 4, minZoom: 11 },
+  { id: 'mansour_bgw', ku: 'مەنسوور', en: 'Mansour', ar: 'المنصور', lat: 33.3145, lng: 44.3425, tier: 4, minZoom: 11 },
+  { id: 'adhamiyah', ku: 'ئەعزەمییە', en: 'Adhamiyah', ar: 'الأعظمية', lat: 33.3685, lng: 44.3615, tier: 4, minZoom: 11 },
+  { id: 'kadhimiya', ku: 'کازمییە', en: 'Kadhimiya', ar: 'الكاظمية', lat: 33.3795, lng: 44.3375, tier: 4, minZoom: 11 },
+  { id: 'dora', ku: 'دۆرە', en: 'Dora', ar: 'الدورة', lat: 33.2415, lng: 44.3955, tier: 4, minZoom: 11 },
+  { id: 'ashar_basra', ku: 'عەشار', en: 'Ashar', ar: 'العشار', lat: 30.5155, lng: 47.8265, tier: 4, minZoom: 11 },
+  { id: 'zubair_basra', ku: 'زبێر', en: 'Zubair', ar: 'الزبير', lat: 30.3915, lng: 47.7025, tier: 4, minZoom: 10 },
+  { id: 'zuhur_mosul', ku: 'زوهوور', en: 'Zuhur', ar: 'الزهور', lat: 36.3645, lng: 43.1865, tier: 4, minZoom: 11 },
 ];
