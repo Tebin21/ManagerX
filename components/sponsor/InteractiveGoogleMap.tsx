@@ -14,6 +14,8 @@ import * as Haptics from 'expo-haptics';
 import { Text } from '@/components/ui/AppText';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { IRAQ_BORDER_COORDS } from '@/lib/sponsor/iraqBorder';
+import { IRAQ_MAP_LABELS } from '@/lib/sponsor/iraqMapLabels';
+import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 
 export interface MapCityPin {
   id: string;
@@ -260,16 +262,20 @@ export function InteractiveGoogleMap({
   const minTy = Math.max(0, Math.floor(topLeftY / TILE_SIZE));
   const maxTy = Math.min(maxTileIdx - 1, Math.floor((topLeftY + size.height) / TILE_SIZE));
 
-  const hl = lang === 'ar' ? 'ar' : lang === 'ku' ? 'ckb' : 'en';
   const tiles: Array<{ key: string; left: number; top: number; url: string }> = [];
   for (let tx = minTx; tx <= maxTx; tx++) {
     const wrappedTx = ((tx % maxTileIdx) + maxTileIdx) % maxTileIdx;
     for (let ty = minTy; ty <= maxTy; ty++) {
+      // Label-free Google Maps HD tiles so we render crisp Bahij Janna labels at each zoom tier
+      const url =
+        mapType === 'y'
+          ? `https://mt1.google.com/vt/lyrs=s&x=${wrappedTx}&y=${ty}&z=${zoom}&scale=2`
+          : `https://mt1.google.com/vt/lyrs=m&apistyle=s.t%3Aall%7Cs.e%3Al%7Cp.v%3Aoff&x=${wrappedTx}&y=${ty}&z=${zoom}&scale=2`;
       tiles.push({
         key: `${zoom}-${tx}-${ty}-${mapType}`,
         left: tx * TILE_SIZE - topLeftX,
         top: ty * TILE_SIZE - topLeftY,
-        url: `https://mt1.google.com/vt/lyrs=${mapType}&hl=${hl}&x=${wrappedTx}&y=${ty}&z=${zoom}`,
+        url,
       });
     }
   }
@@ -349,6 +355,66 @@ export function InteractiveGoogleMap({
           </Svg>
         );
       })()}
+
+      {/* Zoom-responsive Bahij Janna City & District Labels */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {IRAQ_MAP_LABELS.map((lbl) => {
+          if (zoom < lbl.minZoom) return null;
+          const pos = latLngToWorldPx(lbl.lat, lbl.lng, zoom);
+          const left = pos.x - topLeftX;
+          const top = pos.y - topLeftY;
+          if (left < -40 || left > size.width + 40 || top < -30 || top > size.height + 30) {
+            return null;
+          }
+          const isSelected = selectedIds.includes(lbl.id);
+          const labelText = lang === 'ar' ? lbl.ar : lang === 'ku' ? lbl.ku : lbl.en;
+          const baseSize =
+            lbl.tier === 1
+              ? Math.min(15.5, 11 + (zoom - 6) * 0.65)
+              : lbl.tier === 2
+                ? Math.min(13.5, 9.5 + (zoom - 8) * 0.55)
+                : Math.min(12, 9 + (zoom - 10) * 0.45);
+          return (
+            <View
+              key={`lbl-${lbl.id}`}
+              style={{
+                position: 'absolute',
+                left: left - 44,
+                top: top + 6,
+                width: 88,
+                alignItems: 'center',
+              }}
+            >
+              <Text
+                numberOfLines={1}
+                style={[
+                  {
+                    fontSize: baseSize,
+                    fontWeight: lbl.tier === 1 ? '800' : '600',
+                    color: isSelected
+                      ? '#10B981'
+                      : mapType === 'y'
+                        ? '#FFFFFF'
+                        : lbl.tier === 1
+                          ? '#0F172A'
+                          : '#334155',
+                    textShadowColor:
+                      mapType === 'y' ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
+                    textShadowOffset: { width: 0, height: 0 },
+                    textShadowRadius: 3,
+                    textAlign: 'center',
+                  },
+                  (lang === 'ku' || lang === 'ar') && {
+                    fontFamily: lbl.tier === 1 ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT,
+                  },
+                ]}
+              >
+                {labelText}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
 
       {/* Selected City Pins & Meta-style Radius Circles */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
