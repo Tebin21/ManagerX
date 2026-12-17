@@ -210,6 +210,7 @@ export default function SelectCitiesScreen() {
     let nearestId = pin.nearest.id;
     let bestD = Infinity;
     for (const lbl of IRAQ_MAP_LABELS) {
+      if (lbl.tier > 3) continue;
       const d = Math.hypot(lbl.lat - pin.lat, lbl.lng - pin.lng);
       if (d < bestD) {
         bestD = d;

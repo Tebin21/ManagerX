@@ -5,8 +5,8 @@ export interface IraqMapLabel {
   ar: string;
   lat: number;
   lng: number;
-  /** 1 = major cities (zoom >= 6), 2 = secondary cities (zoom >= 8), 3 = towns/districts (zoom >= 10) */
-  tier: 1 | 2 | 3;
+  /** 1 = major cities (zoom >= 6), 2 = secondary cities (zoom >= 8), 3 = towns/districts (zoom >= 10), 4 = villages/areas (display only on zoom in, excluded from nearest-pin naming) */
+  tier: 1 | 2 | 3 | 4;
   minZoom: number;
 }
 
@@ -71,4 +71,38 @@ export const IRAQ_MAP_LABELS: IraqMapLabel[] = [
   { id: 'mergasor', ku: 'مێرگەسۆر', en: 'Mergasor', ar: 'ميركسور', lat: 36.8358, lng: 44.3039, tier: 3, minZoom: 10 },
   { id: 'choman', ku: 'چۆمان', en: 'Choman', ar: 'جومان', lat: 36.6386, lng: 44.8889, tier: 3, minZoom: 10 },
   { id: 'khabat', ku: 'خەبات', en: 'Khabat', ar: 'خبات', lat: 36.2719, lng: 43.6714, tier: 3, minZoom: 10 },
+
+  // Tier 4: Well-known Areas, Subdistricts & Villages (shown on zoom-in for map context; do not affect nearest-pin naming)
+  { id: 'ankawa', ku: 'عەنکاوە', en: 'Ankawa', ar: 'عنكاوا', lat: 36.2286, lng: 43.9936, tier: 4, minZoom: 11 },
+  { id: 'kasnazan', ku: 'کەسنەزان', en: 'Kasnazan', ar: 'كسنزان', lat: 36.2044, lng: 44.1292, tier: 4, minZoom: 11 },
+  { id: 'daratu', ku: 'دارەتوو', en: 'Daratu', ar: 'دارتو', lat: 36.1353, lng: 44.0358, tier: 4, minZoom: 11 },
+  { id: 'qushtapa', ku: 'قوشتەپە', en: 'Qushtapa', ar: 'قوشتبة', lat: 35.9992, lng: 44.0272, tier: 4, minZoom: 10 },
+  { id: 'shamamk', ku: 'شەمامک', en: 'Shamamk', ar: 'شمامك', lat: 36.0772, lng: 43.8764, tier: 4, minZoom: 10 },
+  { id: 'kawrgosk', ku: 'کەورگۆسک', en: 'Kawrgosk', ar: 'كوركوسك', lat: 36.3422, lng: 43.7889, tier: 4, minZoom: 10 },
+  { id: 'degala', ku: 'دێگەڵە', en: 'Degala', ar: 'ديكلة', lat: 36.1436, lng: 44.4158, tier: 4, minZoom: 10 },
+  { id: 'khalifan', ku: 'خەلیفان', en: 'Khalifan', ar: 'خليفان', lat: 36.5975, lng: 44.4033, tier: 4, minZoom: 10 },
+  { id: 'rawanduz', ku: 'ڕەواندز', en: 'Rawanduz', ar: 'رواندز', lat: 36.6119, lng: 44.5247, tier: 4, minZoom: 10 },
+  { id: 'galala', ku: 'گەڵاڵە', en: 'Galala', ar: 'كلالة', lat: 36.6186, lng: 44.8058, tier: 4, minZoom: 11 },
+  { id: 'piramagroon', ku: 'پیرەمەگروون', en: 'Piramagroon', ar: 'بيرمكرون', lat: 35.7417, lng: 45.2286, tier: 4, minZoom: 10 },
+  { id: 'sargalu', ku: 'سەرگەڵو', en: 'Sargalu', ar: 'سركلو', lat: 35.8622, lng: 45.1903, tier: 4, minZoom: 11 },
+  { id: 'khurmal', ku: 'خورماڵ', en: 'Khurmal', ar: 'خورمال', lat: 35.3022, lng: 46.0342, tier: 4, minZoom: 10 },
+  { id: 'byara', ku: 'بیارە', en: 'Byara', ar: 'بيارة', lat: 35.2264, lng: 46.1208, tier: 4, minZoom: 10 },
+  { id: 'tawela', ku: 'تەوێڵە', en: 'Tawela', ar: 'طويلة', lat: 35.2067, lng: 46.1833, tier: 4, minZoom: 11 },
+  { id: 'sitak', ku: 'سیتەک', en: 'Sitak', ar: 'سيتك', lat: 35.6317, lng: 45.5122, tier: 4, minZoom: 11 },
+  { id: 'bakrajo', ku: 'بەکرەجۆ', en: 'Bakrajo', ar: 'بكرجو', lat: 35.5344, lng: 45.3586, tier: 4, minZoom: 11 },
+  { id: 'zarayan', ku: 'زەڕایەن', en: 'Zarayan', ar: 'زراين', lat: 35.2911, lng: 45.7364, tier: 4, minZoom: 10 },
+  { id: 'sangaw', ku: 'سەنگاو', en: 'Sangaw', ar: 'سنكاو', lat: 35.295, lng: 45.1825, tier: 4, minZoom: 10 },
+  { id: 'barzinja', ku: 'بەرزنجە', en: 'Barzinja', ar: 'برزنجة', lat: 35.5419, lng: 45.6967, tier: 4, minZoom: 11 },
+  { id: 'hajiawa', ku: 'حاجیاوا', en: 'Hajiawa', ar: 'حاجياوا', lat: 36.2389, lng: 44.7819, tier: 4, minZoom: 10 },
+  { id: 'sangasar', ku: 'سەنگەسەر', en: 'Sangasar', ar: 'سنكسر', lat: 36.2569, lng: 45.0258, tier: 4, minZoom: 10 },
+  { id: 'zharawa', ku: 'ژاراوە', en: 'Zharawa', ar: 'جراوة', lat: 36.1783, lng: 45.0417, tier: 4, minZoom: 11 },
+  { id: 'sarsang', ku: 'سەرسەنگ', en: 'Sarsang', ar: 'سرسنك', lat: 37.0444, lng: 43.3464, tier: 4, minZoom: 10 },
+  { id: 'deraluk', ku: 'دێرەلووک', en: 'Deraluk', ar: 'ديرلوك', lat: 37.0583, lng: 43.65, tier: 4, minZoom: 10 },
+  { id: 'sheladize', ku: 'شێلادزێ', en: 'Sheladize', ar: 'شيلادزي', lat: 37.0558, lng: 43.7764, tier: 4, minZoom: 10 },
+  { id: 'kanimasi', ku: 'کانی ماسی', en: 'Kani Masi', ar: 'كاني ماسي', lat: 37.2286, lng: 43.4436, tier: 4, minZoom: 10 },
+  { id: 'batifa', ku: 'باتیفا', en: 'Batifa', ar: 'باتيفا', lat: 37.185, lng: 42.9872, tier: 4, minZoom: 10 },
+  { id: 'zawita', ku: 'زاویتە', en: 'Zawita', ar: 'زاويته', lat: 36.9061, lng: 43.1408, tier: 4, minZoom: 11 },
+  { id: 'mangish', ku: 'مەنگیش', en: 'Mangish', ar: 'منكيش', lat: 37.0375, lng: 43.0928, tier: 4, minZoom: 11 },
+  { id: 'fayda', ku: 'فایدە', en: 'Fayda', ar: 'فايدة', lat: 36.7578, lng: 42.9508, tier: 4, minZoom: 10 },
+  { id: 'rovia', ku: 'ڕۆڤیا', en: 'Rovia', ar: 'روفيا', lat: 36.5789, lng: 43.5419, tier: 4, minZoom: 11 },
 ];
