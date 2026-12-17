@@ -85,6 +85,14 @@ export const DEFAULT_SPONSOR_SETTINGS: SponsorSettings = {
     },
   },
   tutorials: [],
+  botTutorials: [],
+  botTutorialPlatforms: {
+    general: true,
+    tiktok: true,
+    instagram: true,
+    facebook: true,
+    youtube: true,
+  },
 };
 
 export function cleanEmailDocId(email: string): string {
@@ -126,6 +134,11 @@ export function mergeSponsorSettings(raw?: Partial<SponsorSettings> | null): Spo
       asiapay: { ...DEFAULT_SPONSOR_SETTINGS.paymentMethods.asiapay, ...(raw.paymentMethods?.asiapay || {}) },
     },
     tutorials: Array.isArray(raw.tutorials) ? raw.tutorials : [],
+    botTutorials: Array.isArray(raw.botTutorials) ? raw.botTutorials : [],
+    botTutorialPlatforms: {
+      ...DEFAULT_SPONSOR_SETTINGS.botTutorialPlatforms,
+      ...(raw.botTutorialPlatforms || {}),
+    },
     updatedAt: raw.updatedAt,
   };
 }

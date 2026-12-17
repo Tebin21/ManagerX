@@ -14,6 +14,8 @@ import {
   Plus,
   Trash2,
   Eye,
+  EyeOff,
+  Bot,
   Loader2,
   X,
   Sparkles,
@@ -75,6 +77,8 @@ interface SponsorSettings {
   globalTopUpNote?: string;
   paymentMethods: Record<PaymentMethodId, PaymentMethodCfg>;
   tutorials: TutorialItem[];
+  botTutorials?: TutorialItem[];
+  botTutorialPlatforms?: Partial<Record<TutorialItem['platform'], boolean>>;
   updatedAt?: string;
 }
 
@@ -180,6 +184,14 @@ const DEFAULT_SETTINGS: SponsorSettings = {
     },
   },
   tutorials: [],
+  botTutorials: [],
+  botTutorialPlatforms: {
+    general: true,
+    tiktok: true,
+    instagram: true,
+    facebook: true,
+    youtube: true,
+  },
 };
 
 function cleanEmailDocId(email: string) {
@@ -226,7 +238,7 @@ const EMPTY_AI_STATS: AiStatsDoc = {
 
 export default function SponsorManagement({ isDarkMode, language }: { isDarkMode: boolean; language: 'ku' | 'en' }) {
   const isKu = language === 'ku';
-  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'tutorials' | 'ai'>('topups');
+  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'tutorials' | 'bot_tutorials' | 'ai'>('topups');
   const [aiStats, setAiStats] = useState<AiStatsDoc>(EMPTY_AI_STATS);
   const [testingAi, setTestingAi] = useState(false);
   const [aiTestResult, setAiTestResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -267,6 +279,11 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
             asiapay: { ...DEFAULT_SETTINGS.paymentMethods.asiapay, ...(d.paymentMethods?.asiapay || {}) },
           },
           tutorials: Array.isArray(d.tutorials) ? d.tutorials : [],
+          botTutorials: Array.isArray(d.botTutorials) ? d.botTutorials : [],
+          botTutorialPlatforms: {
+            ...DEFAULT_SETTINGS.botTutorialPlatforms,
+            ...(d.botTutorialPlatforms || {}),
+          },
         });
       }
     });
@@ -547,6 +564,36 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
     });
   };
 
+  const handleAddBotTutorial = async () => {
+    if (!newTut.titleKu.trim() || !newTut.videoUrl.trim()) return;
+    const nextItem: TutorialItem = {
+      id: `btut_${Date.now()}`,
+      ...newTut,
+      createdAt: new Date().toISOString(),
+    };
+    const nextSettings: SponsorSettings = {
+      ...settings,
+      botTutorials: [nextItem, ...(settings.botTutorials || [])],
+      botTutorialPlatforms: {
+        ...(settings.botTutorialPlatforms || DEFAULT_SETTINGS.botTutorialPlatforms),
+        [newTut.platform]: true,
+      },
+    };
+    setSettings(nextSettings);
+    await saveSettingsToFirestore(nextSettings);
+    setNewTut({
+      titleKu: '',
+      titleEn: '',
+      titleAr: '',
+      descKu: '',
+      descEn: '',
+      descAr: '',
+      platform: newTut.platform,
+      videoUrl: '',
+      duration: '',
+    });
+  };
+
   const pendingTopUpsCount = topups.filter((t) => t.status === 'pending').length;
   const pendingCampaignsCount = campaigns.filter((c) => c.status === 'pending').length;
   const cardBg = isDarkMode ? 'bg-[#12192A] border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900';
@@ -580,7 +627,8 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
             { id: 'topups' as const, label: isKu ? `پارە سەرخستن (${pendingTopUpsCount})` : `Top-ups (${pendingTopUpsCount})`, icon: <Wallet className="w-4 h-4" /> },
             { id: 'campaigns' as const, label: isKu ? `کەمپەینەکان (${pendingCampaignsCount})` : `Campaigns (${pendingCampaignsCount})`, icon: <Megaphone className="w-4 h-4" /> },
             { id: 'payments' as const, label: isKu ? 'پەیمێنت و کۆمیشن' : 'Payments & Commission', icon: <CreditCard className="w-4 h-4" /> },
-            { id: 'tutorials' as const, label: isKu ? 'فێرکارییەکان' : 'Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
+            { id: 'tutorials' as const, label: isKu ? 'فێرکاری سپۆنسەر' : 'Sponsor Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
+            { id: 'bot_tutorials' as const, label: isKu ? 'فێرکاری بۆتەکەم' : 'Bot Tutorials', icon: <Bot className="w-4 h-4" /> },
             { id: 'ai' as const, label: isKu ? 'زیرەکی دەستکرد (AI)' : 'AI Monitor & API', icon: <Sparkles className="w-4 h-4" /> },
           ].map((t) => (
             <button
@@ -1161,6 +1209,153 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
         </div>
       )}
 
+      {/* TAB 5: BOT TUTORIALS (SEPARATE FROM SPONSOR) */}
+      {subTab === 'bot_tutorials' && (
+        <div className="space-y-4">
+          {/* Platform Visibility Toggles */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-sm">
+                  {isKu ? 'پیشاندان یان شاردنەوەی ئایکۆنەکانی فێرکاری بۆتەکەم' : 'Bot Tutorial Platform Icons Visibility'}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {isKu
+                    ? 'ئەو پلاتفۆرمانەی ڤیدیۆت تێدا دانەناوە یان ناتەوێ دەربکەون بیکوژێنەرەوە'
+                    : 'Hide any platform icon you have not added videos for'}
+                </p>
+              </div>
+              <button
+                onClick={async () => {
+                  const list = settings.botTutorials || [];
+                  const platforms: TutorialItem['platform'][] = ['general', 'tiktok', 'instagram', 'facebook', 'youtube'];
+                  const nextMap: Partial<Record<TutorialItem['platform'], boolean>> = {};
+                  platforms.forEach((pl) => {
+                    nextMap[pl] = list.some((t) => t.platform === pl);
+                  });
+                  const next = { ...settings, botTutorialPlatforms: nextMap };
+                  setSettings(next);
+                  await saveSettingsToFirestore(next);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-500 font-bold text-xs cursor-pointer"
+              >
+                {isKu ? 'شاردنەوەی ئەوانەی ڤیدیۆیان نییە' : 'Hide Empty Platforms'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'general', label: isKu ? 'فرۆشیار (Froshiar)' : 'Froshiar' },
+                  { id: 'tiktok', label: 'TikTok' },
+                  { id: 'instagram', label: 'Instagram' },
+                  { id: 'facebook', label: 'Facebook' },
+                  { id: 'youtube', label: 'YouTube' },
+                ] as { id: TutorialItem['platform']; label: string }[]
+              ).map((pl) => {
+                const isVisible = settings.botTutorialPlatforms?.[pl.id] !== false;
+                const count = (settings.botTutorials || []).filter((t) => t.platform === pl.id).length;
+                return (
+                  <button
+                    key={pl.id}
+                    onClick={async () => {
+                      const next = {
+                        ...settings,
+                        botTutorialPlatforms: {
+                          ...(settings.botTutorialPlatforms || DEFAULT_SETTINGS.botTutorialPlatforms),
+                          [pl.id]: !isVisible,
+                        },
+                      };
+                      setSettings(next);
+                      await saveSettingsToFirestore(next);
+                    }}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
+                      isVisible
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                        : 'bg-slate-800/60 border-slate-700 text-slate-400 opacity-70'
+                    }`}
+                  >
+                    {isVisible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    <span>{pl.label}</span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[10px]">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Add New Bot Tutorial */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <h3 className="font-bold text-sm">{isKu ? 'زیادکردنی فێرکاری نوێ بۆ بۆتەکەم' : 'Add New Bot Tutorial'}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder={isKu ? 'ناونیشان بە کوردی' : 'Title (Kurdish)'}
+                value={newTut.titleKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, titleKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Video URL (YouTube / Link)"
+                value={newTut.videoUrl}
+                onChange={(e) => setNewTut((p) => ({ ...p, videoUrl: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder={isKu ? 'کورتە باس بە کوردی' : 'Description (Kurdish)'}
+                value={newTut.descKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, descKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <select
+                value={newTut.platform}
+                onChange={(e) => setNewTut((p) => ({ ...p, platform: e.target.value as TutorialItem['platform'] }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              >
+                <option value="general">{isKu ? 'فرۆشیار (Froshiar)' : 'Froshiar'}</option>
+                <option value="tiktok">TikTok</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="youtube">YouTube</option>
+              </select>
+            </div>
+            <button
+              onClick={handleAddBotTutorial}
+              className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isKu ? 'زیادکردنی فێرکاری بۆتەکەم' : 'Add Bot Tutorial'}</span>
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            {(settings.botTutorials || []).map((tut) => (
+              <div key={tut.id} className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${cardBg}`}>
+                <div>
+                  <div className="font-bold text-sm">{tut.titleKu}</div>
+                  <div className="text-xs text-slate-400">{tut.platform.toUpperCase()} • {tut.videoUrl}</div>
+                </div>
+                <button
+                  onClick={async () => {
+                    const next = {
+                      ...settings,
+                      botTutorials: (settings.botTutorials || []).filter((x) => x.id !== tut.id),
+                    };
+                    setSettings(next);
+                    await saveSettingsToFirestore(next);
+                  }}
+                  className="p-2 rounded-xl bg-red-500/15 text-red-500 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* TAB 4: TUTORIALS */}
       {subTab === 'tutorials' && (
         <div className="space-y-4">
@@ -1232,6 +1427,153 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
         </div>
       )}
 
+      {/* TAB 5: BOT TUTORIALS (SEPARATE FROM SPONSOR) */}
+      {subTab === 'bot_tutorials' && (
+        <div className="space-y-4">
+          {/* Platform Visibility Toggles */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-sm">
+                  {isKu ? 'پیشاندان یان شاردنەوەی ئایکۆنەکانی فێرکاری بۆتەکەم' : 'Bot Tutorial Platform Icons Visibility'}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {isKu
+                    ? 'ئەو پلاتفۆرمانەی ڤیدیۆت تێدا دانەناوە یان ناتەوێ دەربکەون بیکوژێنەرەوە'
+                    : 'Hide any platform icon you have not added videos for'}
+                </p>
+              </div>
+              <button
+                onClick={async () => {
+                  const list = settings.botTutorials || [];
+                  const platforms: TutorialItem['platform'][] = ['general', 'tiktok', 'instagram', 'facebook', 'youtube'];
+                  const nextMap: Partial<Record<TutorialItem['platform'], boolean>> = {};
+                  platforms.forEach((pl) => {
+                    nextMap[pl] = list.some((t) => t.platform === pl);
+                  });
+                  const next = { ...settings, botTutorialPlatforms: nextMap };
+                  setSettings(next);
+                  await saveSettingsToFirestore(next);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-500 font-bold text-xs cursor-pointer"
+              >
+                {isKu ? 'شاردنەوەی ئەوانەی ڤیدیۆیان نییە' : 'Hide Empty Platforms'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'general', label: isKu ? 'فرۆشیار (Froshiar)' : 'Froshiar' },
+                  { id: 'tiktok', label: 'TikTok' },
+                  { id: 'instagram', label: 'Instagram' },
+                  { id: 'facebook', label: 'Facebook' },
+                  { id: 'youtube', label: 'YouTube' },
+                ] as { id: TutorialItem['platform']; label: string }[]
+              ).map((pl) => {
+                const isVisible = settings.botTutorialPlatforms?.[pl.id] !== false;
+                const count = (settings.botTutorials || []).filter((t) => t.platform === pl.id).length;
+                return (
+                  <button
+                    key={pl.id}
+                    onClick={async () => {
+                      const next = {
+                        ...settings,
+                        botTutorialPlatforms: {
+                          ...(settings.botTutorialPlatforms || DEFAULT_SETTINGS.botTutorialPlatforms),
+                          [pl.id]: !isVisible,
+                        },
+                      };
+                      setSettings(next);
+                      await saveSettingsToFirestore(next);
+                    }}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
+                      isVisible
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                        : 'bg-slate-800/60 border-slate-700 text-slate-400 opacity-70'
+                    }`}
+                  >
+                    {isVisible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    <span>{pl.label}</span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[10px]">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Add New Bot Tutorial */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <h3 className="font-bold text-sm">{isKu ? 'زیادکردنی فێرکاری نوێ بۆ بۆتەکەم' : 'Add New Bot Tutorial'}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder={isKu ? 'ناونیشان بە کوردی' : 'Title (Kurdish)'}
+                value={newTut.titleKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, titleKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Video URL (YouTube / Link)"
+                value={newTut.videoUrl}
+                onChange={(e) => setNewTut((p) => ({ ...p, videoUrl: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder={isKu ? 'کورتە باس بە کوردی' : 'Description (Kurdish)'}
+                value={newTut.descKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, descKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <select
+                value={newTut.platform}
+                onChange={(e) => setNewTut((p) => ({ ...p, platform: e.target.value as TutorialItem['platform'] }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              >
+                <option value="general">{isKu ? 'فرۆشیار (Froshiar)' : 'Froshiar'}</option>
+                <option value="tiktok">TikTok</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="youtube">YouTube</option>
+              </select>
+            </div>
+            <button
+              onClick={handleAddBotTutorial}
+              className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isKu ? 'زیادکردنی فێرکاری بۆتەکەم' : 'Add Bot Tutorial'}</span>
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            {(settings.botTutorials || []).map((tut) => (
+              <div key={tut.id} className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${cardBg}`}>
+                <div>
+                  <div className="font-bold text-sm">{tut.titleKu}</div>
+                  <div className="text-xs text-slate-400">{tut.platform.toUpperCase()} • {tut.videoUrl}</div>
+                </div>
+                <button
+                  onClick={async () => {
+                    const next = {
+                      ...settings,
+                      botTutorials: (settings.botTutorials || []).filter((x) => x.id !== tut.id),
+                    };
+                    setSettings(next);
+                    await saveSettingsToFirestore(next);
+                  }}
+                  className="p-2 rounded-xl bg-red-500/15 text-red-500 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Screenshot Preview Modal */}
       {previewImg && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setPreviewImg(null)}>
@@ -1240,6 +1582,154 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
               <X className="w-5 h-5" />
             </button>
             <img src={previewImg} alt="Receipt Proof" className="w-full max-h-[75vh] object-contain rounded-xl" />
+          </div>
+        </div>
+      )}
+
+
+      {/* TAB 5: BOT TUTORIALS (SEPARATE FROM SPONSOR) */}
+      {subTab === 'bot_tutorials' && (
+        <div className="space-y-4">
+          {/* Platform Visibility Toggles */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-sm">
+                  {isKu ? 'پیشاندان یان شاردنەوەی ئایکۆنەکانی فێرکاری بۆتەکەم' : 'Bot Tutorial Platform Icons Visibility'}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {isKu
+                    ? 'ئەو پلاتفۆرمانەی ڤیدیۆت تێدا دانەناوە یان ناتەوێ دەربکەون بیکوژێنەرەوە'
+                    : 'Hide any platform icon you have not added videos for'}
+                </p>
+              </div>
+              <button
+                onClick={async () => {
+                  const list = settings.botTutorials || [];
+                  const platforms: TutorialItem['platform'][] = ['general', 'tiktok', 'instagram', 'facebook', 'youtube'];
+                  const nextMap: Partial<Record<TutorialItem['platform'], boolean>> = {};
+                  platforms.forEach((pl) => {
+                    nextMap[pl] = list.some((t) => t.platform === pl);
+                  });
+                  const next = { ...settings, botTutorialPlatforms: nextMap };
+                  setSettings(next);
+                  await saveSettingsToFirestore(next);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-500 font-bold text-xs cursor-pointer"
+              >
+                {isKu ? 'شاردنەوەی ئەوانەی ڤیدیۆیان نییە' : 'Hide Empty Platforms'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'general', label: isKu ? 'فرۆشیار (Froshiar)' : 'Froshiar' },
+                  { id: 'tiktok', label: 'TikTok' },
+                  { id: 'instagram', label: 'Instagram' },
+                  { id: 'facebook', label: 'Facebook' },
+                  { id: 'youtube', label: 'YouTube' },
+                ] as { id: TutorialItem['platform']; label: string }[]
+              ).map((pl) => {
+                const isVisible = settings.botTutorialPlatforms?.[pl.id] !== false;
+                const count = (settings.botTutorials || []).filter((t) => t.platform === pl.id).length;
+                return (
+                  <button
+                    key={pl.id}
+                    onClick={async () => {
+                      const next = {
+                        ...settings,
+                        botTutorialPlatforms: {
+                          ...(settings.botTutorialPlatforms || DEFAULT_SETTINGS.botTutorialPlatforms),
+                          [pl.id]: !isVisible,
+                        },
+                      };
+                      setSettings(next);
+                      await saveSettingsToFirestore(next);
+                    }}
+                    className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
+                      isVisible
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                        : 'bg-slate-800/60 border-slate-700 text-slate-400 opacity-70'
+                    }`}
+                  >
+                    {isVisible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    <span>{pl.label}</span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[10px]">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Add New Bot Tutorial */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <h3 className="font-bold text-sm">{isKu ? 'زیادکردنی فێرکاری نوێ بۆ بۆتەکەم' : 'Add New Bot Tutorial'}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder={isKu ? 'ناونیشان بە کوردی' : 'Title (Kurdish)'}
+                value={newTut.titleKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, titleKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Video URL (YouTube / Link)"
+                value={newTut.videoUrl}
+                onChange={(e) => setNewTut((p) => ({ ...p, videoUrl: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder={isKu ? 'کورتە باس بە کوردی' : 'Description (Kurdish)'}
+                value={newTut.descKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, descKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <select
+                value={newTut.platform}
+                onChange={(e) => setNewTut((p) => ({ ...p, platform: e.target.value as TutorialItem['platform'] }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              >
+                <option value="general">{isKu ? 'فرۆشیار (Froshiar)' : 'Froshiar'}</option>
+                <option value="tiktok">TikTok</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="youtube">YouTube</option>
+              </select>
+            </div>
+            <button
+              onClick={handleAddBotTutorial}
+              className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isKu ? 'زیادکردنی فێرکاری بۆتەکەم' : 'Add Bot Tutorial'}</span>
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            {(settings.botTutorials || []).map((tut) => (
+              <div key={tut.id} className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${cardBg}`}>
+                <div>
+                  <div className="font-bold text-sm">{tut.titleKu}</div>
+                  <div className="text-xs text-slate-400">{tut.platform.toUpperCase()} • {tut.videoUrl}</div>
+                </div>
+                <button
+                  onClick={async () => {
+                    const next = {
+                      ...settings,
+                      botTutorials: (settings.botTutorials || []).filter((x) => x.id !== tut.id),
+                    };
+                    setSettings(next);
+                    await saveSettingsToFirestore(next);
+                  }}
+                  className="p-2 rounded-xl bg-red-500/15 text-red-500 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       )}

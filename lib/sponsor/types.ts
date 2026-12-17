@@ -62,6 +62,8 @@ export interface SponsorSettings {
   globalTopUpNote?: string;
   paymentMethods: Record<PaymentMethodId, SponsorPaymentMethodConfig>;
   tutorials: SponsorTutorialItem[];
+  botTutorials?: SponsorTutorialItem[];
+  botTutorialPlatforms?: Partial<Record<SponsorPlatform | 'general', boolean>>;
   updatedAt?: string;
 }
 

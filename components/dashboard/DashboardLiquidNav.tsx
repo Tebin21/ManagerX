@@ -5,6 +5,7 @@ import {
   Platform,
   LayoutChangeEvent,
   PanResponder,
+  useWindowDimensions,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -51,6 +52,7 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
   const { colors, isDark } = useAppTheme();
   const { isRTL } = useRTL();
   const { isTablet, isTabletLandscape } = useResponsive();
+  const { width: windowWidth } = useWindowDimensions();
   const lang = useLanguageStore((s) => s.language);
   const setActiveMainTab = useMainNavStore((s) => s.setActiveMainTab);
 
@@ -70,7 +72,11 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
   const botLabel = isAr ? 'بوتي' : isKu ? 'بۆتەکەم' : 'My Bot';
 
   const bottomOffset = Math.max(insets.bottom, 10) + 6;
-  const barWidth = isTabletLandscape ? 380 : isTablet ? 350 : 316;
+  const barWidth = isTabletLandscape
+    ? 390
+    : isTablet
+      ? 360
+      : Math.max(268, Math.min(344, Math.round(windowWidth - 36)));
 
   const [trackWidth, setTrackWidth] = useState(0);
   const [dragHoverTab, setDragHoverTab] = useState<MainNavTab | null>(null);
