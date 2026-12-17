@@ -38,6 +38,27 @@ function extractYouTubeId(url: string): string | null {
   return null;
 }
 
+function buildYouTubeEmbedHtml(videoId: string): string {
+  return `<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+      iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    </style>
+  </head>
+  <body>
+    <iframe
+      src="https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=https://froshiar.store"
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+      referrerpolicy="strict-origin-when-cross-origin"
+      allowfullscreen
+    ></iframe>
+  </body>
+</html>`;
+}
+
 function getNativeWebView(): React.ComponentType<any> | null {
   if (Platform.OS === 'web') return null;
   try {
@@ -202,7 +223,18 @@ export default function SponsorTutorialsScreen() {
                         />
                       ) : NativeWebView ? (
                         <NativeWebView
-                          source={{ uri: embedUrl }}
+                          source={
+                            ytId
+                              ? {
+                                  html: buildYouTubeEmbedHtml(ytId),
+                                  baseUrl: 'https://froshiar.store',
+                                }
+                              : {
+                                  uri: embedUrl,
+                                  headers: { Referer: 'https://froshiar.store' },
+                                }
+                          }
+                          originWhitelist={['*']}
                           style={{ flex: 1, backgroundColor: '#000000' }}
                           allowsInlineMediaPlayback
                           mediaPlaybackRequiresUserAction={false}
