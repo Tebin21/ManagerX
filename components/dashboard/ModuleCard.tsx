@@ -530,7 +530,7 @@ function ModuleCardImpl({
               >
                 <Ionicons
                   name={theme.iconName}
-                  size={Math.round((isTabletLandscape ? 42 : isTablet ? (isLastRowPair ? 38 : 35) : 25) * uiScaleFactor)}
+                  size={Math.round((isTabletLandscape ? 42 : isTablet ? (isLastRowPair ? 38 : 35) : 26) * uiScaleFactor)}
                   color={theme.iconColor}
                 />
               </View>
@@ -614,7 +614,7 @@ function getStyles(
   isLastRowPair: boolean = false,
   scale: number = 1.0
 ) {
-  const squareHeight = Math.round((isTabletLandscape ? 200 : isLargeTablet ? 188 : isTablet ? (isLastRowPair ? 176 : 172) : 142) * scale);
+  const squareHeight = Math.round((isTabletLandscape ? 200 : isLargeTablet ? 188 : isTablet ? 176 : 148) * scale);
   const wideHeight = Math.round((isTabletLandscape ? 120 : isLargeTablet ? 110 : isTablet ? 98 : 78) * scale);
 
   return StyleSheet.create({
@@ -624,10 +624,10 @@ function getStyles(
         : isTabletLandscape
           ? '23.8%'
           : isLastRowPair
-            ? '48.5%'
+            ? '48.2%'
             : isTablet
               ? '31.8%'
-              : '48.5%',
+              : '48.2%',
       marginVertical: isTablet ? 6 : 5,
     },
     pressable: {
@@ -637,8 +637,8 @@ function getStyles(
       width: '100%',
       minHeight: isFull ? wideHeight : squareHeight,
       borderRadius: Math.round((isTablet ? 24 : 22) * scale),
-      paddingHorizontal: isFull ? (isTablet ? 18 : 14) : 10,
-      paddingVertical: isFull ? 12 : 12,
+      paddingHorizontal: isFull ? (isTablet ? 18 : 14) : 14,
+      paddingVertical: isFull ? 12 : 14,
       justifyContent: 'center',
       // Tactile 3D Grey Shadow (crisp depth in both light & dark mode)
       shadowColor: isDark ? '#000000' : '#475569',
@@ -664,22 +664,22 @@ function getStyles(
       position: 'relative',
     },
     circleContainerSquare: {
-      width: Math.round((isTabletLandscape ? 82 : isTablet ? (isLastRowPair ? 76 : 70) : 52) * scale),
-      height: Math.round((isTabletLandscape ? 82 : isTablet ? (isLastRowPair ? 76 : 70) : 52) * scale),
-      borderRadius: Math.round((isTabletLandscape ? 41 : isTablet ? (isLastRowPair ? 38 : 35) : 26) * scale),
+      width: Math.round((isTabletLandscape ? 82 : isTablet ? (isLastRowPair ? 76 : 70) : 56) * scale),
+      height: Math.round((isTabletLandscape ? 82 : isTablet ? (isLastRowPair ? 76 : 70) : 56) * scale),
+      borderRadius: Math.round((isTabletLandscape ? 41 : isTablet ? (isLastRowPair ? 38 : 35) : 28) * scale),
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1.5,
       marginTop: 2,
-      marginBottom: 9,
+      marginBottom: 10,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.38,
       shadowRadius: 9,
       elevation: 4,
     },
     titleSquare: {
-      fontSize: isTabletLandscape ? 21 : isTablet ? (isLastRowPair ? 20.5 : 19) : (Platform.OS === 'android' ? 12.8 : 13.5),
-      lineHeight: isTabletLandscape ? 26 : isTablet ? (isLastRowPair ? 25 : 23) : 17,
+      fontSize: isTabletLandscape ? 21 : isTablet ? (isLastRowPair ? 20.5 : 19) : 14.5,
+      lineHeight: isTabletLandscape ? 26 : isTablet ? (isLastRowPair ? 25 : 23) : 18,
       fontWeight: '700',
       textAlign: 'center',
       marginBottom: 3,
@@ -687,7 +687,7 @@ function getStyles(
       paddingHorizontal: 1,
     },
     subtitleSquare: {
-      fontSize: isTabletLandscape ? 14.5 : isTablet ? (isLastRowPair ? 13.5 : 13) : 9.5,
+      fontSize: isTabletLandscape ? 14.5 : isTablet ? (isLastRowPair ? 13.5 : 13) : 11,
       fontWeight: '500',
       textAlign: 'center',
       width: '100%',
