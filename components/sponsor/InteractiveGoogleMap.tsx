@@ -13,6 +13,7 @@ import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
 import { useAppTheme } from '@/contexts/ThemeContext';
+import { IRAQ_BORDER_COORDS } from '@/lib/sponsor/iraqBorder';
 
 export interface MapCityPin {
   id: string;
@@ -45,45 +46,11 @@ const MIN_ZOOM = 6;
 const MAX_ZOOM = 16;
 
 const IRAQ_BOUNDS = {
-  minLat: 29.2,
-  maxLat: 37.35,
-  minLng: 39.2,
-  maxLng: 48.6,
+  minLat: 29.0,
+  maxLat: 37.45,
+  minLng: 38.7,
+  maxLng: 48.7,
 };
-
-// Geographic outline of Iraq [lat, lng] to mask neighboring countries
-const IRAQ_BORDER_COORDS: Array<[number, number]> = [
-  [37.11, 42.36],
-  [37.34, 43.0],
-  [37.3, 44.0],
-  [37.15, 44.78],
-  [36.68, 45.05],
-  [36.05, 45.35],
-  [35.42, 46.08],
-  [34.95, 46.15],
-  [34.4, 45.55],
-  [33.85, 45.45],
-  [33.15, 46.1],
-  [32.55, 46.65],
-  [31.85, 47.4],
-  [31.05, 47.72],
-  [30.45, 48.08],
-  [29.97, 48.46],
-  [29.98, 47.92],
-  [30.08, 47.55],
-  [29.1, 46.55],
-  [29.1, 44.7],
-  [29.8, 43.1],
-  [30.55, 41.8],
-  [31.4, 40.3],
-  [32.2, 39.2],
-  [32.75, 38.8],
-  [33.38, 38.79],
-  [34.35, 40.98],
-  [35.1, 41.2],
-  [36.05, 41.28],
-  [36.75, 42.08],
-];
 
 function clampIraqCenter(lat: number, lng: number) {
   return {
