@@ -12,6 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
+import { BexDreLogoButton } from '@/components/dashboard/BexDreLogoButton';
+import { DashboardQuickMenu } from '@/components/dashboard/DashboardQuickMenu';
 import { DashboardLiquidNav } from '@/components/dashboard/DashboardLiquidNav';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
 import { useAppTheme } from '@/contexts/ThemeContext';
@@ -121,10 +123,41 @@ export default function SponsorHubScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollBody,
-          { paddingTop: Math.max(insets.top, 12) + 12 },
+          { paddingTop: Math.max(insets.top, 12) + 8 },
           isTablet && contentContainerStyle,
         ]}
       >
+        {/* Top Bar matching Main Dashboard: BexDre Logo + Quick Menu + Settings */}
+        <View style={styles.topUtilityRow}>
+          <BexDreLogoButton />
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <DashboardQuickMenu />
+
+            <TouchableOpacity
+              onPress={() => router.push('/(app)/settings' as never)}
+              activeOpacity={0.7}
+              style={[
+                styles.settingsBtn,
+                {
+                  backgroundColor: colors.softBlue,
+                  borderColor: colors.primary + '1F',
+                  width: isTabletLandscape ? 60 : isTablet ? 52 : 44,
+                  height: isTabletLandscape ? 60 : isTablet ? 52 : 44,
+                  borderRadius: isTabletLandscape ? 20 : isTablet ? 16 : 14,
+                },
+              ]}
+              hitSlop={8}
+            >
+              <Ionicons
+                name="settings-outline"
+                size={isTabletLandscape ? 32 : isTablet ? 28 : 22}
+                color={colors.primary}
+              />
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Top Wallet & Balance Banner */}
         <LinearGradient
           colors={isDark ? ['#1E293B', '#0F172A'] : ['#1E293B', '#111827']}
@@ -322,6 +355,20 @@ export default function SponsorHubScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   scrollBody: { padding: 16, paddingBottom: 116 },
+  topUtilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  settingsBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   heroBanner: {
     borderRadius: 24,
     padding: 20,
