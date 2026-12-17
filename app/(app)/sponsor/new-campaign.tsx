@@ -26,6 +26,7 @@ import { useSponsorStore } from '@/store/sponsorStore';
 import { calculateSponsorFee, submitSponsorCampaign } from '@/lib/sponsor/sponsorService';
 import type { SponsorObjective, SponsorPlatform } from '@/lib/sponsor/types';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
+import { fmtIQD } from '@/utils/formatters';
 
 const PLATFORMS: Array<{ id: SponsorPlatform; label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = [
   { id: 'tiktok', label: 'TikTok', icon: 'logo-tiktok', color: '#EC4899' },
@@ -75,10 +76,13 @@ export default function NewSponsorCampaignScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
 
+  const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
   const budgetUSD = Math.max(0, parseFloat(budgetText) || 0);
   const feeUSD = useMemo(() => calculateSponsorFee(budgetUSD, settings), [budgetUSD, settings]);
   const totalUSD = Number((budgetUSD + feeUSD).toFixed(2));
-  const hasEnoughBalance = wallet.balanceUSD + 0.001 >= totalUSD;
+  const totalIQD = Math.round(totalUSD * rate);
+  const balanceIQD = wallet.balanceIQD ?? Math.round(wallet.balanceUSD * rate);
+  const hasEnoughBalance = balanceIQD >= totalIQD;
 
   const objectives: Array<{ id: SponsorObjective; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
     { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر (Views)' : 'Views', icon: 'eye-outline' },
@@ -145,6 +149,7 @@ export default function NewSponsorCampaignScreen() {
         notes: notes.trim(),
         budgetUSD,
         feeUSD,
+        exchangeRateIQD: rate,
         durationDays,
       });
       try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); } catch {}
@@ -457,12 +462,15 @@ export default function NewSponsorCampaignScreen() {
           </View>
           <View style={[styles.sumRow, { flexDirection: isRTL ? 'row-reverse' : 'row', borderTopWidth: 1, borderTopColor: colors.gray200, paddingTop: 10, marginTop: 6 }]}>
             <Text style={[{ color: colors.black, fontSize: 15, fontWeight: '800' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-              {isKu ? 'کۆی گشتی' : 'Total'}
+              {isKu ? 'کۆی گشتی (بڕاو لە دینار)' : 'Total'}
             </Text>
-            <Text style={{ color: colors.primary, fontSize: 18, fontWeight: '900' }}>${totalUSD.toFixed(2)}</Text>
+            <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
+              <Text style={{ color: colors.primary, fontSize: 18, fontWeight: '900' }}>${totalUSD.toFixed(2)}</Text>
+              <Text style={{ color: colors.black, fontSize: 12.5, fontWeight: '800' }}>{fmtIQD(totalIQD)} IQD</Text>
+            </View>
           </View>
           <Text style={{ fontSize: 12, color: hasEnoughBalance ? '#10B981' : '#EF4444', fontWeight: '700', marginTop: 6, textAlign }}>
-            {isKu ? `باڵانسی ئێستات: $${wallet.balanceUSD.toFixed(2)}` : `Available balance: $${wallet.balanceUSD.toFixed(2)}`}
+            {isKu ? `باڵانسی ئێستات: ${fmtIQD(balanceIQD)} IQD` : `Available balance: ${fmtIQD(balanceIQD)} IQD`}
           </Text>
 
           <TouchableOpacity

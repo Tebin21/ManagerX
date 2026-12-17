@@ -24,8 +24,11 @@ interface SponsorState {
 
 const EMPTY_WALLET: SponsorWallet = {
   email: '',
+  balanceIQD: 0,
   balanceUSD: 0,
+  totalTopUpIQD: 0,
   totalTopUpUSD: 0,
+  totalSpentIQD: 0,
   totalSpentUSD: 0,
   updatedAt: '',
 };

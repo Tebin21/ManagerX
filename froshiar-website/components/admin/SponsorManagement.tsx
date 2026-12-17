@@ -251,17 +251,26 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
 
         const walletRef = doc(db, 'sponsor_wallets', cleanEmailDocId(item.email));
         const walletSnap = await tx.get(walletRef);
-        const curBal = walletSnap.exists() ? Number(walletSnap.data()?.balanceUSD ?? 0) : 0;
-        const curTop = walletSnap.exists() ? Number(walletSnap.data()?.totalTopUpUSD ?? 0) : 0;
-        const curSpent = walletSnap.exists() ? Number(walletSnap.data()?.totalSpentUSD ?? 0) : 0;
+        const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
+        const d = walletSnap.exists() ? walletSnap.data() : null;
+        const curBalUSD = d ? Number(d.balanceUSD ?? 0) : 0;
+        const curBalIQD = d && typeof d.balanceIQD === 'number' ? d.balanceIQD : Math.round(curBalUSD * rate);
+        const curTopUSD = d ? Number(d.totalTopUpUSD ?? 0) : 0;
+        const curTopIQD = d && typeof d.totalTopUpIQD === 'number' ? d.totalTopUpIQD : Math.round(curTopUSD * rate);
+        const curSpentUSD = d ? Number(d.totalSpentUSD ?? 0) : 0;
+        const curSpentIQD = d && typeof d.totalSpentIQD === 'number' ? d.totalSpentIQD : Math.round(curSpentUSD * rate);
 
+        const nextBalIQD = curBalIQD + item.amountIQD;
         tx.set(
           walletRef,
           {
             email: item.email.toLowerCase(),
-            balanceUSD: Number((curBal + item.amountUSD).toFixed(2)),
-            totalTopUpUSD: Number((curTop + item.amountUSD).toFixed(2)),
-            totalSpentUSD: curSpent,
+            balanceIQD: nextBalIQD,
+            balanceUSD: Number((nextBalIQD / rate).toFixed(2)),
+            totalTopUpIQD: curTopIQD + item.amountIQD,
+            totalTopUpUSD: Number((curTopUSD + item.amountUSD).toFixed(2)),
+            totalSpentIQD: curSpentIQD,
+            totalSpentUSD: curSpentUSD,
             updatedAt: nowIso,
           },
           { merge: true }
@@ -299,14 +308,22 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
       if (nextStatus === 'rejected' && prevStatus !== 'rejected') {
         const walletRef = doc(db, 'sponsor_wallets', cleanEmailDocId(cmp.email));
         const walletSnap = await tx.get(walletRef);
-        const curBal = walletSnap.exists() ? Number(walletSnap.data()?.balanceUSD ?? 0) : 0;
-        const curSpent = walletSnap.exists() ? Number(walletSnap.data()?.totalSpentUSD ?? 0) : 0;
+        const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
+        const d = walletSnap.exists() ? walletSnap.data() : null;
+        const curBalUSD = d ? Number(d.balanceUSD ?? 0) : 0;
+        const curBalIQD = d && typeof d.balanceIQD === 'number' ? d.balanceIQD : Math.round(curBalUSD * rate);
+        const curSpentUSD = d ? Number(d.totalSpentUSD ?? 0) : 0;
+        const curSpentIQD = d && typeof d.totalSpentIQD === 'number' ? d.totalSpentIQD : Math.round(curSpentUSD * rate);
+        const refundIQD = Number((cmp as any).totalIQD ?? Math.round(cmp.totalUSD * rate));
+        const nextBalIQD = curBalIQD + refundIQD;
         tx.set(
           walletRef,
           {
             email: cmp.email.toLowerCase(),
-            balanceUSD: Number((curBal + cmp.totalUSD).toFixed(2)),
-            totalSpentUSD: Number(Math.max(0, curSpent - cmp.totalUSD).toFixed(2)),
+            balanceIQD: nextBalIQD,
+            balanceUSD: Number((nextBalIQD / rate).toFixed(2)),
+            totalSpentIQD: Math.max(0, curSpentIQD - refundIQD),
+            totalSpentUSD: Number(Math.max(0, curSpentUSD - cmp.totalUSD).toFixed(2)),
             updatedAt: nowIso,
           },
           { merge: true }

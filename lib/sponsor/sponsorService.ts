@@ -154,8 +154,11 @@ export function subscribeSponsorWallet(email: string, onUpdate: (wallet: Sponsor
   const docId = cleanEmailDocId(cleanEmail);
   const emptyWallet: SponsorWallet = {
     email: cleanEmail,
+    balanceIQD: 0,
     balanceUSD: 0,
+    totalTopUpIQD: 0,
     totalTopUpUSD: 0,
+    totalSpentIQD: 0,
     totalSpentUSD: 0,
     updatedAt: new Date().toISOString(),
   };
@@ -175,13 +178,23 @@ export function subscribeSponsorWallet(email: string, onUpdate: (wallet: Sponsor
     return onSnapshot(
       doc(db, 'sponsor_wallets', docId),
       (snap) => {
+        const d = snap.data();
+        const balUSD = Number(d?.balanceUSD ?? 0);
+        const balIQD = typeof d?.balanceIQD === 'number' ? d.balanceIQD : Math.round(balUSD * DEFAULT_SPONSOR_SETTINGS.exchangeRateIQD);
+        const topUSD = Number(d?.totalTopUpUSD ?? 0);
+        const topIQD = typeof d?.totalTopUpIQD === 'number' ? d.totalTopUpIQD : Math.round(topUSD * DEFAULT_SPONSOR_SETTINGS.exchangeRateIQD);
+        const spUSD = Number(d?.totalSpentUSD ?? 0);
+        const spIQD = typeof d?.totalSpentIQD === 'number' ? d.totalSpentIQD : Math.round(spUSD * DEFAULT_SPONSOR_SETTINGS.exchangeRateIQD);
         const wallet: SponsorWallet = snap.exists()
           ? {
               email: cleanEmail,
-              balanceUSD: Number(snap.data()?.balanceUSD ?? 0),
-              totalTopUpUSD: Number(snap.data()?.totalTopUpUSD ?? 0),
-              totalSpentUSD: Number(snap.data()?.totalSpentUSD ?? 0),
-              updatedAt: snap.data()?.updatedAt || new Date().toISOString(),
+              balanceIQD: balIQD,
+              balanceUSD: balUSD,
+              totalTopUpIQD: topIQD,
+              totalTopUpUSD: topUSD,
+              totalSpentIQD: spIQD,
+              totalSpentUSD: spUSD,
+              updatedAt: d?.updatedAt || new Date().toISOString(),
             }
           : emptyWallet;
         onUpdate(wallet);
@@ -330,36 +343,48 @@ export async function submitSponsorCampaign(params: {
   notes?: string;
   budgetUSD: number;
   feeUSD: number;
+  exchangeRateIQD?: number;
   durationDays: number;
 }): Promise<string> {
   const db = getFirebaseFirestore();
   const cleanEmail = params.email.trim().toLowerCase();
   const walletId = cleanEmailDocId(cleanEmail);
   const campaignId = `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const rate = params.exchangeRateIQD && params.exchangeRateIQD > 0 ? params.exchangeRateIQD : DEFAULT_SPONSOR_SETTINGS.exchangeRateIQD;
   const totalUSD = Number((params.budgetUSD + params.feeUSD).toFixed(2));
+  const totalIQD = Math.round(totalUSD * rate);
   const nowIso = new Date().toISOString();
 
   await runTransaction(db, async (tx) => {
     const walletRef = doc(db, 'sponsor_wallets', walletId);
     const walletSnap = await tx.get(walletRef);
-    const curBalance = walletSnap.exists() ? Number(walletSnap.data()?.balanceUSD ?? 0) : 0;
-    const curTopUp = walletSnap.exists() ? Number(walletSnap.data()?.totalTopUpUSD ?? 0) : 0;
-    const curSpent = walletSnap.exists() ? Number(walletSnap.data()?.totalSpentUSD ?? 0) : 0;
+    const d = walletSnap.exists() ? walletSnap.data() : null;
+    const curBalUSD = d ? Number(d.balanceUSD ?? 0) : 0;
+    const curBalIQD = d && typeof d.balanceIQD === 'number' ? d.balanceIQD : Math.round(curBalUSD * rate);
+    const curTopUpUSD = d ? Number(d.totalTopUpUSD ?? 0) : 0;
+    const curTopUpIQD = d && typeof d.totalTopUpIQD === 'number' ? d.totalTopUpIQD : Math.round(curTopUpUSD * rate);
+    const curSpentUSD = d ? Number(d.totalSpentUSD ?? 0) : 0;
+    const curSpentIQD = d && typeof d.totalSpentIQD === 'number' ? d.totalSpentIQD : Math.round(curSpentUSD * rate);
 
-    if (curBalance + 0.001 < totalUSD) {
+    if (curBalIQD < totalIQD) {
       throw new Error('INSUFFICIENT_BALANCE');
     }
 
-    const nextBalance = Number(Math.max(0, curBalance - totalUSD).toFixed(2));
-    const nextSpent = Number((curSpent + totalUSD).toFixed(2));
+    const nextBalanceIQD = Math.max(0, curBalIQD - totalIQD);
+    const nextBalanceUSD = Number((nextBalanceIQD / rate).toFixed(2));
+    const nextSpentIQD = curSpentIQD + totalIQD;
+    const nextSpentUSD = Number((curSpentUSD + totalUSD).toFixed(2));
 
     tx.set(
       walletRef,
       {
         email: cleanEmail,
-        balanceUSD: nextBalance,
-        totalTopUpUSD: curTopUp,
-        totalSpentUSD: nextSpent,
+        balanceIQD: nextBalanceIQD,
+        balanceUSD: nextBalanceUSD,
+        totalTopUpIQD: curTopUpIQD,
+        totalTopUpUSD: curTopUpUSD,
+        totalSpentIQD: nextSpentIQD,
+        totalSpentUSD: nextSpentUSD,
         updatedAt: nowIso,
       },
       { merge: true }
@@ -380,6 +405,7 @@ export async function submitSponsorCampaign(params: {
       budgetUSD: Number(params.budgetUSD.toFixed(2)),
       feeUSD: Number(params.feeUSD.toFixed(2)),
       totalUSD,
+      totalIQD,
       durationDays: params.durationDays,
       status: 'pending',
       metrics: {

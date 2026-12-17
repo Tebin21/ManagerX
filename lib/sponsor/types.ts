@@ -50,8 +50,11 @@ export interface SponsorSettings {
 
 export interface SponsorWallet {
   email: string;
+  balanceIQD: number;
   balanceUSD: number;
+  totalTopUpIQD: number;
   totalTopUpUSD: number;
+  totalSpentIQD: number;
   totalSpentUSD: number;
   updatedAt: string;
 }
@@ -94,6 +97,7 @@ export interface SponsorCampaign {
   budgetUSD: number;
   feeUSD: number;
   totalUSD: number;
+  totalIQD?: number;
   durationDays: number;
   status: SponsorCampaignStatus;
   metrics: SponsorCampaignMetrics;

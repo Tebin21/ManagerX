@@ -41,7 +41,8 @@ export default function SponsorHubScreen() {
   }, [user?.email, initForUser]);
 
   const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
-  const balanceIQD = Math.round(wallet.balanceUSD * rate);
+  const balanceIQD = wallet.balanceIQD ?? Math.round(wallet.balanceUSD * rate);
+  const balanceUSD = Number((balanceIQD / rate).toFixed(2));
   const pendingTopUpsCount = topups.filter((t) => t.status === 'pending').length;
   const activeCampaignsCount = campaigns.filter((c) => c.status === 'active').length;
   const totalViews = useMemo(
@@ -134,10 +135,10 @@ export default function SponsorHubScreen() {
                 {isAr ? 'رصيد الإعلانات المتاح' : isKu ? 'باڵانسی بەردەستی سپۆنسەر' : 'Available Ad Balance'}
               </Text>
               <Text style={styles.bannerBalanceUSD}>
-                ${wallet.balanceUSD.toFixed(2)}
+                {fmtIQD(balanceIQD)} IQD
               </Text>
               <Text style={styles.bannerBalanceIQD}>
-                ≈ {fmtIQD(balanceIQD)} IQD
+                ≈ ${balanceUSD.toFixed(2)} USD
               </Text>
             </View>
 
@@ -165,7 +166,7 @@ export default function SponsorHubScreen() {
             </View>
             <View style={styles.bannerStatDivider} />
             <View style={styles.bannerStatCell}>
-              <Text style={styles.bannerStatVal}>${wallet.totalSpentUSD.toFixed(2)}</Text>
+              <Text style={styles.bannerStatVal}>{fmtIQD(wallet.totalSpentIQD)} IQD</Text>
               <Text style={[styles.bannerStatLbl, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
                 {isAr ? 'إجمالي الإنفاق' : isKu ? 'کۆی خەرجکراو' : 'Total Spent'}
               </Text>
