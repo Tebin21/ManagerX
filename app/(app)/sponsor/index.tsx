@@ -12,6 +12,7 @@ import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
 import { AppHeader } from '@/components/common/AppHeader';
+import { DashboardLiquidNav } from '@/components/dashboard/DashboardLiquidNav';
 import { PremiumCard } from '@/components/ui/PremiumCard';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
 import { useAppTheme } from '@/contexts/ThemeContext';
@@ -112,11 +113,7 @@ export default function SponsorHubScreen() {
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
       <AppHeader
         title={isAr ? 'السبونسر والإعلانات' : isKu ? 'سپۆنسەر و ڕیکلام' : 'Sponsor & Ads'}
-        showBack
-        onBack={() => {
-          if (router.canGoBack()) router.back();
-          else router.replace('/(app)/dashboard' as never);
-        }}
+        showBack={false}
       />
 
       <ScrollView
@@ -351,13 +348,14 @@ export default function SponsorHubScreen() {
       </ScrollView>
 
       <TopUpModal visible={topUpOpen} onClose={() => setTopUpOpen(false)} />
+      <DashboardLiquidNav activeTab="sponsor" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  scrollBody: { padding: 16, paddingBottom: 40 },
+  scrollBody: { padding: 16, paddingBottom: 116 },
   heroBanner: {
     borderRadius: 24,
     padding: 20,

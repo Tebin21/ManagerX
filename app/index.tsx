@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useAuthStore } from '@/store/authStore';
 import { useBusinessStore } from '@/store/businessStore';
+import { useMainNavStore } from '@/store/mainNavStore';
 import { useHasHydrated } from '@/lib/useHasHydrated';
 import { DEV_FORCE_ONBOARDING_PREVIEW } from '@/constants/devPreview';
 
@@ -18,6 +19,7 @@ export default function Index() {
   const authHydrated = useHasHydrated(useAuthStore);
   const onboardingHydrated = useHasHydrated(useOnboardingStore);
   const businessHydrated = useHasHydrated(useBusinessStore);
+  const mainNavHydrated = useHasHydrated(useMainNavStore);
 
   const [reconcileFinished, setReconcileFinished] = React.useState(false);
   const reconcileTriggeredRef = useRef(false);
@@ -81,7 +83,8 @@ export default function Index() {
         }
       }
 
-      router.replace('/(app)/dashboard');
+      const activeMainTab = useMainNavStore.getState().activeMainTab;
+      router.replace(activeMainTab === 'sponsor' ? '/(app)/sponsor' : '/(app)/dashboard');
       return;
     }
 
@@ -96,7 +99,7 @@ export default function Index() {
 
   // As soon as hydration & state checks are ready, navigate to destination underneath the splash overlay
   useEffect(() => {
-    if (!authHydrated || !onboardingHydrated || !businessHydrated) return;
+    if (!authHydrated || !onboardingHydrated || !businessHydrated || !mainNavHydrated) return;
     // CRITICAL: If an existing user session is recognized on cold-start, wait completely
     // for cold start reconciliation to finish. Navigating early causes the setup screen
     // to flash and results in navigation lockup glitches.
@@ -110,6 +113,7 @@ export default function Index() {
     authHydrated,
     onboardingHydrated,
     businessHydrated,
+    mainNavHydrated,
     user,
     reconcileFinished,
     isSetupComplete,

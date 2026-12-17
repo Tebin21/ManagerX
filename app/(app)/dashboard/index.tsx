@@ -141,8 +141,8 @@ export default function DashboardScreen() {
         </View>
       </ScrollView>
 
-      {/* Floating Apple Liquid Glass Bottom Nav (Main Dashboard Only) */}
-      <DashboardLiquidNav />
+      {/* Floating Apple Liquid Glass Bottom Nav */}
+      <DashboardLiquidNav activeTab="dashboard" />
     </View>
   );
 }
