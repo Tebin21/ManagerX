@@ -503,114 +503,123 @@ export default function SelectCitiesScreen() {
                 />
               </TouchableOpacity>
 
-              {/* Section 1: Kurdistan Cities */}
-              <View
-                style={[
-                  styles.tableSection,
-                  {
-                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                  },
-                ]}
-              >
-                <View style={[styles.sectionHeader, { backgroundColor: `${colors.primary}1A` }]}>
-                  <Text style={[{ fontSize: 12.5, fontWeight: '800', color: colors.primary, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                    {isAr ? 'مدن إقليم كردستان' : isKu ? 'شارەکانی کوردستان' : 'Kurdistan Cities'}
-                  </Text>
-                </View>
-                {kurdishCities.map((c) => {
-                  const active = selectedCities.includes(c.id);
-                  return (
-                    <TouchableOpacity
-                      key={c.id}
-                      activeOpacity={0.75}
-                      onPress={() => toggleCity(c.id)}
-                      style={[
-                        styles.tableRow,
-                        {
-                          flexDirection: isRTL ? 'row-reverse' : 'row',
-                          borderBottomColor: isDark ? '#273549' : '#E2E8F0',
-                          backgroundColor: active ? '#10B98118' : 'transparent',
-                        },
-                      ]}
-                    >
-                      <Text
+              {/* Two Columns Side-by-Side: Left = Arab Cities, Right = Kurdistan Cities */}
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                {/* Left Column: Iraqi / Arab Cities */}
+                <View
+                  style={[
+                    styles.tableSection,
+                    {
+                      flex: 1,
+                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                >
+                  <View style={[styles.sectionHeader, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}>
+                    <Text numberOfLines={1} style={[{ fontSize: 12, fontWeight: '800', color: colors.gray500, textAlign: 'center' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                      {isAr ? 'المدن العراقية' : isKu ? 'شارە عەرەبییەکان' : 'Arab Cities'}
+                    </Text>
+                  </View>
+                  {arabCities.map((c) => {
+                    const active = selectedCities.includes(c.id);
+                    return (
+                      <TouchableOpacity
+                        key={c.id}
+                        activeOpacity={0.75}
+                        onPress={() => toggleCity(c.id)}
                         style={[
+                          styles.tableRow,
                           {
-                            flex: 1,
-                            fontSize: 13.5,
-                            fontWeight: active ? '800' : '600',
-                            color: active ? '#10B981' : colors.black,
-                            textAlign,
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                            borderBottomColor: isDark ? '#273549' : '#E2E8F0',
+                            backgroundColor: active ? '#10B98118' : 'transparent',
+                            paddingHorizontal: 10,
                           },
-                          isKu && { fontFamily: active ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
                         ]}
                       >
-                        {isAr ? c.ar : isKu ? c.ku : c.en}
-                      </Text>
-                      <Ionicons
-                        name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                        size={20}
-                        color={active ? '#10B981' : colors.gray400}
-                      />
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            {
+                              flex: 1,
+                              fontSize: 12.5,
+                              fontWeight: active ? '800' : '600',
+                              color: active ? '#10B981' : colors.black,
+                              textAlign,
+                            },
+                            isKu && { fontFamily: active ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
+                          ]}
+                        >
+                          {isAr ? c.ar : isKu ? c.ku : c.en}
+                        </Text>
+                        <Ionicons
+                          name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={18}
+                          color={active ? '#10B981' : colors.gray400}
+                        />
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
 
-              {/* Section 2: Iraqi / Arab Cities */}
-              <View
-                style={[
-                  styles.tableSection,
-                  {
-                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                  },
-                ]}
-              >
-                <View style={[styles.sectionHeader, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}>
-                  <Text style={[{ fontSize: 12.5, fontWeight: '800', color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                    {isAr ? 'المدن العراقية' : isKu ? 'شارە عەرەبییەکانی عێراق' : 'Arab / Iraqi Cities'}
-                  </Text>
-                </View>
-                {arabCities.map((c) => {
-                  const active = selectedCities.includes(c.id);
-                  return (
-                    <TouchableOpacity
-                      key={c.id}
-                      activeOpacity={0.75}
-                      onPress={() => toggleCity(c.id)}
-                      style={[
-                        styles.tableRow,
-                        {
-                          flexDirection: isRTL ? 'row-reverse' : 'row',
-                          borderBottomColor: isDark ? '#273549' : '#E2E8F0',
-                          backgroundColor: active ? '#10B98118' : 'transparent',
-                        },
-                      ]}
-                    >
-                      <Text
+                {/* Right Column: Kurdistan Cities */}
+                <View
+                  style={[
+                    styles.tableSection,
+                    {
+                      flex: 1,
+                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                >
+                  <View style={[styles.sectionHeader, { backgroundColor: `${colors.primary}1A` }]}>
+                    <Text numberOfLines={1} style={[{ fontSize: 12, fontWeight: '800', color: colors.primary, textAlign: 'center' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                      {isAr ? 'كردستان' : isKu ? 'شارەکانی کوردستان' : 'Kurdistan'}
+                    </Text>
+                  </View>
+                  {kurdishCities.map((c) => {
+                    const active = selectedCities.includes(c.id);
+                    return (
+                      <TouchableOpacity
+                        key={c.id}
+                        activeOpacity={0.75}
+                        onPress={() => toggleCity(c.id)}
                         style={[
+                          styles.tableRow,
                           {
-                            flex: 1,
-                            fontSize: 13.5,
-                            fontWeight: active ? '800' : '600',
-                            color: active ? '#10B981' : colors.black,
-                            textAlign,
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                            borderBottomColor: isDark ? '#273549' : '#E2E8F0',
+                            backgroundColor: active ? '#10B98118' : 'transparent',
+                            paddingHorizontal: 10,
                           },
-                          isKu && { fontFamily: active ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
                         ]}
                       >
-                        {isAr ? c.ar : isKu ? c.ku : c.en}
-                      </Text>
-                      <Ionicons
-                        name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                        size={20}
-                        color={active ? '#10B981' : colors.gray400}
-                      />
-                    </TouchableOpacity>
-                  );
-                })}
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            {
+                              flex: 1,
+                              fontSize: 12.5,
+                              fontWeight: active ? '800' : '600',
+                              color: active ? '#10B981' : colors.black,
+                              textAlign,
+                            },
+                            isKu && { fontFamily: active ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
+                          ]}
+                        >
+                          {isAr ? c.ar : isKu ? c.ku : c.en}
+                        </Text>
+                        <Ionicons
+                          name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={18}
+                          color={active ? '#10B981' : colors.gray400}
+                        />
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
             </ScrollView>
 
