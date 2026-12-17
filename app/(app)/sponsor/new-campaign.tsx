@@ -524,13 +524,6 @@ export default function NewSponsorCampaignScreen() {
               </Text>
 
               <View style={styles.gaugeControlsWrap}>
-                <TouchableOpacity
-                  onPress={() => adjustBudget(-5)}
-                  style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
-                >
-                  <Ionicons name="remove" size={14} color={colors.black} />
-                </TouchableOpacity>
-
                 <View
                   style={[
                     styles.gaugeCircle,
@@ -557,12 +550,20 @@ export default function NewSponsorCampaignScreen() {
                   <Text style={{ fontSize: 10, fontWeight: '700', color: colors.gray500 }}>USD</Text>
                 </View>
 
-                <TouchableOpacity
-                  onPress={() => adjustBudget(5)}
-                  style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
-                >
-                  <Ionicons name="add" size={14} color={colors.black} />
-                </TouchableOpacity>
+                <View style={styles.stepColumn}>
+                  <TouchableOpacity
+                    onPress={() => adjustBudget(5)}
+                    style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                  >
+                    <Ionicons name="add" size={15} color={colors.black} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => adjustBudget(-5)}
+                    style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                  >
+                    <Ionicons name="remove" size={15} color={colors.black} />
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
 
@@ -581,12 +582,20 @@ export default function NewSponsorCampaignScreen() {
               </Text>
 
               <View style={styles.gaugeControlsWrap}>
-                <TouchableOpacity
-                  onPress={() => adjustDuration(-1)}
-                  style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
-                >
-                  <Ionicons name="remove" size={14} color={colors.black} />
-                </TouchableOpacity>
+                <View style={styles.stepColumn}>
+                  <TouchableOpacity
+                    onPress={() => adjustDuration(1)}
+                    style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                  >
+                    <Ionicons name="add" size={15} color={colors.black} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => adjustDuration(-1)}
+                    style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                  >
+                    <Ionicons name="remove" size={15} color={colors.black} />
+                  </TouchableOpacity>
+                </View>
 
                 <View
                   style={[
@@ -616,13 +625,6 @@ export default function NewSponsorCampaignScreen() {
                     {isAr ? 'يوم' : isKu ? 'ڕۆژ' : 'Days'}
                   </Text>
                 </View>
-
-                <TouchableOpacity
-                  onPress={() => adjustDuration(1)}
-                  style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
-                >
-                  <Ionicons name="add" size={14} color={colors.black} />
-                </TouchableOpacity>
               </View>
             </View>
           </View>
@@ -811,12 +813,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 10,
+  },
+  stepColumn: {
+    flexDirection: 'column',
+    gap: 8,
   },
   miniStepBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
