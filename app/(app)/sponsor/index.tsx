@@ -141,10 +141,10 @@ export default function SponsorHubScreen() {
                 minimumFontScale={0.55}
                 style={styles.bannerBalanceUSD}
               >
-                {hideBalance ? '•••••• IQD' : `${fmtIQD(balanceIQD)} IQD`}
+                {hideBalance ? '****** IQD' : `${fmtIQD(balanceIQD)} IQD`}
               </Text>
               <Text numberOfLines={1} style={styles.bannerBalanceIQD}>
-                {hideBalance ? '≈ $•••• USD' : `≈ $${balanceUSD.toFixed(2)} USD`}
+                {hideBalance ? '≈ $**** USD' : `≈ $${balanceUSD.toFixed(2)} USD`}
               </Text>
             </View>
 
@@ -176,7 +176,7 @@ export default function SponsorHubScreen() {
             <View style={styles.bannerStatDivider} />
             <View style={styles.bannerStatCell}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={styles.bannerStatVal}>
-                {hideBalance ? '•••• IQD' : `${fmtIQD(wallet.totalSpentIQD)} IQD`}
+                {hideBalance ? '**** IQD' : `${fmtIQD(wallet.totalSpentIQD)} IQD`}
               </Text>
               <Text numberOfLines={1} style={[styles.bannerStatLbl, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
                 {isAr ? 'إجمالي الإنفاق' : isKu ? 'کۆی خەرجکراو' : 'Total Spent'}
