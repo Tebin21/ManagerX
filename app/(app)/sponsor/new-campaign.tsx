@@ -42,8 +42,10 @@ const PLATFORMS: Array<{
   { id: 'youtube', icon: 'logo-youtube', color: '#EF4444' },
 ];
 
-const BUDGET_PRESETS = [10, 25, 50, 100, 200];
-const DURATION_PRESETS = [3, 5, 7, 14, 30];
+const MIN_BUDGET_USD = 5;
+const MAX_BUDGET_USD = 150;
+const MIN_DURATION_DAYS = 1;
+const MAX_DURATION_DAYS = 40;
 
 export default function NewSponsorCampaignScreen() {
   const router = useRouter();
@@ -88,6 +90,18 @@ export default function NewSponsorCampaignScreen() {
   const [gender, setGender] = useState<'all' | 'male' | 'female'>('all');
   const [budgetText, setBudgetText] = useState('25');
   const [durationDays, setDurationDays] = useState(5);
+
+  const adjustBudget = (delta: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const cur = parseInt(budgetText, 10) || MIN_BUDGET_USD;
+    const next = Math.max(MIN_BUDGET_USD, Math.min(MAX_BUDGET_USD, cur + delta));
+    setBudgetText(String(next));
+  };
+
+  const adjustDuration = (delta: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setDurationDays((prev) => Math.max(MIN_DURATION_DAYS, Math.min(MAX_DURATION_DAYS, prev + delta)));
+  };
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
@@ -184,10 +198,12 @@ export default function NewSponsorCampaignScreen() {
       );
       return;
     }
-    if (budgetUSD < settings.minBudgetUSD) {
+    if (budgetUSD < MIN_BUDGET_USD || budgetUSD > MAX_BUDGET_USD) {
       Alert.alert(
-        isKu ? 'بودجە کەمە' : 'Budget Too Low',
-        isKu ? `کەمترین بودجە $${settings.minBudgetUSD}ـە.` : `Minimum budget is $${settings.minBudgetUSD}.`
+        isKu ? 'بودجە نادروستە' : 'Invalid Budget',
+        isKu
+          ? `بودجە دەبێت لە نێوان $${MIN_BUDGET_USD} تا $${MAX_BUDGET_USD} بێت.`
+          : `Budget must be between $${MIN_BUDGET_USD} and $${MAX_BUDGET_USD}.`
       );
       return;
     }
@@ -564,72 +580,129 @@ export default function NewSponsorCampaignScreen() {
           </View>
         </PremiumCard>
 
-        {/* Budget & Duration */}
+        {/* Budget & Duration Side-by-Side Circular Gauges */}
         <PremiumCard style={styles.card}>
           <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-            {isKu ? 'بودجە بە دۆلار ($) و ماوە بە ڕۆژ' : 'Budget (USD) & Duration'}
+            {isKu ? 'بودجە بە دۆلار و ماوە بە ڕۆژ' : 'Budget (USD) & Duration'}
           </Text>
-          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 10 }]}>
-            {BUDGET_PRESETS.map((b) => {
-              const active = budgetUSD === b;
-              return (
+
+          <View style={[styles.gaugesRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            {/* Budget Circle */}
+            <View
+              style={[
+                styles.gaugePanel,
+                {
+                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                },
+              ]}
+            >
+              <Text style={[{ fontSize: 11.5, fontWeight: '700', color: colors.gray500, marginBottom: 8 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {isAr ? 'الميزانية ($5-$150)' : isKu ? 'بودجە ($5 - $150)' : 'Budget ($5-$150)'}
+              </Text>
+
+              <View style={styles.gaugeControlsWrap}>
                 <TouchableOpacity
-                  key={b}
-                  onPress={() => setBudgetText(String(b))}
-                  style={[
-                    styles.cityChip,
-                    {
-                      backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
-                      borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
-                    },
-                  ]}
+                  onPress={() => adjustBudget(-5)}
+                  style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: active ? '#0F172A' : colors.black }}>${b}</Text>
+                  <Ionicons name="remove" size={14} color={colors.black} />
                 </TouchableOpacity>
-              );
-            })}
-          </View>
 
-          <TextInput
-            value={budgetText}
-            onChangeText={setBudgetText}
-            keyboardType="decimal-pad"
-            placeholder="25"
-            placeholderTextColor={colors.gray400}
-            style={[
-              styles.input,
-              {
-                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                borderColor: isDark ? '#334155' : '#E2E8F0',
-                color: colors.black,
-              },
-            ]}
-          />
-
-          <Text style={[styles.smallLabel, { color: colors.gray500, textAlign, marginTop: 12 }]}>
-            {isKu ? 'ژمارەی ڕۆژ' : 'Duration (Days)'}
-          </Text>
-          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            {DURATION_PRESETS.map((d) => {
-              const active = durationDays === d;
-              return (
-                <TouchableOpacity
-                  key={d}
-                  onPress={() => setDurationDays(d)}
+                <View
                   style={[
-                    styles.cityChip,
+                    styles.gaugeCircle,
                     {
-                      backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
-                      borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                      borderColor: colors.primary,
+                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
                     },
                   ]}
                 >
-                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
-                    {d} {isKu ? 'ڕۆژ' : 'd'}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.primary }}>$</Text>
+                    <TextInput
+                      value={budgetText}
+                      onChangeText={(t) => setBudgetText(t.replace(/[^0-9]/g, '').slice(0, 3))}
+                      onBlur={() => {
+                        const n = parseInt(budgetText, 10) || MIN_BUDGET_USD;
+                        setBudgetText(String(Math.max(MIN_BUDGET_USD, Math.min(MAX_BUDGET_USD, n))));
+                      }}
+                      keyboardType="number-pad"
+                      maxLength={3}
+                      style={[styles.gaugeInput, { color: colors.black }]}
+                    />
+                  </View>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: colors.gray500 }}>USD</Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => adjustBudget(5)}
+                  style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                >
+                  <Ionicons name="add" size={14} color={colors.black} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Duration Circle */}
+            <View
+              style={[
+                styles.gaugePanel,
+                {
+                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                },
+              ]}
+            >
+              <Text style={[{ fontSize: 11.5, fontWeight: '700', color: colors.gray500, marginBottom: 8 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {isAr ? 'المدة (1-40 يوم)' : isKu ? 'ماوە (١ - ٤٠ ڕۆژ)' : 'Duration (1-40d)'}
+              </Text>
+
+              <View style={styles.gaugeControlsWrap}>
+                <TouchableOpacity
+                  onPress={() => adjustDuration(-1)}
+                  style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                >
+                  <Ionicons name="remove" size={14} color={colors.black} />
+                </TouchableOpacity>
+
+                <View
+                  style={[
+                    styles.gaugeCircle,
+                    {
+                      borderColor: '#10B981',
+                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    },
+                  ]}
+                >
+                  <TextInput
+                    value={String(durationDays)}
+                    onChangeText={(t) => {
+                      const clean = t.replace(/[^0-9]/g, '').slice(0, 2);
+                      if (!clean) {
+                        setDurationDays(MIN_DURATION_DAYS);
+                        return;
+                      }
+                      const n = parseInt(clean, 10);
+                      setDurationDays(Math.max(MIN_DURATION_DAYS, Math.min(MAX_DURATION_DAYS, n)));
+                    }}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    style={[styles.gaugeInput, { color: colors.black }]}
+                  />
+                  <Text style={[{ fontSize: 10.5, fontWeight: '700', color: '#10B981' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                    {isAr ? 'يوم' : isKu ? 'ڕۆژ' : 'Days'}
                   </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => adjustDuration(1)}
+                  style={[styles.miniStepBtn, { backgroundColor: isDark ? '#0F172A' : '#E2E8F0' }]}
+                >
+                  <Ionicons name="add" size={14} color={colors.black} />
                 </TouchableOpacity>
-              );
-            })}
+              </View>
+            </View>
           </View>
 
           <Text style={[styles.smallLabel, { color: colors.gray500, textAlign, marginTop: 12 }]}>
@@ -828,6 +901,45 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  gaugesRow: {
+    gap: 10,
+  },
+  gaugePanel: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  gaugeControlsWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  miniStepBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gaugeCircle: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gaugeInput: {
+    fontSize: 19,
+    fontWeight: '900',
+    textAlign: 'center',
+    minWidth: 34,
+    paddingVertical: 0,
   },
   sumRow: {
     justifyContent: 'space-between',
