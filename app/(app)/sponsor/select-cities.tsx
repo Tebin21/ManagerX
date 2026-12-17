@@ -539,8 +539,8 @@ export default function SelectCitiesScreen() {
                 ]}
               >
                 {dropPinMode
-                  ? (isAr ? 'اضغط على الخريطة' : isKu ? 'دەست بنێ بە نەخشە' : 'Tap map')
-                  : (isAr ? 'تثبيت دبوس' : isKu ? 'Drop Pin' : 'Drop Pin')}
+                  ? (isAr ? 'اضغط على الخريطة' : isKu ? 'دەست بنێ بە شوێنەکە' : 'Tap map')
+                  : (isAr ? 'تثبيت موقع' : isKu ? 'دیاریکردنی شوێن' : 'Drop Pin')}
               </Text>
             </TouchableOpacity>
           </View>
