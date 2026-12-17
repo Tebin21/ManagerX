@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   ScrollView,
@@ -7,16 +7,17 @@ import {
   StyleSheet,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/AppText';
 import { AppHeader } from '@/components/common/AppHeader';
-import { PremiumCard } from '@/components/ui/PremiumCard';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
 import { getCityLabel } from '@/components/sponsor/CityPickerModal';
 import { useAppTheme } from '@/contexts/ThemeContext';
@@ -26,13 +27,23 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useAuthStore } from '@/store/authStore';
 import { useBusinessStore } from '@/store/businessStore';
 import { useSponsorStore } from '@/store/sponsorStore';
-import { generateAiCampaignPlanAsync, type AiCampaignPlan } from '@/lib/sponsor/aiCampaignEngine';
-import { calculateSponsorFee, getSponsorFeePercent, submitSponsorCampaign } from '@/lib/sponsor/sponsorService';
+import {
+  chatWithSponsorAiAsync,
+  type AiCampaignPlan,
+  type AiChatMessage,
+} from '@/lib/sponsor/aiCampaignEngine';
+import {
+  calculateSponsorFee,
+  getSponsorFeePercent,
+  submitSponsorCampaign,
+} from '@/lib/sponsor/sponsorService';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 import { fmtIQD } from '@/utils/formatters';
 
 export default function SponsorAiAssistantScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ScrollView>(null);
   const { colors, isDark } = useAppTheme();
   const { isRTL, textAlign } = useRTL();
   const { isTablet, contentContainerStyle } = useResponsive();
@@ -50,100 +61,107 @@ export default function SponsorAiAssistantScreen() {
     setDraftAiCampaign,
   } = useSponsorStore();
 
-  const [prompt, setPrompt] = useState('');
-  const [generating, setGenerating] = useState(false);
-  const [plan, setPlan] = useState<AiCampaignPlan | null>(null);
+  const initialMessage: AiChatMessage = useMemo(
+    () => ({
+      id: 'welcome',
+      role: 'assistant',
+      text: isAr
+        ? 'مرحباً! أنا مساعدك الذكي لإنشاء أفضل حملة إعلانية. أخبرني ما الذي تريد الترويج له أو اختر من الخيارات:'
+        : isKu
+        ? 'سڵاو! من یاریدەدەری زیرەکی دەستکردم بۆ دروستکردنی باشترین سپۆنسەر. پێم بڵێ کارەکەت چیە یان یەکێک لەم هەڵبژاردنانە دابگرە:'
+        : 'Hi! I am your AI Ads Assistant. Tell me what you want to promote or pick an option below:',
+      choices: isAr
+        ? ['أزياء وملابس', 'مطعم وكافيه', 'تجميل وعناية', 'موبايل وإلكترونيات', 'خدمات أخرى']
+        : isKu
+        ? ['جلوبەرگ و فاشن', 'خواردنگە و کافێ', 'جوانکاری و میکیاج', 'مۆبایل و تەکنەلۆژیا', 'خزمەتگوزاری تر']
+        : ['Fashion & Clothing', 'Restaurant & Cafe', 'Beauty & Care', 'Mobile & Tech', 'Other Business'],
+      plan: null,
+    }),
+    [isAr, isKu]
+  );
+
+  const [messages, setMessages] = useState<AiChatMessage[]>([initialMessage]);
+  const [inputText, setInputText] = useState('');
+  const [thinking, setThinking] = useState(false);
   const [postUrl, setPostUrl] = useState('');
   const [sparkCode, setSparkCode] = useState('');
   const [copiedCopy, setCopiedCopy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
 
-  const presets = useMemo(
-    () => [
-      {
-        id: 'women',
-        label: isAr ? 'أزياء نسائية' : isKu ? 'جلوبەرگی ئافرەتان' : 'Women Fashion',
-        prompt: isAr
-          ? 'لدي متجر ملابس نسائية في أربيل والسليمانية، أريد زيادة الرسائل والمبيعات بميزانية 30 دولار على إنستغرام'
-          : isKu
-          ? 'فرۆشگای جلوبەرگی ئافرەتانم هەیە لە هەولێر و سلێمانی، دەمەوێت بە 30 دۆلار نامە و فرۆش زیاد بکەم لە ئینستاگرام'
-          : 'Women fashion store in Erbil and Sulaymaniyah, want more Instagram messages with $30 budget',
-      },
-      {
-        id: 'cafe',
-        label: isAr ? 'مطعم وكافيه' : isKu ? 'خواردنگە و کافێ' : 'Cafe & Food',
-        prompt: isAr
-          ? 'مطعم وكافيه في السليمانية، لدينا فيديو ريلز ونريد مشاهدات وتفاعل في المدينة بميزانية 20 دولار'
-          : isKu
-          ? 'کافێ و خواردنگەمان هەیە لە سلێمانی، ڤیدیۆی ڕیڵزمان هەیە و دەمانەوێت ڤیو و ئەکتیڤی زۆر بێت بە 20 دۆلار'
-          : 'Cafe in Sulaymaniyah with a reel video, want views and engagement for $20',
-      },
-      {
-        id: 'beauty',
-        label: isAr ? 'تجميل وعناية' : isKu ? 'جوانکاری و میکیاج' : 'Beauty Care',
-        prompt: isAr
-          ? 'منتجات تجميل وعناية بالبشرة في كل كردستان، أريد رسائل واتساب بميزانية 40 دولار'
-          : isKu
-          ? 'بەرهەمی جوانکاری و چاودێری پێستم هەیە لە هەموو کوردستان، دەمەوێت نامەی واتس ئەپم بۆ بێت بە 40 دۆلار'
-          : 'Beauty & skincare in Kurdistan, want WhatsApp messages with $40 budget',
-      },
-      {
-        id: 'tech',
-        label: isAr ? 'موبايل وإلكترونيات' : isKu ? 'مۆبایل و تەکنەلۆژیا' : 'Tech & Mobile',
-        prompt: isAr
-          ? 'محل موبايلات في أربيل وبغداد، نريد إعلان تيك توك بميزانية 50 دولار لزيادة المشاهدات والرسائل'
-          : isKu
-          ? 'فرۆشگای مۆبایل لە هەولێر و بەغدا، دەمەوێت ڕیکلامی تیکتۆک بکەم بە 50 دۆلار بۆ نامە و فرۆش'
-          : 'Mobile shop in Erbil and Baghdad, TikTok campaign with $50 for messages',
-      },
-    ],
-    [isAr, isKu]
-  );
+  useEffect(() => {
+    setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 80);
+  }, [messages.length, thinking]);
 
-  const handleGenerate = async () => {
-    const clean = prompt.trim();
-    if (!clean) {
-      Alert.alert(
-        isKu ? 'ئاگاداری' : 'Notice',
-        isKu
-          ? 'تکایە باسی کارەکەت یان داواکارییەکەت بنووسە بۆ زیرەکی دەستکرد.'
-          : 'Please describe your business or ad goal for the AI.'
-      );
+  const resetChat = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setMessages([initialMessage]);
+    setInputText('');
+    setPostUrl('');
+    setSparkCode('');
+    setCopiedCopy(false);
+  };
+
+  const sendMessage = async (rawText: string) => {
+    const clean = rawText.trim();
+    if (!clean || thinking) return;
+
+    // Handle "Start over" quick choice
+    if (
+      clean === 'دەستپێکردنەوەی نوێ' ||
+      clean === 'خطة جديدة' ||
+      clean === 'Start over'
+    ) {
+      resetChat();
       return;
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    setGenerating(true);
-    setCopiedCopy(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const userMsg: AiChatMessage = {
+      id: `u_${Date.now()}`,
+      role: 'user',
+      text: clean,
+    };
+
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    setInputText('');
+    setThinking(true);
 
     try {
-      const result = await generateAiCampaignPlanAsync({
-        prompt: clean,
+      const turn = await chatWithSponsorAiAsync({
+        history: nextHistory,
         lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
         aiProvider: settings.aiProvider,
         aiApiKey: settings.aiApiKey,
         aiModel: settings.aiModel,
       });
-      setPlan(result);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+
+      const assistantMsg: AiChatMessage = {
+        id: `a_${Date.now()}`,
+        role: 'assistant',
+        text: turn.reply,
+        choices: turn.choices,
+        plan: turn.plan,
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+      Haptics.selectionAsync().catch(() => {});
     } finally {
-      setGenerating(false);
+      setThinking(false);
     }
   };
 
-  const handleCopyAdText = async () => {
-    if (!plan) return;
-    await Clipboard.setStringAsync(plan.adCopySuggestion);
+  const handleCopyAdText = async (text: string) => {
+    await Clipboard.setStringAsync(text);
     setCopiedCopy(true);
     Haptics.selectionAsync().catch(() => {});
     setTimeout(() => setCopiedCopy(false), 1800);
   };
 
-  const handleApplyToBuilder = () => {
-    if (!plan) return;
+  const handleApplyToBuilder = (plan: AiCampaignPlan) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-
     setDraftTargetCities(plan.targetCities);
     const radii: Record<string, number> = {};
     plan.targetCities.forEach((c) => {
@@ -162,19 +180,13 @@ export default function SponsorAiAssistantScreen() {
       postUrl: postUrl.trim(),
       sparkCode: sparkCode.trim(),
     });
-
     router.push('/(app)/sponsor/new-campaign' as never);
   };
 
   const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
   const walletIQD = wallet.balanceIQD ?? Math.round(wallet.balanceUSD * rate);
-  const feeUSD = plan ? calculateSponsorFee(plan.budgetUSD) : 0;
-  const feePercent = plan ? getSponsorFeePercent(plan.budgetUSD) : 25;
-  const totalUSD = plan ? Number((plan.budgetUSD + feeUSD).toFixed(2)) : 0;
-  const totalIQD = Math.round(totalUSD * rate);
 
-  const handleDirectLaunch = async () => {
-    if (!plan) return;
+  const handleDirectLaunch = async (plan: AiCampaignPlan) => {
     if (!user?.email) {
       Alert.alert(isKu ? 'هەڵە' : 'Error', isKu ? 'تکایە سەرەتا بچۆ ژوورەوە.' : 'Please sign in first.');
       return;
@@ -188,6 +200,11 @@ export default function SponsorAiAssistantScreen() {
       );
       return;
     }
+
+    const feeUSD = calculateSponsorFee(plan.budgetUSD);
+    const totalUSD = Number((plan.budgetUSD + feeUSD).toFixed(2));
+    const totalIQD = Math.round(totalUSD * rate);
+
     if (walletIQD < totalIQD) {
       Alert.alert(
         isKu ? 'باڵانس بەش ناکات' : 'Insufficient Balance',
@@ -217,7 +234,7 @@ export default function SponsorAiAssistantScreen() {
         targetCities: plan.targetCities,
         ageRange: `${plan.minAge} - ${plan.maxAge}`,
         gender: plan.gender,
-        notes: 'Created via AI Sponsor Assistant',
+        notes: 'Created via AI Sponsor Chat',
         budgetUSD: plan.budgetUSD,
         feeUSD,
         exchangeRateIQD: rate,
@@ -266,303 +283,371 @@ export default function SponsorAiAssistantScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
       <AppHeader
-        title={isAr ? 'الذكاء الاصطناعي' : isKu ? 'زیرەکی دەستکرد (AI)' : 'AI Sponsor Assistant'}
+        title={isAr ? 'الذكاء الاصطناعي' : isKu ? 'زیرەکی دەستکرد (AI)' : 'AI Sponsor Chat'}
         showBack
         onBack={() => router.back()}
+        rightAction={
+          <TouchableOpacity onPress={resetChat} style={styles.resetBtn}>
+            <Ionicons name="refresh-outline" size={19} color="#FFFFFF" />
+          </TouchableOpacity>
+        }
       />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollBody, isTablet && contentContainerStyle]}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 6 : 0}
       >
-        {/* AI Hero Card */}
-        <LinearGradient
-          colors={isDark ? ['#2E1065', '#0F172A'] : ['#4C1D95', '#1E1B4B']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
+        <ScrollView
+          ref={scrollRef}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.chatScroll, isTablet && contentContainerStyle]}
+          keyboardShouldPersistTaps="handled"
         >
-          <View style={[styles.heroRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            <View style={styles.heroIconBox}>
-              <Ionicons name="sparkles" size={22} color="#E9D5FF" />
-            </View>
-            <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-              <Text style={[styles.heroTitle, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isAr ? 'مساعد الإعلانات الذكي' : isKu ? 'دروستکەری سپۆنسەر بە زیرەکی دەستکرد' : 'AI Campaign Strategist'}
-              </Text>
-              <Text style={[styles.heroSub, { textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                {isAr
-                  ? 'اكتب هدفك وميزانيتك وسينشئ الذكاء الاصطناعي أفضل حملة لك'
-                  : isKu
-                  ? 'باسی کارەکەت، شار، بودجە و ئامانجەکەت بنووسە تا AI باشترین کەمپەینت بۆ دروست بکات'
-                  : 'Describe your product, city, and budget — AI builds the optimal ad plan'}
-              </Text>
-            </View>
-          </View>
-        </LinearGradient>
+          {messages.map((msg, idx) => {
+            const isUser = msg.role === 'user';
+            const isLatestAssistant = !isUser && idx === messages.length - 1;
+            const plan = msg.plan;
+            const feeUSD = plan ? calculateSponsorFee(plan.budgetUSD) : 0;
+            const feePercent = plan ? getSponsorFeePercent(plan.budgetUSD) : 25;
+            const totalIQD = plan ? Math.round((plan.budgetUSD + feeUSD) * rate) : 0;
 
-        {/* Prompt Input & Presets */}
-        <PremiumCard style={styles.card}>
-          <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-            {isAr ? 'ما الذي تريد الترويج له؟' : isKu ? 'چیت دەوێت سپۆنسەر بکەیت؟' : 'What do you want to promote?'}
-          </Text>
+            return (
+              <View key={msg.id} style={{ marginBottom: 14 }}>
+                <View
+                  style={[
+                    styles.bubbleRow,
+                    {
+                      justifyContent: isUser
+                        ? isRTL
+                          ? 'flex-start'
+                          : 'flex-end'
+                        : isRTL
+                        ? 'flex-end'
+                        : 'flex-start',
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.bubble,
+                      isUser
+                        ? {
+                            backgroundColor: '#9333EA',
+                            borderBottomRightRadius: isRTL ? 18 : 4,
+                            borderBottomLeftRadius: isRTL ? 4 : 18,
+                          }
+                        : {
+                            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                            borderColor: isDark ? '#334155' : '#E2E8F0',
+                            borderWidth: 1,
+                            borderBottomLeftRadius: isRTL ? 18 : 4,
+                            borderBottomRightRadius: isRTL ? 4 : 18,
+                          },
+                    ]}
+                  >
+                    {!isUser && (
+                      <View style={[styles.aiTag, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                        <Ionicons name="sparkles" size={13} color="#A855F7" />
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#A855F7' }}>
+                          Froshiar AI
+                        </Text>
+                      </View>
+                    )}
 
+                    <Text
+                      style={[
+                        styles.bubbleText,
+                        { color: isUser ? '#FFFFFF' : colors.black, textAlign },
+                        isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                      ]}
+                    >
+                      {msg.text}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Interactive Choice Chips below latest AI message */}
+                {isLatestAssistant && msg.choices && msg.choices.length > 0 && !thinking && (
+                  <View
+                    style={[
+                      styles.choicesWrap,
+                      { flexDirection: isRTL ? 'row-reverse' : 'row' },
+                    ]}
+                  >
+                    {msg.choices.map((choice) => (
+                      <TouchableOpacity
+                        key={choice}
+                        activeOpacity={0.82}
+                        onPress={() => sendMessage(choice)}
+                        style={[
+                          styles.choiceChip,
+                          {
+                            backgroundColor: isDark ? '#2E1065' : '#FAF5FF',
+                            borderColor: isDark ? '#7E22CE' : '#D8B4FE',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            {
+                              fontSize: 12.5,
+                              fontWeight: '700',
+                              color: isDark ? '#F3E8FF' : '#6B21A8',
+                            },
+                            isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                          ]}
+                        >
+                          {choice}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+
+                {/* Ready-to-Launch Campaign Card inside Chat */}
+                {plan && (
+                  <View
+                    style={[
+                      styles.planCard,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                        borderColor: isDark ? '#4C1D95' : '#D8B4FE',
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.planTitle,
+                        { color: colors.black, textAlign },
+                        isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                      ]}
+                    >
+                      {plan.headline}
+                    </Text>
+
+                    <View style={[styles.specsGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                      <View style={[styles.specBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                        <Text style={[styles.specLbl, { color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                          {isKu ? 'پلاتفۆرم' : 'Platform'}
+                        </Text>
+                        <Text style={[styles.specVal, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                          {platformLabel(plan.platform)}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.specBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                        <Text style={[styles.specLbl, { color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                          {isKu ? 'ئامانج' : 'Objective'}
+                        </Text>
+                        <Text style={[styles.specVal, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                          {objectiveLabel(plan.objective)}
+                          {plan.objective === 'messages' && plan.messageChannel
+                            ? ` (${plan.messageChannel === 'whatsapp' ? 'واتس ئەپ' : plan.messageChannel === 'messenger' ? 'مەسنجەر' : 'ئینستا'})`
+                            : ''}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.specBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                        <Text style={[styles.specLbl, { color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                          {isKu ? 'بودجە و ماوە' : 'Budget & Days'}
+                        </Text>
+                        <Text style={[styles.specVal, { color: '#10B981' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                          ${plan.budgetUSD} • {plan.durationDays} {isKu ? 'ڕۆژ' : 'days'}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.specBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                        <Text style={[styles.specLbl, { color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                          {isKu ? 'تەمەن و ڕەگەز' : 'Audience'}
+                        </Text>
+                        <Text style={[styles.specVal, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                          {plan.minAge}-{plan.maxAge} • {plan.gender === 'female' ? (isKu ? 'ئافرەت' : 'Female') : plan.gender === 'male' ? (isKu ? 'پیاو' : 'Male') : (isKu ? 'هەردووک' : 'All')}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text style={[styles.citiesLine, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                      <Text style={{ fontWeight: '800', color: colors.gray500 }}>{isKu ? 'ناوچەکان: ' : 'Locations: '}</Text>
+                      {plan.targetCities.map((c) => getCityLabel(c, lang)).join('، ')}
+                    </Text>
+
+                    <View style={[styles.copyBox, { backgroundColor: isDark ? '#0F172A' : '#FAF5FF', borderColor: isDark ? '#4C1D95' : '#E9D5FF' }]}>
+                      <View style={[styles.copyHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                        <Text style={[styles.copyTitle, { color: isDark ? '#E9D5FF' : '#7E22CE' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                          {isKu ? 'دەقی ڕیکلامی پێشنیارکراو:' : 'Suggested Ad Copy:'}
+                        </Text>
+                        <TouchableOpacity onPress={() => handleCopyAdText(plan.adCopySuggestion)} style={styles.copyBtn}>
+                          <Ionicons name={copiedCopy ? 'checkmark' : 'copy-outline'} size={14} color={isDark ? '#E9D5FF' : '#7E22CE'} />
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#E9D5FF' : '#7E22CE' }}>
+                            {copiedCopy ? (isKu ? 'کۆپی کرا' : 'Copied') : (isKu ? 'کۆپی' : 'Copy')}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                      <Text style={[styles.copyText, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                        {plan.adCopySuggestion}
+                      </Text>
+                    </View>
+
+                    {/* Optional Link & Spark Code */}
+                    <View style={{ marginTop: 10, gap: 8 }}>
+                      <TextInput
+                        value={postUrl}
+                        onChangeText={setPostUrl}
+                        placeholder={isKu ? 'لینکی پۆست یان ڤیدیۆ (بۆ ناردنی ڕاستەوخۆ)...' : 'Post or video link...'}
+                        placeholderTextColor={colors.gray400}
+                        autoCapitalize="none"
+                        style={[
+                          styles.urlInput,
+                          {
+                            color: colors.black,
+                            backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                            borderColor: isDark ? '#334155' : '#E2E8F0',
+                            textAlign,
+                          },
+                        ]}
+                      />
+                      {plan.platform === 'tiktok' && (
+                        <TextInput
+                          value={sparkCode}
+                          onChangeText={setSparkCode}
+                          placeholder={isKu ? 'کۆدی TikTok Spark Ad (ئارەزوومەندانە)' : 'TikTok Spark Ad Code (Optional)'}
+                          placeholderTextColor={colors.gray400}
+                          autoCapitalize="none"
+                          style={[
+                            styles.urlInput,
+                            {
+                              color: colors.black,
+                              backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                              borderColor: isDark ? '#334155' : '#E2E8F0',
+                              textAlign,
+                            },
+                          ]}
+                        />
+                      )}
+                    </View>
+
+                    <View style={[styles.costLine, { borderTopColor: isDark ? '#334155' : '#E2E8F0', flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                      <Text style={{ color: colors.gray500, fontSize: 12 }}>
+                        {isKu ? `بودجە + خزمەتگوزاری ${feePercent}%` : `Budget + Fee (${feePercent}%)`}
+                      </Text>
+                      <Text style={{ color: colors.primary, fontSize: 13.5, fontWeight: '900' }}>
+                        {fmtIQD(totalIQD)} IQD
+                      </Text>
+                    </View>
+
+                    <View style={{ gap: 8, marginTop: 10 }}>
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => handleApplyToBuilder(plan)}
+                        style={[styles.secondaryBtn, { borderColor: '#9333EA', backgroundColor: isDark ? 'rgba(147, 51, 234, 0.16)' : '#FAF5FF' }]}
+                      >
+                        <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                          <Ionicons name="options-outline" size={17} color={isDark ? '#E9D5FF' : '#7E22CE'} />
+                          <Text style={[styles.secondaryBtnText, { color: isDark ? '#E9D5FF' : '#7E22CE' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                            {isKu ? 'دەستکاریکردن لە سپۆنسەر' : 'Edit in Campaign Builder'}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => handleDirectLaunch(plan)}
+                        disabled={submitting}
+                        style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+                      >
+                        {submitting ? (
+                          <ActivityIndicator color="#0F172A" />
+                        ) : (
+                          <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                            <Ionicons name="rocket" size={17} color="#0F172A" />
+                            <Text style={[styles.primaryBtnText, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                              {isKu ? 'ناردن و سپۆنسەرکردنی ڕاستەوخۆ' : 'Launch Campaign Now'}
+                            </Text>
+                          </View>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+
+          {thinking && (
+            <View style={[styles.bubbleRow, { justifyContent: isRTL ? 'flex-end' : 'flex-start' }]}>
+              <View
+                style={[
+                  styles.bubble,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    borderWidth: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                  },
+                ]}
+              >
+                <ActivityIndicator size="small" color="#A855F7" />
+                <Text style={[{ fontSize: 12.5, color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                  {isAr ? 'يفكر...' : isKu ? 'بیردەکاتەوە...' : 'Thinking...'}
+                </Text>
+              </View>
+            </View>
+          )}
+        </ScrollView>
+
+        {/* Bottom Chat Input Bar */}
+        <View
+          style={[
+            styles.inputBar,
+            {
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderTopColor: isDark ? '#1E293B' : '#E2E8F0',
+              paddingBottom: Math.max(insets.bottom, 10),
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+            },
+          ]}
+        >
           <TextInput
-            value={prompt}
-            onChangeText={setPrompt}
-            multiline
-            numberOfLines={4}
+            value={inputText}
+            onChangeText={setInputText}
             placeholder={
               isAr
-                ? 'مثال: لدي متجر ملابس في أربيل وأريد زيادة الرسائل بميزانية 30 دولار...'
+                ? 'اكتب رسالتك للذكاء الاصطناعي...'
                 : isKu
-                ? 'نموونە: فرۆشگای جلوبەرگی ئافرەتانم هەیە لە سلێمانی، دەمەوێت بە 30 دۆلار نامە و فرۆش زیاد بکەم...'
-                : 'e.g., Women fashion shop in Erbil, want Instagram messages with $30 budget...'
+                ? 'نامەیەک بنووسە بۆ زیرەکی دەستکرد...'
+                : 'Message AI assistant...'
             }
             placeholderTextColor={colors.gray400}
+            returnKeyType="send"
+            onSubmitEditing={() => sendMessage(inputText)}
             style={[
-              styles.promptInput,
+              styles.chatInput,
               {
                 color: colors.black,
-                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                borderColor: isDark ? '#334155' : '#E2E8F0',
+                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
                 textAlign,
               },
               isKu && { fontFamily: SETTINGS_KURDISH_FONT },
             ]}
           />
-
-          {/* Quick Example Presets */}
-          <Text style={[styles.presetLabel, { color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-            {isAr ? 'أمثلة سريعة:' : isKu ? 'نموونەی خێرا:' : 'Quick examples:'}
-          </Text>
-          <View style={[styles.presetsWrap, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            {presets.map((p) => (
-              <TouchableOpacity
-                key={p.id}
-                activeOpacity={0.8}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setPrompt(p.prompt);
-                }}
-                style={[
-                  styles.presetChip,
-                  {
-                    backgroundColor: isDark ? '#1E293B' : '#FAF5FF',
-                    borderColor: isDark ? '#4C1D95' : '#E9D5FF',
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    { fontSize: 11.5, fontWeight: '700', color: isDark ? '#E9D5FF' : '#7E22CE' },
-                    isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
-                  ]}
-                >
-                  {p.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
           <TouchableOpacity
-            activeOpacity={0.86}
-            onPress={handleGenerate}
-            disabled={generating}
-            style={[styles.generateBtn, { backgroundColor: '#9333EA' }]}
+            activeOpacity={0.82}
+            onPress={() => sendMessage(inputText)}
+            disabled={!inputText.trim() || thinking}
+            style={[
+              styles.sendBtn,
+              {
+                backgroundColor: inputText.trim() && !thinking ? '#9333EA' : isDark ? '#334155' : '#CBD5E1',
+              },
+            ]}
           >
-            {generating ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                <Ionicons name="sparkles" size={18} color="#FFFFFF" />
-                <Text style={[styles.generateBtnText, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                  {isAr ? 'إنشاء الخطة بالذكاء الاصطناعي' : isKu ? 'دروستکردنی باشترین پلان بە AI' : 'Generate Best Campaign with AI'}
-                </Text>
-              </View>
-            )}
+            <Ionicons name="send" size={18} color="#FFFFFF" />
           </TouchableOpacity>
-        </PremiumCard>
-
-        {/* Generated AI Campaign Plan */}
-        {plan && (
-          <PremiumCard style={styles.card}>
-            <View style={[styles.planHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              <View style={styles.planBadge}>
-                <Ionicons name="sparkles" size={14} color="#7E22CE" />
-              </View>
-              <Text style={[styles.planTitle, { color: colors.black, textAlign, flex: 1 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {plan.headline}
-              </Text>
-            </View>
-
-            <Text style={[styles.planSummary, { color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-              {plan.strategySummary}
-            </Text>
-
-            {/* Key Specs Grid */}
-            <View style={[styles.specsGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              <View style={[styles.specBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                <Text style={[styles.specLbl, { color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                  {isKu ? 'پلاتفۆرم' : 'Platform'}
-                </Text>
-                <Text style={[styles.specVal, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                  {platformLabel(plan.platform)}
-                </Text>
-              </View>
-
-              <View style={[styles.specBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                <Text style={[styles.specLbl, { color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                  {isKu ? 'ئامانج' : 'Objective'}
-                </Text>
-                <Text style={[styles.specVal, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                  {objectiveLabel(plan.objective)}
-                  {plan.objective === 'messages' && plan.messageChannel
-                    ? ` (${plan.messageChannel === 'whatsapp' ? 'واتس ئەپ' : plan.messageChannel === 'messenger' ? 'مەسنجەر' : 'ئینستا'})`
-                    : ''}
-                </Text>
-              </View>
-
-              <View style={[styles.specBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                <Text style={[styles.specLbl, { color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                  {isKu ? 'بودجە و ماوە' : 'Budget & Days'}
-                </Text>
-                <Text style={[styles.specVal, { color: '#10B981' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                  ${plan.budgetUSD} • {plan.durationDays} {isKu ? 'ڕۆژ' : 'days'}
-                </Text>
-              </View>
-
-              <View style={[styles.specBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                <Text style={[styles.specLbl, { color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                  {isKu ? 'تەمەن و ڕەگەز' : 'Audience'}
-                </Text>
-                <Text style={[styles.specVal, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                  {plan.minAge}-{plan.maxAge} • {plan.gender === 'female' ? (isKu ? 'ئافرەت' : 'Female') : plan.gender === 'male' ? (isKu ? 'پیاو' : 'Male') : (isKu ? 'هەردووک' : 'All')}
-                </Text>
-              </View>
-            </View>
-
-            {/* Target Cities */}
-            <Text style={[styles.citiesLine, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-              <Text style={{ fontWeight: '800', color: colors.gray500 }}>{isKu ? 'ناوچەکان: ' : 'Locations: '}</Text>
-              {plan.targetCities.map((c) => getCityLabel(c, lang)).join('، ')}
-            </Text>
-
-            {/* Ad Copy Suggestion */}
-            <View style={[styles.copyBox, { backgroundColor: isDark ? '#1E293B' : '#FAF5FF', borderColor: isDark ? '#4C1D95' : '#E9D5FF' }]}>
-              <View style={[styles.copyHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                <Text style={[styles.copyTitle, { color: isDark ? '#E9D5FF' : '#7E22CE' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                  {isKu ? 'نموونەی دەقی ڕیکلام (Ad Copy):' : 'Suggested Ad Copy:'}
-                </Text>
-                <TouchableOpacity onPress={handleCopyAdText} style={styles.copyBtn}>
-                  <Ionicons name={copiedCopy ? 'checkmark' : 'copy-outline'} size={15} color={isDark ? '#E9D5FF' : '#7E22CE'} />
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#E9D5FF' : '#7E22CE' }}>
-                    {copiedCopy ? (isKu ? 'کۆپی کرا' : 'Copied') : (isKu ? 'کۆپی' : 'Copy')}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <Text style={[styles.copyText, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                {plan.adCopySuggestion}
-              </Text>
-            </View>
-
-            {/* AI Tips */}
-            <View style={{ marginTop: 12, gap: 6 }}>
-              {plan.tips.map((tip, idx) => (
-                <View key={idx} style={[styles.tipRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                  <Ionicons name="checkmark-circle" size={15} color="#10B981" />
-                  <Text style={[styles.tipText, { color: colors.gray500, textAlign, flex: 1 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                    {tip}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Optional Post URL & Spark Code for Direct Launch */}
-            <View style={{ marginTop: 14, gap: 8 }}>
-              <Text style={[styles.secTitle, { color: colors.black, textAlign, marginBottom: 2 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isKu ? 'لینکی پۆست یان ڤیدیۆ (بۆ ناردنی ڕاستەوخۆ)' : 'Post Link (Optional for direct launch)'}
-              </Text>
-              <TextInput
-                value={postUrl}
-                onChangeText={setPostUrl}
-                placeholder="https://..."
-                placeholderTextColor={colors.gray400}
-                autoCapitalize="none"
-                style={[
-                  styles.urlInput,
-                  {
-                    color: colors.black,
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                  },
-                ]}
-              />
-              {plan.platform === 'tiktok' && (
-                <TextInput
-                  value={sparkCode}
-                  onChangeText={setSparkCode}
-                  placeholder={isKu ? 'کۆدی TikTok Spark Ad (ئارەزوومەندانە)' : 'TikTok Spark Ad Code (Optional)'}
-                  placeholderTextColor={colors.gray400}
-                  autoCapitalize="none"
-                  style={[
-                    styles.urlInput,
-                    {
-                      color: colors.black,
-                      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
-                    },
-                  ]}
-                />
-              )}
-            </View>
-
-            {/* Cost Summary */}
-            <View style={[styles.costLine, { borderTopColor: isDark ? '#334155' : '#E2E8F0', flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              <Text style={{ color: colors.gray500, fontSize: 12.5 }}>
-                {isKu ? `بودجە $${plan.budgetUSD} + خزمەتگوزاری ${feePercent}% ($${feeUSD.toFixed(2)})` : `Budget + Fee (${feePercent}%)`}
-              </Text>
-              <Text style={{ color: colors.primary, fontSize: 13.5, fontWeight: '900' }}>
-                {fmtIQD(totalIQD)} IQD
-              </Text>
-            </View>
-
-            {/* Action Buttons */}
-            <View style={{ gap: 10, marginTop: 12 }}>
-              <TouchableOpacity
-                activeOpacity={0.86}
-                onPress={handleApplyToBuilder}
-                style={[styles.secondaryBtn, { borderColor: '#9333EA', backgroundColor: isDark ? 'rgba(147, 51, 234, 0.16)' : '#FAF5FF' }]}
-              >
-                <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                  <Ionicons name="options-outline" size={18} color={isDark ? '#E9D5FF' : '#7E22CE'} />
-                  <Text style={[styles.secondaryBtnText, { color: isDark ? '#E9D5FF' : '#7E22CE' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                    {isKu ? 'کردنەوە و دەستکاریکردن لە سپۆنسەر' : 'Open & Customize in Builder'}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.86}
-                onPress={handleDirectLaunch}
-                disabled={submitting}
-                style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-              >
-                {submitting ? (
-                  <ActivityIndicator color="#0F172A" />
-                ) : (
-                  <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                    <Ionicons name="rocket" size={18} color="#0F172A" />
-                    <Text style={[styles.primaryBtnText, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                      {isKu ? 'ناردن و سپۆنسەرکردنی ڕاستەوخۆ' : 'Launch Campaign Now'}
-                    </Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            </View>
-          </PremiumCard>
-        )}
-      </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
 
       <TopUpModal visible={topUpOpen} onClose={() => setTopUpOpen(false)} />
     </View>
@@ -571,112 +656,111 @@ export default function SponsorAiAssistantScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  scrollBody: { padding: 16, paddingBottom: 48 },
-  heroCard: {
-    borderRadius: 22,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(192, 132, 252, 0.35)',
-  },
-  heroRow: { alignItems: 'center', gap: 12 },
-  heroIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'rgba(168, 85, 247, 0.25)',
+  resetBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroTitle: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '800' },
-  heroSub: { color: '#E9D5FF', fontSize: 12, marginTop: 3, lineHeight: 18 },
-  card: { padding: 14, marginBottom: 14 },
-  secTitle: { fontSize: 14, fontWeight: '800', marginBottom: 10 },
-  promptInput: {
-    minHeight: 96,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    fontSize: 13.5,
-    textAlignVertical: 'top',
+  chatScroll: { padding: 14, paddingBottom: 24 },
+  bubbleRow: { flexDirection: 'row', width: '100%' },
+  bubble: {
+    maxWidth: '86%',
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  presetLabel: { fontSize: 11.5, marginTop: 12, marginBottom: 8 },
-  presetsWrap: { flexWrap: 'wrap', gap: 8 },
-  presetChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  aiTag: { alignItems: 'center', gap: 5, marginBottom: 4 },
+  bubbleText: { fontSize: 13.5, lineHeight: 20 },
+  choicesWrap: {
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  choiceChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
   },
-  generateBtn: {
-    marginTop: 14,
-    height: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+  planCard: {
+    marginTop: 12,
+    borderRadius: 18,
+    borderWidth: 1.3,
+    padding: 14,
   },
-  generateBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  btnRow: { alignItems: 'center', justifyContent: 'center', gap: 8 },
-  planHeader: { alignItems: 'center', gap: 8, marginBottom: 6 },
-  planBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
-    backgroundColor: '#FAF5FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  planTitle: { fontSize: 14.5, fontWeight: '800' },
-  planSummary: { fontSize: 12.5, lineHeight: 19, marginBottom: 12 },
+  planTitle: { fontSize: 14, fontWeight: '800', marginBottom: 10 },
   specsGrid: { flexWrap: 'wrap', gap: 8 },
   specBox: {
     width: '48.5%',
     borderRadius: 12,
     borderWidth: 1,
+    padding: 9,
+  },
+  specLbl: { fontSize: 10.5, marginBottom: 2 },
+  specVal: { fontSize: 12.5, fontWeight: '800' },
+  citiesLine: { fontSize: 12, marginTop: 10, lineHeight: 18 },
+  copyBox: {
+    marginTop: 10,
+    borderRadius: 12,
+    borderWidth: 1,
     padding: 10,
   },
-  specLbl: { fontSize: 11, marginBottom: 2 },
-  specVal: { fontSize: 13, fontWeight: '800' },
-  citiesLine: { fontSize: 12.5, marginTop: 10, lineHeight: 19 },
-  copyBox: {
-    marginTop: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-  },
-  copyHeader: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  copyTitle: { fontSize: 12, fontWeight: '800' },
+  copyHeader: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  copyTitle: { fontSize: 11.5, fontWeight: '800' },
   copyBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  copyText: { fontSize: 12.5, lineHeight: 19 },
-  tipRow: { alignItems: 'center', gap: 8 },
-  tipText: { fontSize: 12, lineHeight: 18 },
+  copyText: { fontSize: 12, lineHeight: 18 },
   urlInput: {
-    height: 44,
+    height: 42,
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,
-    fontSize: 13,
+    fontSize: 12.5,
   },
   costLine: {
-    marginTop: 14,
+    marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  btnRow: { alignItems: 'center', justifyContent: 'center', gap: 7 },
   secondaryBtn: {
-    height: 46,
-    borderRadius: 14,
+    height: 44,
+    borderRadius: 12,
     borderWidth: 1.2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryBtnText: { fontSize: 13.5, fontWeight: '800' },
+  secondaryBtnText: { fontSize: 13, fontWeight: '800' },
   primaryBtn: {
-    height: 48,
-    borderRadius: 14,
+    height: 46,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primaryBtnText: { color: '#0F172A', fontSize: 14, fontWeight: '900' },
+  primaryBtnText: { color: '#0F172A', fontSize: 13.5, fontWeight: '900' },
+  inputBar: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    alignItems: 'center',
+    gap: 8,
+  },
+  chatInput: {
+    flex: 1,
+    height: 42,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    fontSize: 13.5,
+  },
+  sendBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

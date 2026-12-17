@@ -521,3 +521,254 @@ Return ONLY valid JSON matching this exact shape (no markdown, no code fences):
     return fallback;
   }
 }
+
+export interface AiChatMessage {
+  id: string;
+  role: 'assistant' | 'user';
+  text: string;
+  choices?: string[];
+  plan?: AiCampaignPlan | null;
+}
+
+export interface AiChatTurnResult {
+  reply: string;
+  choices: string[];
+  plan: AiCampaignPlan | null;
+}
+
+function buildLocalChatTurn(
+  history: AiChatMessage[],
+  lang: 'ku' | 'ar' | 'en'
+): AiChatTurnResult {
+  const isKu = lang === 'ku';
+  const isAr = lang === 'ar';
+
+  const userTexts = history.filter((m) => m.role === 'user').map((m) => m.text);
+  const combined = userTexts.join(' \n ');
+  const lower = combined.toLowerCase();
+
+  const hasCity =
+    CITY_MATCHERS.some((c) => c.patterns.some((p) => lower.includes(p.toLowerCase()))) ||
+    lower.includes('کوردستان') ||
+    lower.includes('كردستان') ||
+    lower.includes('عێراق') ||
+    lower.includes('عراق') ||
+    lower.includes('iraq') ||
+    lower.includes('kurdistan');
+
+  const hasBudget = /(\d{1,3})\s*(?:\$|دۆلار|دولار|usd|dollar)/i.test(combined);
+  const hasObjective =
+    lower.includes('نامە') ||
+    lower.includes('رسائل') ||
+    lower.includes('فرۆش') ||
+    lower.includes('ڤیو') ||
+    lower.includes('مشاهدات') ||
+    lower.includes('ئەکتیڤ') ||
+    lower.includes('تفاعل') ||
+    lower.includes('لایک') ||
+    lower.includes('پرۆفایل') ||
+    lower.includes('فۆڵۆو') ||
+    lower.includes('message') ||
+    lower.includes('view') ||
+    lower.includes('like');
+
+  const hasPlatform =
+    lower.includes('ئینستا') ||
+    lower.includes('انستا') ||
+    lower.includes('فەیسبووک') ||
+    lower.includes('فيسبوك') ||
+    lower.includes('تیکتۆک') ||
+    lower.includes('تيكتوك') ||
+    lower.includes('یوتیوب') ||
+    lower.includes('يوتيوب') ||
+    lower.includes('instagram') ||
+    lower.includes('facebook') ||
+    lower.includes('tiktok') ||
+    lower.includes('youtube');
+
+  // Step 1: Ask objective if missing
+  if (!hasObjective && userTexts.length <= 1) {
+    return {
+      reply: isAr
+        ? 'ممتاز! ما هو الهدف الرئيسي الذي تريده من هذه الحملة؟ اختر أحد الخيارات أو اكتب طلبك:'
+        : isKu
+        ? 'زۆر باشە! دەتەوێت ئامانجی سەرەکی ئەم سپۆنسەرە چی بێت؟ یەکێک لەمانە هەڵبژێرە یان خۆت بینووسە:'
+        : 'Great! What is your main goal for this ad? Pick an option or type below:',
+      choices: isAr
+        ? ['زيادة الرسائل والمبيعات', 'زيادة المشاهدات (Views)', 'تفاعل ولايكات', 'زيارة الملف الشخصي']
+        : isKu
+        ? ['نامە و فرۆش (کڕیار)', 'ڤیو و بینەری زۆر', 'ئەکتیڤ و کۆمێنت', 'لایکی پەیج / سەردانی پرۆفایل']
+        : ['Messages & Sales', 'More Views', 'Active Engagement', 'Page Likes / Profile Visits'],
+      plan: null,
+    };
+  }
+
+  // Step 2: Ask platform if missing
+  if (!hasPlatform && userTexts.length <= 2) {
+    return {
+      reply: isAr
+        ? 'رائع! على أي منصة تريد تشغيل الإعلان؟'
+        : isKu
+        ? 'نایابە! دەتەوێت سپۆنسەرەکە لەسەر کام پلاتفۆرم بێت؟'
+        : 'Nice! Which platform would you like to run this ad on?',
+      choices: isAr
+        ? ['إنستغرام فقط', 'فيسبوك وإنستغرام معاً', 'تيك توك', 'فيسبوك فقط']
+        : isKu
+        ? ['تەنها ئینستاگرام', 'فەیسبووک و ئینستاگرام پێکەوە', 'تیکتۆک', 'تەنها فەیسبووک']
+        : ['Instagram Only', 'Facebook & Instagram', 'TikTok', 'Facebook Only'],
+      plan: null,
+    };
+  }
+
+  // Step 3: Ask city & budget if both missing
+  if (!hasCity && !hasBudget && userTexts.length <= 3) {
+    return {
+      reply: isAr
+        ? 'ممتاز! في أي مدينة وكم الميزانية التي تفضلها؟ (أو اكتب المبلغ والمدينة)'
+        : isKu
+        ? 'زۆر باشە! بۆ کام شار بێت و بودجەکەت چەند بێت؟ (دەتوانیت هەڵبژێریت یان خۆت بینووسیت)'
+        : 'Awesome! Which city and budget would you prefer?',
+      choices: isAr
+        ? ['أربيل • 25 دولار (5 أيام)', 'السليمانية • 25 دولار (5 أيام)', 'كل كردستان • 40 دولار (7 أيام)', 'كل العراق • 60 دولار (10 أيام)']
+        : isKu
+        ? ['هەولێر • 25 دۆلار (5 ڕۆژ)', 'سلێمانی • 25 دۆلار (5 ڕۆژ)', 'هەموو کوردستان • 40 دۆلار (7 ڕۆژ)', 'هەموو عێراق • 60 دۆلار (10 ڕۆژ)']
+        : ['Erbil • $25 (5 days)', 'Sulaymaniyah • $25 (5 days)', 'All Kurdistan • $40 (7 days)', 'All Iraq • $60 (10 days)'],
+      plan: null,
+    };
+  }
+
+  // Ready! Generate full campaign plan from the entire conversation
+  const plan = generateAiCampaignPlan({ prompt: combined, lang });
+  return {
+    reply: isAr
+      ? 'تم تجهيز أفضل خطة إعلانية بناءً على إجاباتك! يمكنك تعديلها أو إطلاقها مباشرة من الأسفل:'
+      : isKu
+      ? 'بە پێی وەڵامەکانت باشترین پلانی سپۆنسەرم بۆ ئامادە کردیت! دەتوانیت دەستکاری بکەیت یان ڕاستەوخۆ بینێریت:'
+      : 'Here is the best campaign plan built from your choices! You can customize or launch it right below:',
+    choices: isAr
+      ? ['اجعل الميزانية 50 دولار', 'استهدف كل العراق', 'خطة جديدة']
+      : isKu
+      ? ['بودجەکە بکە بە 50 دۆلار', 'بیکە بە هەموو کوردستان', 'دەستپێکردنەوەی نوێ']
+      : ['Set budget to $50', 'Target all Kurdistan', 'Start over'],
+    plan,
+  };
+}
+
+export async function chatWithSponsorAiAsync(params: {
+  history: AiChatMessage[];
+  lang: 'ku' | 'ar' | 'en';
+  aiProvider?: 'gemini' | 'openai';
+  aiApiKey?: string;
+  aiModel?: string;
+}): Promise<AiChatTurnResult> {
+  const localFallback = buildLocalChatTurn(params.history, params.lang);
+  const apiKey = params.aiApiKey?.trim();
+  if (!apiKey) return localFallback;
+
+  const provider = params.aiProvider || (apiKey.startsWith('sk-') ? 'openai' : 'gemini');
+  const langName = params.lang === 'ar' ? 'Arabic' : params.lang === 'en' ? 'English' : 'Kurdish Sorani';
+
+  const systemInstruction = `You are a friendly, expert social media Ads strategist inside the Froshiar app (Iraq & Kurdistan).
+Your job:
+1. Chat naturally in ${langName} with the user.
+2. If you still need key details (goal/objective, platform, city, or budget), ask 1 short friendly question and provide 3-4 clickable quick-reply "choices" in ${langName}, keeping "plan": null.
+3. Once you have enough details (or after 2-3 turns), set "plan" to the complete campaign JSON and summarize it warmly in "reply".
+
+Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
+{
+  "reply": string in ${langName},
+  "choices": array of 2-4 short clickable quick-reply strings in ${langName},
+  "plan": null OR {
+    "platform": "instagram" | "facebook" | "facebook_instagram" | "tiktok" | "youtube",
+    "objective": "views" | "engagement" | "messages" | "profile_visits" | "page_likes" | "followers" | "traffic" | "subscribers",
+    "messageChannel": "instagram" | "whatsapp" | "messenger" (only if objective is "messages"),
+    "targetCities": array from ["erbil","sulaymaniyah","duhok","kirkuk","halabja","baghdad","basra","nineveh","zakho","soran","ranya","kalar"],
+    "minAge": number (18-65),
+    "maxAge": number (18-70),
+    "gender": "all" | "male" | "female",
+    "budgetUSD": number (5-150),
+    "durationDays": number (1-40),
+    "headline": string in ${langName},
+    "strategySummary": string in ${langName},
+    "adCopySuggestion": string in ${langName},
+    "tips": array of 3 short strings in ${langName}
+  }
+}`;
+
+  const combinedText = params.history
+    .filter((m) => m.role === 'user')
+    .map((m) => m.text)
+    .join(' \n ');
+  const fallbackPlan = generateAiCampaignPlan({ prompt: combinedText || 'sponsor', lang: params.lang });
+
+  try {
+    let rawJsonText: string | undefined;
+
+    if (provider === 'openai') {
+      const model = params.aiModel?.trim() || 'gpt-4o-mini';
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.55,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemInstruction },
+            ...params.history.map((m) => ({ role: m.role, content: m.text })),
+          ],
+        }),
+      });
+      if (!res.ok) return localFallback;
+      const json = await res.json();
+      rawJsonText = json?.choices?.[0]?.message?.content;
+    } else {
+      const model = params.aiModel?.trim() || 'gemini-2.5-flash';
+      const conversationText = params.history
+        .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.text}`)
+        .join('\n');
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: `${systemInstruction}\n\nConversation so far:\n${conversationText}` }],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.55,
+              responseMimeType: 'application/json',
+            },
+          }),
+        }
+      );
+      if (!res.ok) return localFallback;
+      const json = await res.json();
+      rawJsonText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+    }
+
+    if (!rawJsonText) return localFallback;
+    const cleaned = rawJsonText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+
+    return {
+      reply:
+        typeof parsed.reply === 'string' && parsed.reply.trim()
+          ? parsed.reply.trim()
+          : localFallback.reply,
+      choices: Array.isArray(parsed.choices)
+        ? parsed.choices.filter((c: unknown) => typeof c === 'string').slice(0, 4)
+        : localFallback.choices,
+      plan: parsed.plan ? sanitizeAiPlan(parsed.plan, fallbackPlan) : null,
+    };
+  } catch {
+    return localFallback;
+  }
+}
