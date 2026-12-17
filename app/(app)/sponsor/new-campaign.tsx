@@ -66,15 +66,22 @@ export default function NewSponsorCampaignScreen() {
   const [minAgeText, setMinAgeText] = useState('18');
   const [maxAgeText, setMaxAgeText] = useState('45');
 
+  const clampAges = (rawMin: string, rawMax: string) => {
+    const parsedMin = parseInt(rawMin, 10);
+    const parsedMax = parseInt(rawMax, 10);
+    const safeMax = Math.max(18, Math.min(70, Number.isFinite(parsedMax) ? parsedMax : 45));
+    const safeMin = Math.max(18, Math.min(safeMax, Number.isFinite(parsedMin) ? parsedMin : 18));
+    return { safeMin, safeMax };
+  };
+
   const adjustAge = (which: 'min' | 'max', delta: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const curMin = Math.max(13, Math.min(65, parseInt(minAgeText, 10) || 18));
-    const curMax = Math.max(13, Math.min(65, parseInt(maxAgeText, 10) || 45));
+    const { safeMin, safeMax } = clampAges(minAgeText, maxAgeText);
     if (which === 'min') {
-      const next = Math.max(13, Math.min(curMax, curMin + delta));
+      const next = Math.max(18, Math.min(safeMax, safeMin + delta));
       setMinAgeText(String(next));
     } else {
-      const next = Math.max(curMin, Math.min(65, curMax + delta));
+      const next = Math.max(safeMin, Math.min(70, safeMax + delta));
       setMaxAgeText(String(next));
     }
   };
@@ -206,7 +213,10 @@ export default function NewSponsorCampaignScreen() {
         postUrl: postUrl.trim(),
         sparkCode: sparkCode.trim(),
         targetCities: selectedCities,
-        ageRange: `${parseInt(minAgeText, 10) || 18} - ${parseInt(maxAgeText, 10) || 45}`,
+        ageRange: (() => {
+          const { safeMin, safeMax } = clampAges(minAgeText, maxAgeText);
+          return `${safeMin} - ${safeMax}`;
+        })(),
         gender,
         notes: notes.trim(),
         budgetUSD,
@@ -464,6 +474,11 @@ export default function NewSponsorCampaignScreen() {
                 <TextInput
                   value={minAgeText}
                   onChangeText={(t) => setMinAgeText(t.replace(/[^0-9]/g, '').slice(0, 2))}
+                  onBlur={() => {
+                    const { safeMin, safeMax } = clampAges(minAgeText, maxAgeText);
+                    setMinAgeText(String(safeMin));
+                    setMaxAgeText(String(safeMax));
+                  }}
                   keyboardType="number-pad"
                   maxLength={2}
                   style={[styles.ageInput, { color: colors.black }]}
@@ -500,6 +515,11 @@ export default function NewSponsorCampaignScreen() {
                 <TextInput
                   value={maxAgeText}
                   onChangeText={(t) => setMaxAgeText(t.replace(/[^0-9]/g, '').slice(0, 2))}
+                  onBlur={() => {
+                    const { safeMin, safeMax } = clampAges(minAgeText, maxAgeText);
+                    setMinAgeText(String(safeMin));
+                    setMaxAgeText(String(safeMax));
+                  }}
                   keyboardType="number-pad"
                   maxLength={2}
                   style={[styles.ageInput, { color: colors.black }]}
