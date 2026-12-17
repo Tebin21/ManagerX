@@ -24,6 +24,7 @@
         "UIRequiresFullScreen": true,
         "NSPhotoLibraryUsageDescription": "We need access to your photos to upload your business logo.",
         "NSCameraUsageDescription": "Froshiar needs camera access to scan product barcodes, QR codes, and take photos.",
+        "NSMicrophoneUsageDescription": "Froshiar needs microphone access so you can talk to the AI assistant using voice.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "appleTeamId": "S2G5QN95KZ"
@@ -38,7 +39,8 @@
       "googleServicesFile": "./google-services.json",
       "allowBackup": false,
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getFirebaseFirestore, doc, runTransaction } from '@/lib/firebase';
 import type { SponsorMessageChannel, SponsorObjective, SponsorPlatform } from './types';
 
@@ -531,6 +532,18 @@ export interface AiChatMessage {
   plan?: AiCampaignPlan | null;
   source?: 'gemini' | 'openai' | 'local';
   modelUsed?: string;
+  imageUri?: string;
+  imageBase64?: string;
+  audioBase64?: string;
+  audioDurationSec?: number;
+  isVoice?: boolean;
+}
+
+export interface AiChatSession {
+  id: string;
+  title: string;
+  messages: AiChatMessage[];
+  updatedAt: string;
 }
 
 export interface AiChatTurnResult {
@@ -539,6 +552,39 @@ export interface AiChatTurnResult {
   plan: AiCampaignPlan | null;
   source?: 'gemini' | 'openai' | 'local';
   modelUsed?: string;
+  hasError?: boolean;
+}
+
+function getUserChatsKey(email?: string | null): string {
+  const clean = (email || 'guest').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+  return `@froshiar_ai_chats_${clean}`;
+}
+
+export async function loadUserAiChats(email?: string | null): Promise<AiChatSession[]> {
+  try {
+    const raw = await AsyncStorage.getItem(getUserChatsKey(email));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveUserAiChats(email: string | null | undefined, sessions: AiChatSession[]): Promise<void> {
+  try {
+    const compact = sessions.slice(0, 30).map((s) => ({
+      ...s,
+      messages: s.messages.map(({ imageBase64, audioBase64, ...rest }) => rest),
+    }));
+    await AsyncStorage.setItem(getUserChatsKey(email), JSON.stringify(compact));
+  } catch {}
+}
+
+export async function clearUserAiChats(email?: string | null): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(getUserChatsKey(email));
+  } catch {}
 }
 
 function buildLocalChatTurn(
@@ -749,6 +795,7 @@ export async function chatWithSponsorAiAsync(params: {
   const localFallback: AiChatTurnResult = {
     ...buildLocalChatTurn(params.history, params.lang),
     source: 'local',
+    hasError: true,
   };
 
   let apiKey = params.aiApiKey?.trim();
@@ -765,18 +812,19 @@ export async function chatWithSponsorAiAsync(params: {
   if (!apiKey) return localFallback;
 
   const provider = cfgProvider || (apiKey.startsWith('sk-') ? 'openai' : 'gemini');
-  const langName = params.lang === 'ar' ? 'Arabic' : params.lang === 'en' ? 'English' : 'Kurdish Sorani';
+  const defaultLangName = params.lang === 'ar' ? 'Arabic' : params.lang === 'en' ? 'English' : 'Kurdish Sorani';
 
-  const systemInstruction = `You are a friendly, expert social media Ads strategist inside the Froshiar app (Iraq & Kurdistan).
-Your job:
-1. Chat naturally in ${langName} with the user.
-2. If you still need key details (goal/objective, platform, city, or budget), ask 1 short friendly question and provide 3-4 clickable quick-reply "choices" in ${langName}, keeping "plan": null.
-3. Once you have enough details (or after 2-3 turns), set "plan" to the complete campaign JSON and summarize it warmly in "reply".
+  const systemInstruction = `You are Froshiar AI, a friendly, expert social media Ads strategist for businesses in Iraq & Kurdistan.
+Rules:
+1. Language auto-detection: Detect the language of the user's latest message (text or voice: Kurdish Sorani, Arabic, or English). Always reply in that exact same language (default to ${defaultLangName} if unclear).
+2. If the user sends an image (product photo, post screenshot, or ad), analyze what is in the image carefully and recommend the best platform, target audience, ad copy, and campaign strategy for it.
+3. If you still need key details (goal/objective, platform, city, or budget), ask 1 short friendly question and provide 2-4 clickable quick-reply "choices" in that language, keeping "plan": null.
+4. Once you have enough details (or after answering their questions), set "plan" to the complete campaign JSON so they can tap the button to open the pre-filled Campaign Builder.
 
 Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
 {
-  "reply": string in ${langName},
-  "choices": array of 2-4 short clickable quick-reply strings in ${langName},
+  "reply": string,
+  "choices": array of 0-4 short clickable quick-reply strings,
   "plan": null OR {
     "platform": "instagram" | "facebook" | "facebook_instagram" | "tiktok" | "youtube",
     "objective": "views" | "engagement" | "messages" | "profile_visits" | "page_likes" | "followers" | "traffic" | "subscribers",
@@ -787,10 +835,10 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
     "gender": "all" | "male" | "female",
     "budgetUSD": number (5-150),
     "durationDays": number (1-40),
-    "headline": string in ${langName},
-    "strategySummary": string in ${langName},
-    "adCopySuggestion": string in ${langName},
-    "tips": array of 3 short strings in ${langName}
+    "headline": string,
+    "strategySummary": string,
+    "adCopySuggestion": string,
+    "tips": array of 3 short strings
   }
 }`;
 
@@ -810,6 +858,18 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
 
     if (provider === 'openai') {
       const model = modelUsed;
+      const openAiMessages = params.history.map((m) => {
+        if (m.role === 'user' && m.imageBase64) {
+          return {
+            role: 'user',
+            content: [
+              { type: 'text', text: m.text || 'Analyze this image for my ad campaign.' },
+              { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${m.imageBase64}` } },
+            ],
+          };
+        }
+        return { role: m.role, content: m.text };
+      });
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -820,10 +880,7 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
           model,
           temperature: 0.55,
           response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: systemInstruction },
-            ...params.history.map((m) => ({ role: m.role, content: m.text })),
-          ],
+          messages: [{ role: 'system', content: systemInstruction }, ...openAiMessages],
         }),
       });
       if (!res.ok) {
@@ -851,9 +908,32 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
       const candidateModels = Array.from(
         new Set([requestedModel, 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3-flash-preview'])
       );
-      const conversationText = params.history
-        .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.text}`)
-        .join('\n');
+      const geminiContents = [
+        {
+          role: 'user',
+          parts: [{ text: systemInstruction }],
+        },
+        ...params.history.map((m) => {
+          const parts: any[] = [];
+          if (m.text?.trim()) {
+            parts.push({ text: m.text });
+          }
+          if (m.imageBase64) {
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: m.imageBase64 } });
+          }
+          if (m.audioBase64) {
+            parts.push({ inlineData: { mimeType: 'audio/mp4', data: m.audioBase64 } });
+            if (!m.text?.trim()) {
+              parts.push({ text: 'Please listen to this voice message (Kurdish Sorani, Arabic, or English) and respond in the same language.' });
+            }
+          }
+          if (parts.length === 0) parts.push({ text: '...' });
+          return {
+            role: m.role === 'user' ? 'user' : 'model',
+            parts,
+          };
+        }),
+      ];
 
       for (const model of candidateModels) {
         modelUsed = model;
@@ -863,12 +943,7 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              contents: [
-                {
-                  role: 'user',
-                  parts: [{ text: `${systemInstruction}\n\nConversation so far:\n${conversationText}` }],
-                },
-              ],
+              contents: geminiContents,
               generationConfig: {
                 temperature: 0.55,
                 responseMimeType: 'application/json',
@@ -928,6 +1003,7 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
       plan: parsed.plan ? sanitizeAiPlan(parsed.plan, fallbackPlan) : null,
       source: provider,
       modelUsed,
+      hasError: false,
     };
   } catch (err: any) {
     recordAiTelemetry({

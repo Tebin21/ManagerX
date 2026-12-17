@@ -9,10 +9,14 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Modal,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -29,8 +33,12 @@ import { useBusinessStore } from '@/store/businessStore';
 import { useSponsorStore } from '@/store/sponsorStore';
 import {
   chatWithSponsorAiAsync,
+  clearUserAiChats,
+  loadUserAiChats,
+  saveUserAiChats,
   type AiCampaignPlan,
   type AiChatMessage,
+  type AiChatSession,
 } from '@/lib/sponsor/aiCampaignEngine';
 import {
   calculateSponsorFee,
@@ -71,28 +79,56 @@ export default function SponsorAiAssistantScreen() {
       id: 'welcome',
       role: 'assistant',
       text: isAr
-        ? 'مرحباً! أنا مساعدك الذكي لإنشاء أفضل حملة إعلانية. أخبرني ما الذي تريد الترويج له أو اختر من الخيارات:'
+        ? 'مرحباً! أخبرني عن مشروعك أو أرسل صورة أو رسالة صوتية، وسأساعدك في إنشاء أفضل حملة إعلانية.'
         : isKu
-        ? 'سڵاو! من یاریدەدەری زیرەکی دەستکردم بۆ دروستکردنی باشترین سپۆنسەر. پێم بڵێ کارەکەت چیە یان یەکێک لەم هەڵبژاردنانە دابگرە:'
-        : 'Hi! I am your AI Ads Assistant. Tell me what you want to promote or pick an option below:',
-      choices: isAr
-        ? ['أزياء وملابس', 'مطعم وكافيه', 'تجميل وعناية', 'موبايل وإلكترونيات', 'خدمات أخرى']
-        : isKu
-        ? ['جلوبەرگ و فاشن', 'خواردنگە و کافێ', 'جوانکاری و میکیاج', 'مۆبایل و تەکنەلۆژیا', 'خزمەتگوزاری تر']
-        : ['Fashion & Clothing', 'Restaurant & Cafe', 'Beauty & Care', 'Mobile & Tech', 'Other Business'],
+        ? 'سڵاو! باسی کارەکەت بکە یان وێنە و دەنگم بۆ بنێرە، با پێکەوە باشترین سپۆنسەر دروست بکەین.'
+        : 'Hi! Tell me about your business or send a photo/voice note, and I will help you build the best ad campaign.',
       plan: null,
     }),
     [isAr, isKu]
   );
 
+  const [sessionId, setSessionId] = useState<string>(() => `chat_${Date.now()}`);
+  const [sessions, setSessions] = useState<AiChatSession[]>([]);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+
   const [messages, setMessages] = useState<AiChatMessage[]>([initialMessage]);
   const [inputText, setInputText] = useState('');
   const [thinking, setThinking] = useState(false);
+  const [aiUnavailable, setAiUnavailable] = useState(false);
+
+  const [pendingImage, setPendingImage] = useState<{ uri: string; base64: string } | null>(null);
+  const [recordingRef, setRecordingRef] = useState<any>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSec, setRecordingSec] = useState(0);
+
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [copiedCopy, setCopiedCopy] = useState(false);
   const [postUrl, setPostUrl] = useState('');
   const [sparkCode, setSparkCode] = useState('');
-  const [copiedCopy, setCopiedCopy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
+
+  // Load per-user chat history
+  useEffect(() => {
+    let active = true;
+    loadUserAiChats(user?.email).then((list) => {
+      if (active) setSessions(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.email]);
+
+  // Recording timer
+  useEffect(() => {
+    if (!isRecording) {
+      setRecordingSec(0);
+      return;
+    }
+    const timer = setInterval(() => setRecordingSec((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [isRecording]);
 
   useEffect(() => {
     setTimeout(() => {
@@ -100,40 +136,121 @@ export default function SponsorAiAssistantScreen() {
     }, 80);
   }, [messages.length, thinking]);
 
-  const resetChat = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setMessages([initialMessage]);
-    setInputText('');
-    setPostUrl('');
-    setSparkCode('');
-    setCopiedCopy(false);
+  const persistCurrentSession = async (nextMessages: AiChatMessage[], targetId = sessionId) => {
+    const firstUser = nextMessages.find((m) => m.role === 'user');
+    if (!firstUser) return;
+    const rawTitle = firstUser.text?.trim() || (firstUser.isVoice ? (isKu ? 'نامەی دەنگی' : 'Voice note') : (isKu ? 'وێنە' : 'Photo'));
+    const title = rawTitle.length > 42 ? `${rawTitle.slice(0, 42)}...` : rawTitle;
+
+    const updatedSession: AiChatSession = {
+      id: targetId,
+      title,
+      messages: nextMessages,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setSessions((prev) => {
+      const filtered = prev.filter((s) => s.id !== targetId);
+      const nextList = [updatedSession, ...filtered].slice(0, 30);
+      saveUserAiChats(user?.email, nextList);
+      return nextList;
+    });
   };
 
-  const sendMessage = async (rawText: string) => {
-    const clean = rawText.trim();
-    if (!clean || thinking) return;
+  const startNewChat = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setSessionId(`chat_${Date.now()}`);
+    setMessages([initialMessage]);
+    setInputText('');
+    setPendingImage(null);
+    setPostUrl('');
+    setSparkCode('');
+    setHistoryModalOpen(false);
+  };
 
-    // Handle "Start over" quick choice
-    if (
-      clean === 'دەستپێکردنەوەی نوێ' ||
-      clean === 'خطة جديدة' ||
-      clean === 'Start over'
-    ) {
-      resetChat();
-      return;
+  const openSession = (session: AiChatSession) => {
+    Haptics.selectionAsync().catch(() => {});
+    setSessionId(session.id);
+    setMessages(session.messages.length > 0 ? session.messages : [initialMessage]);
+    setHistoryModalOpen(false);
+  };
+
+  const deleteSession = (id: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setSessions((prev) => {
+      const nextList = prev.filter((s) => s.id !== id);
+      saveUserAiChats(user?.email, nextList);
+      return nextList;
+    });
+    if (id === sessionId) {
+      setSessionId(`chat_${Date.now()}`);
+      setMessages([initialMessage]);
     }
+  };
+
+  const handleClearAllHistory = () => {
+    Alert.alert(
+      isKu ? 'سڕینەوەی مێژوو' : 'Clear History',
+      isKu ? 'دڵنیایت لە سڕینەوەی هەموو چاتەکان؟' : 'Delete all chat history?',
+      [
+        { text: isKu ? 'نەخێر' : 'Cancel', style: 'cancel' },
+        {
+          text: isKu ? 'سڕینەوە' : 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await clearUserAiChats(user?.email);
+            setSessions([]);
+            startNewChat();
+          },
+        },
+      ]
+    );
+  };
+
+  const sendPayload = async (opts: {
+    text?: string;
+    image?: { uri: string; base64: string } | null;
+    audioBase64?: string;
+    audioDurationSec?: number;
+    isVoice?: boolean;
+  }) => {
+    const cleanText = (opts.text || '').trim();
+    if (!cleanText && !opts.image && !opts.audioBase64) return;
+    if (thinking) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+
+    const displayText =
+      cleanText ||
+      (opts.isVoice
+        ? isAr
+          ? `رسالة صوتية (${opts.audioDurationSec || 1}ث)`
+          : isKu
+          ? `نامەی دەنگی (${opts.audioDurationSec || 1} چرکە)`
+          : `Voice message (${opts.audioDurationSec || 1}s)`
+        : isAr
+        ? 'تحليل هذه الصورة'
+        : isKu
+        ? 'ئەم وێنەیە شی بکەرەوە'
+        : 'Analyze this image');
+
     const userMsg: AiChatMessage = {
       id: `u_${Date.now()}`,
       role: 'user',
-      text: clean,
+      text: displayText,
+      imageUri: opts.image?.uri,
+      imageBase64: opts.image?.base64,
+      audioBase64: opts.audioBase64,
+      audioDurationSec: opts.audioDurationSec,
+      isVoice: opts.isVoice,
     };
 
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
     setInputText('');
+    setPendingImage(null);
     setThinking(true);
+    persistCurrentSession(nextHistory);
 
     try {
       const turn = await chatWithSponsorAiAsync({
@@ -145,20 +262,124 @@ export default function SponsorAiAssistantScreen() {
         userEmail: user?.email || '',
       });
 
+      const hasErr = Boolean(turn.hasError || turn.source === 'local');
+      setAiUnavailable(hasErr);
+
+      const replyText = hasErr
+        ? isAr
+          ? 'الذكاء الاصطناعي قيد الصيانة حالياً، يرجى المحاولة لاحقاً.'
+          : isKu
+          ? 'لە ئێستادا بەشی زیرەکی دەستکرد لە ژێر چاککردن و کارکردندایە، تکایە دواتر هەوڵ بدەرەوە.'
+          : 'AI Assistant is currently under maintenance. Please try again later.'
+        : turn.reply;
+
       const assistantMsg: AiChatMessage = {
         id: `a_${Date.now()}`,
         role: 'assistant',
-        text: turn.reply,
-        choices: turn.choices,
-        plan: turn.plan,
+        text: replyText,
+        choices: hasErr ? [] : turn.choices,
+        plan: hasErr ? null : turn.plan,
         source: turn.source,
-        modelUsed: turn.modelUsed,
       };
-      setMessages((prev) => [...prev, assistantMsg]);
+      const withReply = [...nextHistory, assistantMsg];
+      setMessages(withReply);
+      persistCurrentSession(withReply);
       Haptics.selectionAsync().catch(() => {});
     } finally {
       setThinking(false);
     }
+  };
+
+  const handlePickImage = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          isKu ? 'مۆڵەت پێویستە' : 'Permission Needed',
+          isKu ? 'تکایە ڕێگە بە بینینی وێنەکان بدە.' : 'Please allow photo library access.'
+        );
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.65,
+        base64: true,
+      });
+      if (!res.canceled && res.assets[0]) {
+        const asset = res.assets[0];
+        let b64 = asset.base64 || '';
+        if (!b64 && asset.uri) {
+          b64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: 'base64' });
+        }
+        if (b64) {
+          setPendingImage({ uri: asset.uri, base64: b64 });
+          Haptics.selectionAsync().catch(() => {});
+        }
+      }
+    } catch {
+      Alert.alert(isKu ? 'هەڵە' : 'Error', isKu ? 'نەتوانرا وێنە هەڵبژێردرێت.' : 'Could not pick image.');
+    }
+  };
+
+  const handleToggleVoice = async () => {
+    if (isRecording && recordingRef) {
+      // Stop and send
+      try {
+        setIsRecording(false);
+        const dur = Math.max(1, recordingSec);
+        await recordingRef.stopAndUnloadAsync();
+        const uri = recordingRef.getURI();
+        setRecordingRef(null);
+        if (uri) {
+          const b64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+          if (b64) {
+            await sendPayload({ audioBase64: b64, audioDurationSec: dur, isVoice: true });
+          }
+        }
+      } catch {
+        setIsRecording(false);
+        setRecordingRef(null);
+      }
+      return;
+    }
+
+    // Start recording
+    try {
+      const { Audio } = await import('expo-av');
+      const perm = await Audio.requestPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          isKu ? 'مۆڵەتی مایکرۆفۆن' : 'Microphone Permission',
+          isKu ? 'تکایە ڕێگە بە مایکرۆفۆن بدە بۆ ناردنی دەنگ.' : 'Please allow microphone access.'
+        );
+        return;
+      }
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: true,
+        playsInSilentModeIOS: true,
+      });
+      const { recording } = await Audio.Recording.createAsync(
+        Audio.RecordingOptionsPresets.HIGH_QUALITY
+      );
+      setRecordingRef(recording);
+      setIsRecording(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    } catch {
+      Alert.alert(
+        isKu ? 'ڤۆیس ئامادە نییە' : 'Voice Unavailable',
+        isKu
+          ? 'تۆمارکردنی دەنگ پێویستی بە بیڵدی نوێی ئەپەکە هەیە.'
+          : 'Voice recording requires a native app rebuild.'
+      );
+    }
+  };
+
+  const handleCopyMessage = async (id: string, text: string) => {
+    await Clipboard.setStringAsync(text);
+    setCopiedMsgId(id);
+    Haptics.selectionAsync().catch(() => {});
+    setTimeout(() => setCopiedMsgId(null), 1600);
   };
 
   const handleCopyAdText = async (text: string) => {
@@ -203,8 +424,8 @@ export default function SponsorAiAssistantScreen() {
       Alert.alert(
         isKu ? 'لینک پێویستە' : 'Link Required',
         isKu
-          ? 'بۆ ناردنی ڕاستەوخۆ، تکایە لینکی پۆست یان ڤیدیۆکە دابنێ (یان دوگمەی «دەستکاریکردن لە سپۆنسەر» دابگرە).'
-          : 'Please enter your post or video link to launch directly.'
+          ? 'بۆ ناردنی ڕاستەوخۆ، تکایە لینکی پۆست یان ڤیدیۆکە دابنێ (یان دوگمەی «دروستکردنی کەمپەین بەم زانیارییانە» دابگرە).'
+          : 'Please enter your post link or open the Campaign Builder.'
       );
       return;
     }
@@ -242,7 +463,7 @@ export default function SponsorAiAssistantScreen() {
         targetCities: plan.targetCities,
         ageRange: `${plan.minAge} - ${plan.maxAge}`,
         gender: plan.gender,
-        notes: 'Created via AI Sponsor Chat',
+        notes: 'Created via Froshiar AI',
         budgetUSD: plan.budgetUSD,
         feeUSD,
         exchangeRateIQD: rate,
@@ -288,18 +509,49 @@ export default function SponsorAiAssistantScreen() {
     return map[o] || o;
   };
 
+  const hasApiKeyConfigured = Boolean(settings.aiApiKey?.trim());
+  const isDotActive = hasApiKeyConfigured && !aiUnavailable;
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
       <AppHeader
-        title={isAr ? 'الذكاء الاصطناعي' : isKu ? 'زیرەکی دەستکرد (AI)' : 'AI Sponsor Chat'}
+        title={isAr ? 'الذكاء الاصطناعي' : isKu ? 'زیرەکی دەستکرد' : 'AI Assistant'}
         showBack
         onBack={() => router.back()}
         rightAction={
-          <TouchableOpacity onPress={resetChat} style={styles.resetBtn}>
-            <Ionicons name="refresh-outline" size={19} color="#FFFFFF" />
+          <TouchableOpacity onPress={() => setHistoryModalOpen(true)} style={styles.menuBtn}>
+            <Ionicons name="menu-outline" size={21} color="#FFFFFF" />
           </TouchableOpacity>
         }
       />
+
+      {/* Maintenance Notice when API is unavailable */}
+      {aiUnavailable && (
+        <View
+          style={[
+            styles.maintenanceBanner,
+            {
+              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.16)' : '#FFFBEB',
+              borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+            },
+          ]}
+        >
+          <Ionicons name="construct-outline" size={16} color="#D97706" />
+          <Text
+            style={[
+              { flex: 1, fontSize: 12, color: isDark ? '#FDE68A' : '#92400E', textAlign },
+              isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+            ]}
+          >
+            {isAr
+              ? 'الذكاء الاصطناعي قيد الصيانة حالياً، يرجى المحاولة لاحقاً.'
+              : isKu
+              ? 'لە ئێستادا بەشی زیرەکی دەستکرد لە ژێر چاککردن و کارکردندایە، تکایە دواتر هەوڵ بدەرەوە.'
+              : 'AI Assistant is currently under maintenance. Please try again later.'}
+          </Text>
+        </View>
+      )}
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -341,7 +593,7 @@ export default function SponsorAiAssistantScreen() {
                       styles.bubble,
                       isUser
                         ? {
-                            backgroundColor: '#9333EA',
+                            backgroundColor: colors.primary,
                             borderBottomRightRadius: isRTL ? 18 : 4,
                             borderBottomLeftRadius: isRTL ? 4 : 18,
                           }
@@ -355,36 +607,63 @@ export default function SponsorAiAssistantScreen() {
                     ]}
                   >
                     {!isUser && (
-                      <View style={[styles.aiTag, { flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between' }]}>
-                        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 }}>
-                          <Ionicons name="sparkles" size={13} color="#A855F7" />
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#A855F7' }}>
+                      <View
+                        style={[
+                          styles.aiTag,
+                          {
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                            justifyContent: 'space-between',
+                          },
+                        ]}
+                      >
+                        <View
+                          style={{
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <Ionicons name="sparkles" size={13} color={colors.primary} />
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>
                             Froshiar AI
                           </Text>
+                          {/* Single status dot — no model name shown */}
+                          <View
+                            style={[
+                              styles.statusDot,
+                              { backgroundColor: isDotActive ? '#10B981' : '#F59E0B' },
+                            ]}
+                          />
                         </View>
-                        {msg.source && (
-                          <Text
-                            style={{
-                              fontSize: 9.5,
-                              fontWeight: '700',
-                              color: msg.source === 'local' ? '#F59E0B' : '#10B981',
-                            }}
-                          >
-                            {msg.source === 'gemini'
-                              ? 'Gemini Live'
-                              : msg.source === 'openai'
-                              ? 'ChatGPT Live'
-                              : 'Offline'}
-                          </Text>
-                        )}
+
+                        <TouchableOpacity
+                          onPress={() => handleCopyMessage(msg.id, msg.text)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={styles.msgCopyBtn}
+                        >
+                          <Ionicons
+                            name={copiedMsgId === msg.id ? 'checkmark' : 'copy-outline'}
+                            size={14}
+                            color={copiedMsgId === msg.id ? '#10B981' : colors.gray400}
+                          />
+                        </TouchableOpacity>
                       </View>
+                    )}
+
+                    {msg.imageUri && (
+                      <Image
+                        source={{ uri: msg.imageUri }}
+                        style={styles.bubbleImage}
+                        resizeMode="cover"
+                      />
                     )}
 
                     <Text
                       style={[
                         styles.bubbleText,
-                        { color: isUser ? '#FFFFFF' : colors.black, textAlign },
-                        isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                        { color: isUser ? '#0F172A' : colors.black, textAlign },
+                        isUser && { fontWeight: '700' },
+                        isKu && { fontFamily: isUser ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
                       ]}
                     >
                       {msg.text}
@@ -392,7 +671,7 @@ export default function SponsorAiAssistantScreen() {
                   </View>
                 </View>
 
-                {/* Interactive Choice Chips below latest AI message */}
+                {/* Interactive Choice Chips below latest AI message (only when AI asks questions) */}
                 {isLatestAssistant && msg.choices && msg.choices.length > 0 && !thinking && (
                   <View
                     style={[
@@ -404,12 +683,12 @@ export default function SponsorAiAssistantScreen() {
                       <TouchableOpacity
                         key={choice}
                         activeOpacity={0.82}
-                        onPress={() => sendMessage(choice)}
+                        onPress={() => sendPayload({ text: choice })}
                         style={[
                           styles.choiceChip,
                           {
-                            backgroundColor: isDark ? '#2E1065' : '#FAF5FF',
-                            borderColor: isDark ? '#7E22CE' : '#D8B4FE',
+                            backgroundColor: isDark ? 'rgba(212, 175, 55, 0.14)' : '#FFFBEB',
+                            borderColor: isDark ? 'rgba(212, 175, 55, 0.45)' : '#FDE68A',
                           },
                         ]}
                       >
@@ -418,7 +697,7 @@ export default function SponsorAiAssistantScreen() {
                             {
                               fontSize: 12.5,
                               fontWeight: '700',
-                              color: isDark ? '#F3E8FF' : '#6B21A8',
+                              color: isDark ? '#FDE68A' : '#0F172A',
                             },
                             isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
                           ]}
@@ -437,7 +716,7 @@ export default function SponsorAiAssistantScreen() {
                       styles.planCard,
                       {
                         backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                        borderColor: isDark ? '#4C1D95' : '#D8B4FE',
+                        borderColor: colors.primary,
                       },
                     ]}
                   >
@@ -497,14 +776,14 @@ export default function SponsorAiAssistantScreen() {
                       {plan.targetCities.map((c) => getCityLabel(c, lang)).join('، ')}
                     </Text>
 
-                    <View style={[styles.copyBox, { backgroundColor: isDark ? '#0F172A' : '#FAF5FF', borderColor: isDark ? '#4C1D95' : '#E9D5FF' }]}>
+                    <View style={[styles.copyBox, { backgroundColor: isDark ? '#0F172A' : '#FFFBEB', borderColor: isDark ? '#334155' : '#FDE68A' }]}>
                       <View style={[styles.copyHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                        <Text style={[styles.copyTitle, { color: isDark ? '#E9D5FF' : '#7E22CE' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                        <Text style={[styles.copyTitle, { color: colors.primary }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
                           {isKu ? 'دەقی ڕیکلامی پێشنیارکراو:' : 'Suggested Ad Copy:'}
                         </Text>
                         <TouchableOpacity onPress={() => handleCopyAdText(plan.adCopySuggestion)} style={styles.copyBtn}>
-                          <Ionicons name={copiedCopy ? 'checkmark' : 'copy-outline'} size={14} color={isDark ? '#E9D5FF' : '#7E22CE'} />
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#E9D5FF' : '#7E22CE' }}>
+                          <Ionicons name={copiedCopy ? 'checkmark' : 'copy-outline'} size={14} color={colors.primary} />
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
                             {copiedCopy ? (isKu ? 'کۆپی کرا' : 'Copied') : (isKu ? 'کۆپی' : 'Copy')}
                           </Text>
                         </TouchableOpacity>
@@ -514,12 +793,35 @@ export default function SponsorAiAssistantScreen() {
                       </Text>
                     </View>
 
-                    {/* Optional Link & Spark Code */}
+                    <View style={[styles.costLine, { borderTopColor: isDark ? '#334155' : '#E2E8F0', flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                      <Text style={{ color: colors.gray500, fontSize: 12 }}>
+                        {isKu ? `بودجە + خزمەتگوزاری ${feePercent}%` : `Budget + Fee (${feePercent}%)`}
+                      </Text>
+                      <Text style={{ color: colors.primary, fontSize: 13.5, fontWeight: '900' }}>
+                        {fmtIQD(totalIQD)} IQD
+                      </Text>
+                    </View>
+
+                    {/* Primary CTA: Open Campaign Builder Pre-filled */}
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={() => handleApplyToBuilder(plan)}
+                      style={[styles.primaryBtn, { backgroundColor: colors.primary, marginTop: 10 }]}
+                    >
+                      <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                        <Ionicons name="rocket" size={17} color="#0F172A" />
+                        <Text style={[styles.primaryBtnText, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                          {isKu ? 'دروستکردنی کەمپەین بەم زانیارییانە' : 'Create Campaign with This Plan'}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+
+                    {/* Optional direct launch */}
                     <View style={{ marginTop: 10, gap: 8 }}>
                       <TextInput
                         value={postUrl}
                         onChangeText={setPostUrl}
-                        placeholder={isKu ? 'لینکی پۆست یان ڤیدیۆ (بۆ ناردنی ڕاستەوخۆ)...' : 'Post or video link...'}
+                        placeholder={isKu ? 'یان لینکی پۆست دابنێ بۆ ناردنی ڕاستەوخۆ...' : 'Or paste post link to launch directly...'}
                         placeholderTextColor={colors.gray400}
                         autoCapitalize="none"
                         style={[
@@ -532,7 +834,7 @@ export default function SponsorAiAssistantScreen() {
                           },
                         ]}
                       />
-                      {plan.platform === 'tiktok' && (
+                      {plan.platform === 'tiktok' && postUrl.trim().length > 0 && (
                         <TextInput
                           value={sparkCode}
                           onChangeText={setSparkCode}
@@ -550,48 +852,22 @@ export default function SponsorAiAssistantScreen() {
                           ]}
                         />
                       )}
-                    </View>
-
-                    <View style={[styles.costLine, { borderTopColor: isDark ? '#334155' : '#E2E8F0', flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                      <Text style={{ color: colors.gray500, fontSize: 12 }}>
-                        {isKu ? `بودجە + خزمەتگوزاری ${feePercent}%` : `Budget + Fee (${feePercent}%)`}
-                      </Text>
-                      <Text style={{ color: colors.primary, fontSize: 13.5, fontWeight: '900' }}>
-                        {fmtIQD(totalIQD)} IQD
-                      </Text>
-                    </View>
-
-                    <View style={{ gap: 8, marginTop: 10 }}>
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        onPress={() => handleApplyToBuilder(plan)}
-                        style={[styles.secondaryBtn, { borderColor: '#9333EA', backgroundColor: isDark ? 'rgba(147, 51, 234, 0.16)' : '#FAF5FF' }]}
-                      >
-                        <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                          <Ionicons name="options-outline" size={17} color={isDark ? '#E9D5FF' : '#7E22CE'} />
-                          <Text style={[styles.secondaryBtnText, { color: isDark ? '#E9D5FF' : '#7E22CE' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                            {isKu ? 'دەستکاریکردن لە سپۆنسەر' : 'Edit in Campaign Builder'}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        onPress={() => handleDirectLaunch(plan)}
-                        disabled={submitting}
-                        style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-                      >
-                        {submitting ? (
-                          <ActivityIndicator color="#0F172A" />
-                        ) : (
-                          <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                            <Ionicons name="rocket" size={17} color="#0F172A" />
-                            <Text style={[styles.primaryBtnText, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                      {postUrl.trim().length > 5 && (
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => handleDirectLaunch(plan)}
+                          disabled={submitting}
+                          style={[styles.secondaryBtn, { borderColor: colors.primary }]}
+                        >
+                          {submitting ? (
+                            <ActivityIndicator color={colors.primary} />
+                          ) : (
+                            <Text style={[styles.secondaryBtnText, { color: colors.primary }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
                               {isKu ? 'ناردن و سپۆنسەرکردنی ڕاستەوخۆ' : 'Launch Campaign Now'}
                             </Text>
-                          </View>
-                        )}
-                      </TouchableOpacity>
+                          )}
+                        </TouchableOpacity>
+                      )}
                     </View>
                   </View>
                 )}
@@ -614,7 +890,7 @@ export default function SponsorAiAssistantScreen() {
                   },
                 ]}
               >
-                <ActivityIndicator size="small" color="#A855F7" />
+                <ActivityIndicator size="small" color={colors.primary} />
                 <Text style={[{ fontSize: 12.5, color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
                   {isAr ? 'يفكر...' : isKu ? 'بیردەکاتەوە...' : 'Thinking...'}
                 </Text>
@@ -623,7 +899,29 @@ export default function SponsorAiAssistantScreen() {
           )}
         </ScrollView>
 
-        {/* Bottom Chat Input Bar */}
+        {/* Pending Image Preview */}
+        {pendingImage && (
+          <View
+            style={[
+              styles.imagePreviewBar,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderTopColor: isDark ? '#334155' : '#E2E8F0',
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+              },
+            ]}
+          >
+            <Image source={{ uri: pendingImage.uri }} style={styles.previewThumb} />
+            <Text style={[{ flex: 1, fontSize: 12, color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+              {isKu ? 'وێنەکە ئامادەیە بۆ ناردن' : 'Image ready to send'}
+            </Text>
+            <TouchableOpacity onPress={() => setPendingImage(null)} style={styles.removeImgBtn}>
+              <Ionicons name="close" size={16} color={colors.black} />
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Bottom Chat Input Bar (Image + Voice + Text + Send) */}
         <View
           style={[
             styles.inputBar,
@@ -635,44 +933,198 @@ export default function SponsorAiAssistantScreen() {
             },
           ]}
         >
-          <TextInput
-            value={inputText}
-            onChangeText={setInputText}
-            placeholder={
-              isAr
-                ? 'اكتب رسالتك للذكاء الاصطناعي...'
-                : isKu
-                ? 'نامەیەک بنووسە بۆ زیرەکی دەستکرد...'
-                : 'Message AI assistant...'
-            }
-            placeholderTextColor={colors.gray400}
-            returnKeyType="send"
-            onSubmitEditing={() => sendMessage(inputText)}
-            style={[
-              styles.chatInput,
-              {
-                color: colors.black,
-                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                textAlign,
-              },
-              isKu && { fontFamily: SETTINGS_KURDISH_FONT },
-            ]}
-          />
+          {/* Pick Image */}
           <TouchableOpacity
-            activeOpacity={0.82}
-            onPress={() => sendMessage(inputText)}
-            disabled={!inputText.trim() || thinking}
+            activeOpacity={0.8}
+            onPress={handlePickImage}
+            disabled={thinking || isRecording}
+            style={[styles.iconCircleBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}
+          >
+            <Ionicons name="image-outline" size={20} color={colors.primary} />
+          </TouchableOpacity>
+
+          {/* Voice Mic */}
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleToggleVoice}
+            disabled={thinking}
             style={[
-              styles.sendBtn,
+              styles.iconCircleBtn,
               {
-                backgroundColor: inputText.trim() && !thinking ? '#9333EA' : isDark ? '#334155' : '#CBD5E1',
+                backgroundColor: isRecording ? '#EF4444' : isDark ? '#1E293B' : '#F1F5F9',
               },
             ]}
           >
-            <Ionicons name="send" size={18} color="#FFFFFF" />
+            <Ionicons
+              name={isRecording ? 'stop' : 'mic-outline'}
+              size={20}
+              color={isRecording ? '#FFFFFF' : colors.primary}
+            />
           </TouchableOpacity>
+
+          {isRecording ? (
+            <View style={[styles.recordingBar, { backgroundColor: isDark ? '#1E293B' : '#FEF2F2' }]}>
+              <View style={styles.recDot} />
+              <Text style={[{ fontSize: 13, fontWeight: '700', color: '#EF4444' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {isKu ? `تۆمارکردن... ${recordingSec}s (بۆ ناردن دابگرە)` : `Recording ${recordingSec}s...`}
+              </Text>
+            </View>
+          ) : (
+            <>
+              <TextInput
+                value={inputText}
+                onChangeText={setInputText}
+                placeholder={
+                  isAr
+                    ? 'اكتب رسالتك...'
+                    : isKu
+                    ? 'نامەیەک بنووسە...'
+                    : 'Type a message...'
+                }
+                placeholderTextColor={colors.gray400}
+                returnKeyType="send"
+                onSubmitEditing={() => sendPayload({ text: inputText, image: pendingImage })}
+                style={[
+                  styles.chatInput,
+                  {
+                    color: colors.black,
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    textAlign,
+                  },
+                  isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                ]}
+              />
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={() => sendPayload({ text: inputText, image: pendingImage })}
+                disabled={(!inputText.trim() && !pendingImage) || thinking}
+                style={[
+                  styles.sendBtn,
+                  {
+                    backgroundColor:
+                      (inputText.trim() || pendingImage) && !thinking
+                        ? colors.primary
+                        : isDark
+                        ? '#334155'
+                        : '#CBD5E1',
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="send"
+                  size={17}
+                  color={(inputText.trim() || pendingImage) && !thinking ? '#0F172A' : '#FFFFFF'}
+                />
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       </KeyboardAvoidingView>
+
+      {/* Per-User Chat History Modal */}
+      <Modal
+        visible={historyModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setHistoryModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
+            ]}
+          >
+            <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <Text style={[styles.modalTitle, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {isAr ? 'سجل المحادثات' : isKu ? 'مێژووی چاتەکان' : 'Chat History'}
+              </Text>
+              <TouchableOpacity onPress={() => setHistoryModalOpen(false)}>
+                <Ionicons name="close" size={22} color={colors.gray500} />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={startNewChat}
+              style={[styles.newChatBtn, { backgroundColor: colors.primary }]}
+            >
+              <Ionicons name="add-circle-outline" size={18} color="#0F172A" />
+              <Text style={[{ fontSize: 13.5, fontWeight: '800', color: '#0F172A' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {isAr ? 'محادثة جديدة' : isKu ? 'چاتی نوێ دروست بکە' : 'New Chat'}
+              </Text>
+            </TouchableOpacity>
+
+            <ScrollView style={{ maxHeight: 340, marginTop: 12 }} showsVerticalScrollIndicator={false}>
+              {sessions.length === 0 ? (
+                <Text style={[{ textAlign: 'center', color: colors.gray500, fontSize: 13, paddingVertical: 24 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                  {isKu ? 'هێشتا هیچ مێژوویەکت نییە.' : 'No saved chats yet.'}
+                </Text>
+              ) : (
+                sessions.map((s) => {
+                  const active = s.id === sessionId;
+                  return (
+                    <View
+                      key={s.id}
+                      style={[
+                        styles.sessionRow,
+                        {
+                          backgroundColor: active
+                            ? isDark
+                              ? 'rgba(212, 175, 55, 0.14)'
+                              : '#FFFBEB'
+                            : isDark
+                            ? '#1E293B'
+                            : '#F8FAFC',
+                          borderColor: active ? colors.primary : isDark ? '#334155' : '#E2E8F0',
+                          flexDirection: isRTL ? 'row-reverse' : 'row',
+                        },
+                      ]}
+                    >
+                      <TouchableOpacity
+                        style={{ flex: 1 }}
+                        onPress={() => openSession(s)}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={[{ fontSize: 13, fontWeight: '700', color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}
+                        >
+                          {s.title}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: colors.gray500, textAlign, marginTop: 2 }}>
+                          {new Date(s.updatedAt).toLocaleDateString()} • {s.messages.length} {isKu ? 'نامە' : 'msgs'}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => deleteSession(s.id)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ padding: 6 }}
+                      >
+                        <Ionicons name="trash-outline" size={18} color="#EF4444" />
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            {sessions.length > 0 && (
+              <TouchableOpacity
+                onPress={handleClearAllHistory}
+                style={[styles.clearAllBtn, { borderColor: '#EF4444' }]}
+              >
+                <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                <Text style={[{ fontSize: 12.5, fontWeight: '700', color: '#EF4444' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                  {isKu ? 'سڕینەوەی هەموو مێژوو' : 'Clear All History'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      </Modal>
 
       <TopUpModal visible={topUpOpen} onClose={() => setTopUpOpen(false)} />
     </View>
@@ -681,13 +1133,23 @@ export default function SponsorAiAssistantScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  resetBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  menuBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  maintenanceBanner: {
+    marginHorizontal: 14,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 8,
   },
   chatScroll: { padding: 14, paddingBottom: 24 },
   bubbleRow: { flexDirection: 'row', width: '100%' },
@@ -697,7 +1159,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  aiTag: { alignItems: 'center', gap: 5, marginBottom: 4 },
+  aiTag: { alignItems: 'center', gap: 6, marginBottom: 4 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  msgCopyBtn: { padding: 2 },
+  bubbleImage: {
+    width: 210,
+    height: 150,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
   bubbleText: { fontSize: 13.5, lineHeight: 20 },
   choicesWrap: {
     flexWrap: 'wrap',
@@ -713,7 +1183,7 @@ const styles = StyleSheet.create({
   planCard: {
     marginTop: 12,
     borderRadius: 18,
-    borderWidth: 1.3,
+    borderWidth: 1.4,
     padding: 14,
   },
   planTitle: { fontSize: 14, fontWeight: '800', marginBottom: 10 },
@@ -752,14 +1222,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   btnRow: { alignItems: 'center', justifyContent: 'center', gap: 7 },
-  secondaryBtn: {
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1.2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: { fontSize: 13, fontWeight: '800' },
   primaryBtn: {
     height: 46,
     borderRadius: 12,
@@ -767,25 +1229,101 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryBtnText: { color: '#0F172A', fontSize: 13.5, fontWeight: '900' },
+  secondaryBtn: {
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1.2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: { fontSize: 12.5, fontWeight: '800' },
+  imagePreviewBar: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    alignItems: 'center',
+    gap: 10,
+  },
+  previewThumb: { width: 44, height: 44, borderRadius: 10 },
+  removeImgBtn: { padding: 6 },
   inputBar: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingTop: 10,
     borderTopWidth: 1,
     alignItems: 'center',
+    gap: 7,
+  },
+  iconCircleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recordingBar: {
+    flex: 1,
+    height: 40,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
+  recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#EF4444' },
   chatInput: {
     flex: 1,
-    height: 42,
+    height: 40,
     borderRadius: 999,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     fontSize: 13.5,
   },
   sendBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 18,
+  },
+  modalHeader: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  modalTitle: { fontSize: 16, fontWeight: '900' },
+  newChatBtn: {
+    height: 44,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  sessionRow: {
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 8,
+    alignItems: 'center',
+    gap: 10,
+  },
+  clearAllBtn: {
+    marginTop: 10,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
 });
