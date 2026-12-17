@@ -1,17 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 
+import { Text } from '@/components/ui/AppText';
+import { AppHeader } from '@/components/common/AppHeader';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useLanguageStore } from '@/store/languageStore';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -177,7 +177,6 @@ export default function BotCapabilitiesScreen() {
   const textSecondary = isDark ? '#94A3B8' : '#64748B';
   const cardBg = isDark ? colors.gray100 : '#FFFFFF';
   const borderCol = isDark ? colors.gray200 : '#E2E8F0';
-  const pageBg = isDark ? colors.white : '#F8FAFC';
 
   const navMaxWidth = isTablet ? Math.min(windowWidth - 32, 680) : windowWidth - 32;
   const catGap = isTablet ? 12 : 10;
@@ -190,27 +189,8 @@ export default function BotCapabilitiesScreen() {
   }, [filter]);
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: pageBg }]} edges={['top']}>
-      {/* Responsive Header */}
-      <View style={[styles.header, { backgroundColor: cardBg, borderBottomColor: borderCol }]}>
-        <View style={[styles.headerInner, contentContainerStyle, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.selectionAsync().catch(() => {});
-              router.back();
-            }}
-            style={[styles.iconBtn, { backgroundColor: isDark ? colors.gray200 : '#F1F5F9' }]}
-          >
-            <Ionicons name={isRTL ? 'chevron-forward' : 'chevron-back'} size={22} color={textPrimary} />
-          </TouchableOpacity>
-
-          <Text style={[styles.headerTitle, { color: textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
-            {isAr ? 'صلاحيات وقدرات البوت' : isKu ? 'دەسەڵات و تواناکانی بۆت' : 'Bot Capabilities'}
-          </Text>
-
-          <View style={styles.iconBtnSpacer} />
-        </View>
-      </View>
+    <View style={[styles.root, { backgroundColor: colors.gray50 }]}>
+      <AppHeader title={isAr ? 'صلاحيات وقدرات البوت' : isKu ? 'دەسەڵات و تواناکانی بۆت' : 'Bot Capabilities'} />
 
       {/* Responsive 5-Icon Platform Filter Bar */}
       <View style={[styles.filterWrap, contentContainerStyle]}>
@@ -374,7 +354,7 @@ export default function BotCapabilitiesScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

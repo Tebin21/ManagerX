@@ -1,26 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
   Alert,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
+import { Text } from '@/components/ui/AppText';
+import { AppHeader } from '@/components/common/AppHeader';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useLanguageStore } from '@/store/languageStore';
 import { useBotStore } from '@/store/botStore';
 import { BotPlatform } from '@/lib/bot/types';
 import { PeriodFilterModal } from '@/components/shared/PeriodFilterModal';
 import type { PeriodKey } from '@/utils/dateRanges';
+import { useResponsive } from '@/hooks/useResponsive';
 
 type PlatformFilter = 'all' | BotPlatform;
 
@@ -42,7 +44,13 @@ export default function BotReportsScreen() {
   const router = useRouter();
   const { isDark, colors } = useAppTheme();
   const { isRTL, language } = useLanguageStore();
+  const { width: windowWidth } = useWindowDimensions();
+  const { isTablet, contentContainerStyle } = useResponsive();
   const isKu = language === 'ku';
+
+  const navMaxWidth = isTablet ? Math.min(windowWidth - 32, 680) : windowWidth - 32;
+  const catGap = isTablet ? 12 : 10;
+  const catBtnSize = Math.max(44, Math.min(isTablet ? 64 : 56, Math.floor((navMaxWidth - catGap * 4) / 5)));
 
   const { posts, rules } = useBotStore();
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('all');
@@ -204,49 +212,34 @@ export default function BotReportsScreen() {
 
   const cardBg = isDark ? colors.gray100 : '#FFFFFF';
   const borderCol = isDark ? colors.gray200 : '#E2E8F0';
-  const pageBg = isDark ? colors.white : '#F8FAFC';
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: pageBg }]} edges={['top']}>
-      {/* Header */}
-      <View
-        style={[
-          styles.header,
-          {
-            backgroundColor: cardBg,
-            borderBottomColor: borderCol,
-            flexDirection: isRTL ? 'row-reverse' : 'row',
-          },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => {
-            Haptics.selectionAsync().catch(() => {});
-            router.back();
-          }}
-          style={[styles.iconBtn, { backgroundColor: isDark ? colors.gray200 : '#F1F5F9' }]}
-        >
-          <Ionicons name={isRTL ? 'chevron-forward' : 'chevron-back'} size={22} color={textPrimary} />
-        </TouchableOpacity>
+    <View style={[styles.root, { backgroundColor: colors.gray50 }]}>
+      <AppHeader
+        title={isKu ? 'ڕاپۆرت و ئاماری بۆتەکەم' : 'My Bot Reports'}
+        rightAction={
+          <TouchableOpacity
+            onPress={handleExportPdf}
+            disabled={exportingPdf}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              backgroundColor: 'rgba(255,255,255,0.18)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {exportingPdf ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Ionicons name="document-text-outline" size={20} color="#FFFFFF" />
+            )}
+          </TouchableOpacity>
+        }
+      />
 
-        <Text style={[styles.headerTitle, { color: textPrimary }]} numberOfLines={1}>
-          {isKu ? 'ڕاپۆرت و ئاماری بۆتەکەم' : 'My Bot Reports'}
-        </Text>
-
-        <TouchableOpacity
-          onPress={handleExportPdf}
-          disabled={exportingPdf}
-          style={[styles.iconBtn, { backgroundColor: isDark ? '#D4AF3722' : '#FEF3C7' }]}
-        >
-          {exportingPdf ? (
-            <ActivityIndicator size="small" color={colors.primary} />
-          ) : (
-            <Ionicons name="document-text-outline" size={20} color={colors.primary} />
-          )}
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, contentContainerStyle]} showsVerticalScrollIndicator={false}>
         {/* Period Filter + Post Count Row */}
         <View style={[styles.filterTopRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
           <TouchableOpacity
@@ -274,7 +267,7 @@ export default function BotReportsScreen() {
         </View>
 
         {/* 5 Square Platform Icon Filters */}
-        <View style={[styles.platformIconRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+        <View style={[styles.platformIconRow, { gap: catGap, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
           {PLATFORM_FILTERS.map((pl) => {
             const active = platformFilter === pl.id;
             const iconColor = active
@@ -295,12 +288,14 @@ export default function BotReportsScreen() {
                 style={[
                   styles.platformIconBtn,
                   {
+                    width: catBtnSize,
+                    height: catBtnSize,
                     backgroundColor: active ? colors.primary : cardBg,
                     borderColor: active ? colors.primary : borderCol,
                   },
                 ]}
               >
-                <Ionicons name={pl.icon} size={20} color={iconColor} />
+                <Ionicons name={pl.icon} size={Math.round(catBtnSize * 0.42)} color={iconColor} />
               </TouchableOpacity>
             );
           })}
@@ -333,7 +328,7 @@ export default function BotReportsScreen() {
               <Ionicons name="chatbubble-ellipses-outline" size={16} color="#10B981" />
             </View>
             <Text style={[styles.kpiValue, { color: '#10B981', textAlign: isRTL ? 'right' : 'left' }]}>
-              {metrics.totalCommentsReplied.toLocaleString()}
+              {metrics.totalCommentsReplied.toLocaleString('en-US')}
             </Text>
             <Text style={[styles.kpiSub, { color: textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
               {rules.autoReplyComments ? (isKu ? 'ئۆتۆماتیکی چالاکە' : 'Auto-reply ON') : (isKu ? 'ناچالاکە' : 'Paused')}
@@ -348,7 +343,7 @@ export default function BotReportsScreen() {
               <Ionicons name="paper-plane-outline" size={16} color="#3B82F6" />
             </View>
             <Text style={[styles.kpiValue, { color: '#3B82F6', textAlign: isRTL ? 'right' : 'left' }]}>
-              {metrics.totalMessagesReplied.toLocaleString()}
+              {metrics.totalMessagesReplied.toLocaleString('en-US')}
             </Text>
             <Text style={[styles.kpiSub, { color: textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
               {rules.autoReplyMessages ? (isKu ? 'ئۆتۆماتیکی چالاکە' : 'Auto-reply ON') : (isKu ? 'ناچالاکە' : 'Paused')}
@@ -366,7 +361,7 @@ export default function BotReportsScreen() {
               {metrics.connectedCount} / 4
             </Text>
             <Text style={[styles.kpiSub, { color: textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
-              {isKu ? `${metrics.totalLikes.toLocaleString()} لایک` : `${metrics.totalLikes.toLocaleString()} likes`}
+              {isKu ? `${metrics.totalLikes.toLocaleString('en-US')} لایک` : `${metrics.totalLikes.toLocaleString('en-US')} likes`}
             </Text>
           </View>
         </View>
@@ -437,7 +432,7 @@ export default function BotReportsScreen() {
         onExportPdf={handleExportPdf}
         isExportingPdf={exportingPdf}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -490,14 +485,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   platformIconRow: {
-    justifyContent: 'space-between',
-    gap: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   platformIconBtn: {
-    flex: 1,
-    aspectRatio: 1,
-    maxHeight: 54,
-    borderRadius: 14,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

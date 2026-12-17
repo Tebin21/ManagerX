@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
@@ -11,11 +10,11 @@ import {
   UIManager,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 
+import { Text } from '@/components/ui/AppText';
+import { AppHeader } from '@/components/common/AppHeader';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useLanguageStore } from '@/store/languageStore';
 import { useSponsorStore } from '@/store/sponsorStore';
@@ -86,7 +85,6 @@ const extractYoutubeId = (url: string): string | null => {
 };
 
 export default function BotTutorialsScreen() {
-  const router = useRouter();
   const { isDark, colors } = useAppTheme();
   const { isRTL, language } = useLanguageStore();
   const { width: windowWidth } = useWindowDimensions();
@@ -125,7 +123,6 @@ export default function BotTutorialsScreen() {
 
   const cardBg = isDark ? colors.gray100 : '#FFFFFF';
   const borderCol = isDark ? colors.gray200 : '#E2E8F0';
-  const pageBg = isDark ? colors.white : '#F8FAFC';
 
   // Responsive equal-square icon buttons for the top category navigation bar
   const navMaxWidth = isTablet ? Math.min(windowWidth - 32, 680) : windowWidth - 32;
@@ -141,41 +138,8 @@ export default function BotTutorialsScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: pageBg }]} edges={['top']}>
-      {/* Responsive Header */}
-      <View
-        style={[
-          styles.header,
-          {
-            backgroundColor: cardBg,
-            borderBottomColor: borderCol,
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.headerInner,
-            contentContainerStyle,
-            { flexDirection: isRTL ? 'row-reverse' : 'row' },
-          ]}
-        >
-          <TouchableOpacity
-            onPress={() => {
-              Haptics.selectionAsync().catch(() => {});
-              router.back();
-            }}
-            style={[styles.iconBtn, { backgroundColor: isDark ? colors.gray200 : '#F1F5F9' }]}
-          >
-            <Ionicons name={isRTL ? 'chevron-forward' : 'chevron-back'} size={22} color={textPrimary} />
-          </TouchableOpacity>
-
-          <Text style={[styles.headerTitle, { color: textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
-            {isKu ? 'فێرکارییەکانی بۆتەکەم' : 'My Bot Tutorials'}
-          </Text>
-
-          <View style={styles.iconBtnSpacer} />
-        </View>
-      </View>
+    <View style={[styles.root, { backgroundColor: colors.gray50 }]}>
+      <AppHeader title={isKu ? 'فێرکارییەکانی بۆتەکەم' : 'My Bot Tutorials'} />
 
       {/* Responsive Platform Icon Tabs (only visible platforms from Admin Panel) */}
       {visibleCategories.length > 0 && (
@@ -311,7 +275,7 @@ export default function BotTutorialsScreen() {
           })
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
