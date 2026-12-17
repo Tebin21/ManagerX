@@ -348,3 +348,176 @@ export function generateAiCampaignPlan({ prompt, lang }: GenerateAiParams): AiCa
     tips,
   };
 }
+
+const VALID_PLATFORMS: SponsorPlatform[] = [
+  'instagram',
+  'facebook',
+  'facebook_instagram',
+  'tiktok',
+  'youtube',
+];
+
+const VALID_OBJECTIVES: SponsorObjective[] = [
+  'views',
+  'reach',
+  'engagement',
+  'messages',
+  'profile_visits',
+  'page_likes',
+  'followers',
+  'traffic',
+  'subscribers',
+];
+
+function sanitizeAiPlan(raw: any, fallback: AiCampaignPlan): AiCampaignPlan {
+  if (!raw || typeof raw !== 'object') return fallback;
+
+  const platform: SponsorPlatform = VALID_PLATFORMS.includes(raw.platform)
+    ? raw.platform
+    : fallback.platform;
+
+  const objective: SponsorObjective = VALID_OBJECTIVES.includes(raw.objective)
+    ? raw.objective
+    : fallback.objective;
+
+  const messageChannel: SponsorMessageChannel | undefined =
+    objective === 'messages'
+      ? raw.messageChannel === 'whatsapp' ||
+        raw.messageChannel === 'messenger' ||
+        raw.messageChannel === 'instagram'
+        ? raw.messageChannel
+        : fallback.messageChannel || 'instagram'
+      : undefined;
+
+  const minAge = Math.max(18, Math.min(65, Number(raw.minAge) || fallback.minAge));
+  const maxAge = Math.max(minAge, Math.min(70, Number(raw.maxAge) || fallback.maxAge));
+  const gender: 'all' | 'male' | 'female' =
+    raw.gender === 'male' || raw.gender === 'female' || raw.gender === 'all'
+      ? raw.gender
+      : fallback.gender;
+
+  const budgetUSD = Math.max(5, Math.min(150, Math.round(Number(raw.budgetUSD) || fallback.budgetUSD)));
+  const durationDays = Math.max(1, Math.min(40, Math.round(Number(raw.durationDays) || fallback.durationDays)));
+
+  const targetCities =
+    Array.isArray(raw.targetCities) && raw.targetCities.length > 0
+      ? raw.targetCities.filter((c: unknown) => typeof c === 'string')
+      : fallback.targetCities;
+
+  const tips =
+    Array.isArray(raw.tips) && raw.tips.length > 0
+      ? raw.tips.filter((t: unknown) => typeof t === 'string').slice(0, 4)
+      : fallback.tips;
+
+  return {
+    platform,
+    objective,
+    messageChannel,
+    targetCities: targetCities.length > 0 ? targetCities : fallback.targetCities,
+    minAge,
+    maxAge,
+    gender,
+    budgetUSD,
+    durationDays,
+    headline: typeof raw.headline === 'string' && raw.headline.trim() ? raw.headline.trim() : fallback.headline,
+    strategySummary:
+      typeof raw.strategySummary === 'string' && raw.strategySummary.trim()
+        ? raw.strategySummary.trim()
+        : fallback.strategySummary,
+    adCopySuggestion:
+      typeof raw.adCopySuggestion === 'string' && raw.adCopySuggestion.trim()
+        ? raw.adCopySuggestion.trim()
+        : fallback.adCopySuggestion,
+    tips,
+  };
+}
+
+export async function generateAiCampaignPlanAsync(params: {
+  prompt: string;
+  lang: 'ku' | 'ar' | 'en';
+  aiProvider?: 'gemini' | 'openai';
+  aiApiKey?: string;
+  aiModel?: string;
+}): Promise<AiCampaignPlan> {
+  const fallback = generateAiCampaignPlan({ prompt: params.prompt, lang: params.lang });
+  const apiKey = params.aiApiKey?.trim();
+  if (!apiKey) return fallback;
+
+  const provider = params.aiProvider || (apiKey.startsWith('sk-') ? 'openai' : 'gemini');
+  const langName = params.lang === 'ar' ? 'Arabic' : params.lang === 'en' ? 'English' : 'Kurdish Sorani';
+
+  const systemInstruction = `You are an expert Meta (Instagram/Facebook), TikTok, and YouTube Ads strategist in Iraq & Kurdistan.
+Return ONLY valid JSON matching this exact shape (no markdown, no code fences):
+{
+  "platform": "instagram" | "facebook" | "facebook_instagram" | "tiktok" | "youtube",
+  "objective": "views" | "engagement" | "messages" | "profile_visits" | "page_likes" | "followers" | "traffic" | "subscribers",
+  "messageChannel": "instagram" | "whatsapp" | "messenger" (only if objective is "messages"),
+  "targetCities": array of city IDs from ["erbil","sulaymaniyah","duhok","kirkuk","halabja","baghdad","basra","nineveh","zakho","soran","ranya","kalar"],
+  "minAge": number (18-65),
+  "maxAge": number (18-70),
+  "gender": "all" | "male" | "female",
+  "budgetUSD": number (5-150),
+  "durationDays": number (1-40),
+  "headline": string in ${langName},
+  "strategySummary": string in ${langName},
+  "adCopySuggestion": string in ${langName},
+  "tips": array of 3 short strings in ${langName}
+}`;
+
+  try {
+    if (provider === 'openai') {
+      const model = params.aiModel?.trim() || 'gpt-4o-mini';
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.5,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemInstruction },
+            { role: 'user', content: params.prompt.trim() },
+          ],
+        }),
+      });
+      if (!res.ok) return fallback;
+      const json = await res.json();
+      const text = json?.choices?.[0]?.message?.content;
+      if (!text) return fallback;
+      return sanitizeAiPlan(JSON.parse(text), fallback);
+    }
+
+    // Gemini API
+    const model = params.aiModel?.trim() || 'gemini-2.5-flash';
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: `${systemInstruction}\n\nUser request:\n${params.prompt.trim()}` }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.5,
+            responseMimeType: 'application/json',
+          },
+        }),
+      }
+    );
+    if (!res.ok) return fallback;
+    const json = await res.json();
+    const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return fallback;
+    const cleaned = text.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    return sanitizeAiPlan(JSON.parse(cleaned), fallback);
+  } catch {
+    return fallback;
+  }
+}

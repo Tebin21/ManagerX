@@ -56,6 +56,9 @@ export interface SponsorSettings {
   minFeeUSD: number;
   minBudgetUSD: number;
   exchangeRateIQD: number;
+  aiProvider?: 'gemini' | 'openai';
+  aiApiKey?: string;
+  aiModel?: string;
   paymentMethods: Record<PaymentMethodId, SponsorPaymentMethodConfig>;
   tutorials: SponsorTutorialItem[];
   updatedAt?: string;

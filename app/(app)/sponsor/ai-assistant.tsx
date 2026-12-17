@@ -26,7 +26,7 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useAuthStore } from '@/store/authStore';
 import { useBusinessStore } from '@/store/businessStore';
 import { useSponsorStore } from '@/store/sponsorStore';
-import { generateAiCampaignPlan, type AiCampaignPlan } from '@/lib/sponsor/aiCampaignEngine';
+import { generateAiCampaignPlanAsync, type AiCampaignPlan } from '@/lib/sponsor/aiCampaignEngine';
 import { calculateSponsorFee, getSponsorFeePercent, submitSponsorCampaign } from '@/lib/sponsor/sponsorService';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 import { fmtIQD } from '@/utils/formatters';
@@ -101,7 +101,7 @@ export default function SponsorAiAssistantScreen() {
     [isAr, isKu]
   );
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     const clean = prompt.trim();
     if (!clean) {
       Alert.alert(
@@ -117,15 +117,19 @@ export default function SponsorAiAssistantScreen() {
     setGenerating(true);
     setCopiedCopy(false);
 
-    setTimeout(() => {
-      const result = generateAiCampaignPlan({
+    try {
+      const result = await generateAiCampaignPlanAsync({
         prompt: clean,
         lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
+        aiProvider: settings.aiProvider,
+        aiApiKey: settings.aiApiKey,
+        aiModel: settings.aiModel,
       });
       setPlan(result);
-      setGenerating(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    }, 320);
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleCopyAdText = async () => {
