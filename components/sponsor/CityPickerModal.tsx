@@ -166,7 +166,7 @@ export function CityPickerModal({ visible, selectedCities, onChange, onClose }: 
   );
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View
           style={[
@@ -477,15 +477,17 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(2, 6, 23, 0.72)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
   },
   sheet: {
-    maxHeight: '92%',
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    width: '100%',
+    maxWidth: 500,
+    maxHeight: '86%',
+    borderRadius: 26,
     borderWidth: 1,
     padding: 18,
-    paddingBottom: 24,
   },
   header: {
     alignItems: 'center',
