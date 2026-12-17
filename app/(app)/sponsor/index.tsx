@@ -206,7 +206,7 @@ export default function SponsorHubScreen() {
             <DashboardQuickMenu hideCurrency />
 
             <TouchableOpacity
-              onPress={() => router.push('/(app)/settings' as never)}
+              onPress={() => router.push('/(app)/sponsor/settings' as never)}
               activeOpacity={0.7}
               style={[
                 styles.settingsBtn,
