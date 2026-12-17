@@ -1,0 +1,540 @@
+import React, { useState, useMemo } from 'react';
+import {
+  View,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+
+import { Text } from '@/components/ui/AppText';
+import { AppHeader } from '@/components/common/AppHeader';
+import { PremiumCard } from '@/components/ui/PremiumCard';
+import { TopUpModal } from '@/components/sponsor/TopUpModal';
+import { useAppTheme } from '@/contexts/ThemeContext';
+import { useRTL } from '@/lib/rtl';
+import { useResponsive } from '@/hooks/useResponsive';
+import { useLanguageStore } from '@/store/languageStore';
+import { useAuthStore } from '@/store/authStore';
+import { useBusinessStore } from '@/store/businessStore';
+import { useSponsorStore } from '@/store/sponsorStore';
+import { calculateSponsorFee, submitSponsorCampaign } from '@/lib/sponsor/sponsorService';
+import type { SponsorObjective, SponsorPlatform } from '@/lib/sponsor/types';
+import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
+
+const PLATFORMS: Array<{ id: SponsorPlatform; label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = [
+  { id: 'tiktok', label: 'TikTok', icon: 'logo-tiktok', color: '#EC4899' },
+  { id: 'instagram', label: 'Instagram', icon: 'logo-instagram', color: '#E1306C' },
+  { id: 'facebook', label: 'Facebook', icon: 'logo-facebook', color: '#1877F2' },
+  { id: 'youtube', label: 'YouTube', icon: 'logo-youtube', color: '#EF4444' },
+];
+
+const CITIES = [
+  { id: 'all_iraq', ku: 'هەموو عێراق', en: 'All Iraq', ar: 'كل العراق' },
+  { id: 'erbil', ku: 'هەولێر', en: 'Erbil', ar: 'أربيل' },
+  { id: 'sulaymaniyah', ku: 'سلێمانی', en: 'Sulaymaniyah', ar: 'السليمانية' },
+  { id: 'duhok', ku: 'دهۆک', en: 'Duhok', ar: 'دهوك' },
+  { id: 'halabja', ku: 'هەڵەبجە', en: 'Halabja', ar: 'حلبجة' },
+  { id: 'kirkuk', ku: 'کەرکوک', en: 'Kirkuk', ar: 'كركوك' },
+  { id: 'baghdad', ku: 'بەغدا', en: 'Baghdad', ar: 'بغداد' },
+  { id: 'mosul', ku: 'مووسڵ', en: 'Mosul', ar: 'الموصل' },
+  { id: 'basra', ku: 'بەسڕە', en: 'Basra', ar: 'البصرة' },
+];
+
+const BUDGET_PRESETS = [10, 25, 50, 100, 200];
+const DURATION_PRESETS = [3, 5, 7, 14, 30];
+
+export default function NewSponsorCampaignScreen() {
+  const router = useRouter();
+  const { colors, isDark } = useAppTheme();
+  const { isRTL, textAlign } = useRTL();
+  const { isTablet, contentContainerStyle } = useResponsive();
+  const lang = useLanguageStore((s) => s.language);
+  const isKu = lang === 'ku';
+  const isAr = lang === 'ar';
+
+  const user = useAuthStore((s) => s.user);
+  const businessName = useBusinessStore((s) => s.name);
+  const { settings, wallet } = useSponsorStore();
+
+  const [platform, setPlatform] = useState<SponsorPlatform>('tiktok');
+  const [objective, setObjective] = useState<SponsorObjective>('views');
+  const [postUrl, setPostUrl] = useState('');
+  const [sparkCode, setSparkCode] = useState('');
+  const [selectedCities, setSelectedCities] = useState<string[]>(['erbil']);
+  const [ageRange, setAgeRange] = useState('18 - 45');
+  const [gender, setGender] = useState<'all' | 'male' | 'female'>('all');
+  const [budgetText, setBudgetText] = useState('25');
+  const [durationDays, setDurationDays] = useState(5);
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [topUpOpen, setTopUpOpen] = useState(false);
+
+  const budgetUSD = Math.max(0, parseFloat(budgetText) || 0);
+  const feeUSD = useMemo(() => calculateSponsorFee(budgetUSD, settings), [budgetUSD, settings]);
+  const totalUSD = Number((budgetUSD + feeUSD).toFixed(2));
+  const hasEnoughBalance = wallet.balanceUSD + 0.001 >= totalUSD;
+
+  const objectives: Array<{ id: SponsorObjective; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+    { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر (Views)' : 'Views', icon: 'eye-outline' },
+    { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە (Messages)' : 'Messages', icon: 'chatbubble-ellipses-outline' },
+    { id: 'followers', label: isAr ? 'متابعين' : isKu ? 'فۆڵۆو' : 'Followers', icon: 'person-add-outline' },
+    { id: 'traffic', label: isAr ? 'زيارات رابط' : isKu ? 'کرتە (Traffic)' : 'Traffic', icon: 'link-outline' },
+  ];
+
+  const toggleCity = (cityId: string) => {
+    setSelectedCities((prev) => {
+      if (cityId === 'all_iraq') return ['all_iraq'];
+      const withoutAll = prev.filter((c) => c !== 'all_iraq');
+      if (withoutAll.includes(cityId)) {
+        const next = withoutAll.filter((c) => c !== cityId);
+        return next.length > 0 ? next : ['all_iraq'];
+      }
+      return [...withoutAll, cityId];
+    });
+  };
+
+  const handleSubmit = async () => {
+    if (!user?.email) {
+      Alert.alert(isKu ? 'هەڵە' : 'Error', isKu ? 'تکایە سەرەتا بچۆ ژوورەوە.' : 'Please sign in first.');
+      return;
+    }
+    if (!postUrl.trim() || !postUrl.trim().startsWith('http')) {
+      Alert.alert(
+        isKu ? 'لینک پێویستە' : 'Link Required',
+        isKu ? 'تکایە لینکی تەواوی پۆست یان ڤیدیۆکە بنووسە (بە https دەست پێ بکات).' : 'Please enter a valid post or video URL.'
+      );
+      return;
+    }
+    if (budgetUSD < settings.minBudgetUSD) {
+      Alert.alert(
+        isKu ? 'بودجە کەمە' : 'Budget Too Low',
+        isKu ? `کەمترین بودجە $${settings.minBudgetUSD}ـە.` : `Minimum budget is $${settings.minBudgetUSD}.`
+      );
+      return;
+    }
+    if (!hasEnoughBalance) {
+      Alert.alert(
+        isKu ? 'باڵانس بەش ناکات' : 'Insufficient Balance',
+        isKu ? 'تکایە سەرەتا باڵانس بخەرە سەر ئەکاونتەکەت.' : 'Please top up your balance first.',
+        [
+          { text: isKu ? 'سەرخستنی باڵانس' : 'Top Up', onPress: () => setTopUpOpen(true) },
+          { text: isKu ? 'داخستن' : 'Close', style: 'cancel' },
+        ]
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await submitSponsorCampaign({
+        email: user.email,
+        businessName: businessName || '',
+        platform,
+        objective,
+        postUrl: postUrl.trim(),
+        sparkCode: sparkCode.trim(),
+        targetCities: selectedCities,
+        ageRange,
+        gender,
+        notes: notes.trim(),
+        budgetUSD,
+        feeUSD,
+        durationDays,
+      });
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); } catch {}
+      Alert.alert(
+        isKu ? 'کەمپەین نێردرا' : 'Campaign Submitted',
+        isKu ? 'کەمپەینەکەت نێردرا و پارەکە لە باڵانس بڕدرا.' : 'Your campaign has been submitted for review.',
+        [{ text: isKu ? 'باشە' : 'OK', onPress: () => router.replace('/(app)/sponsor/history' as never) }]
+      );
+    } catch (err: any) {
+      const msg = err?.message === 'INSUFFICIENT_BALANCE'
+        ? (isKu ? 'باڵانسی ئەکاونتەکەت بەش ناکات.' : 'Insufficient wallet balance.')
+        : (isKu ? 'نەتوانرا کەمپەین بنێردرێت.' : 'Could not submit campaign.');
+      Alert.alert(isKu ? 'هەڵە' : 'Error', msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
+      <AppHeader
+        title={isAr ? 'إنشاء إعلان جديد' : isKu ? 'دروستکردنی سپۆنسەر' : 'New Sponsor Ad'}
+        showBack
+        onBack={() => router.back()}
+      />
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}>
+        {/* Platform Selector */}
+        <PremiumCard style={styles.card}>
+          <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+            {isAr ? 'اختر المنصة' : isKu ? 'پلاتفۆرم هەڵبژێرە' : 'Select Platform'}
+          </Text>
+          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            {PLATFORMS.map((p) => {
+              const active = platform === p.id;
+              return (
+                <TouchableOpacity
+                  key={p.id}
+                  onPress={() => setPlatform(p.id)}
+                  style={[
+                    styles.choicePill,
+                    {
+                      backgroundColor: active ? `${p.color}20` : (isDark ? '#1E293B' : '#F8FAFC'),
+                      borderColor: active ? p.color : (isDark ? '#334155' : '#E2E8F0'),
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                    },
+                  ]}
+                >
+                  <Ionicons name={p.icon} size={18} color={p.color} />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: colors.black }}>{p.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={[styles.secTitle, { color: colors.black, textAlign, marginTop: 16 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+            {isAr ? 'هدف الإعلان' : isKu ? 'ئامانجی سپۆنسەر' : 'Campaign Objective'}
+          </Text>
+          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            {objectives.map((o) => {
+              const active = objective === o.id;
+              return (
+                <TouchableOpacity
+                  key={o.id}
+                  onPress={() => setObjective(o.id)}
+                  style={[
+                    styles.choicePill,
+                    {
+                      backgroundColor: active ? `${colors.primary}20` : (isDark ? '#1E293B' : '#F8FAFC'),
+                      borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                    },
+                  ]}
+                >
+                  <Ionicons name={o.icon} size={16} color={active ? colors.primary : colors.gray500} />
+                  <Text style={[{ fontSize: 12.5, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                    {o.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </PremiumCard>
+
+        {/* Post Link & Spark Code */}
+        <PremiumCard style={styles.card}>
+          <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+            {isAr ? 'رابط المنشور أو الفيديو' : isKu ? 'لینکی پۆست یان ڤیدیۆ' : 'Post or Video Link'}
+          </Text>
+          <TextInput
+            value={postUrl}
+            onChangeText={setPostUrl}
+            placeholder="https://www.tiktok.com/@..."
+            placeholderTextColor={colors.gray400}
+            autoCapitalize="none"
+            keyboardType="url"
+            style={[
+              styles.input,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+                color: colors.black,
+              },
+            ]}
+          />
+
+          {platform === 'tiktok' && (
+            <>
+              <Text style={[styles.secTitle, { color: colors.gray500, textAlign, marginTop: 12, fontSize: 12 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                {isKu ? 'کۆدی Spark Ad (ئارەزوومەندانە بۆ TikTok)' : 'Spark Ad Code (Optional for TikTok)'}
+              </Text>
+              <TextInput
+                value={sparkCode}
+                onChangeText={setSparkCode}
+                placeholder="#..."
+                placeholderTextColor={colors.gray400}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    color: colors.black,
+                  },
+                ]}
+              />
+            </>
+          )}
+        </PremiumCard>
+
+        {/* Targeting */}
+        <PremiumCard style={styles.card}>
+          <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+            {isAr ? 'المدن المستهدفة' : isKu ? 'شارەکان' : 'Target Cities'}
+          </Text>
+          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            {CITIES.map((c) => {
+              const active = selectedCities.includes(c.id);
+              return (
+                <TouchableOpacity
+                  key={c.id}
+                  onPress={() => toggleCity(c.id)}
+                  style={[
+                    styles.cityChip,
+                    {
+                      backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
+                      borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                    },
+                  ]}
+                >
+                  <Text style={[{ fontSize: 12, fontWeight: '700', color: active ? '#0F172A' : colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                    {isAr ? c.ar : isKu ? c.ku : c.en}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={[styles.twoCols, { flexDirection: isRTL ? 'row-reverse' : 'row', marginTop: 14 }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.smallLabel, { color: colors.gray500, textAlign }]}>
+                {isKu ? 'تەمەن' : 'Age Range'}
+              </Text>
+              <TextInput
+                value={ageRange}
+                onChangeText={setAgeRange}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    color: colors.black,
+                    textAlign: 'center',
+                  },
+                ]}
+              />
+            </View>
+            <View style={{ flex: 1.4 }}>
+              <Text style={[styles.smallLabel, { color: colors.gray500, textAlign }]}>
+                {isKu ? 'ڕەگەز' : 'Gender'}
+              </Text>
+              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 6 }}>
+                {(['all', 'male', 'female'] as const).map((g) => {
+                  const active = gender === g;
+                  return (
+                    <TouchableOpacity
+                      key={g}
+                      onPress={() => setGender(g)}
+                      style={[
+                        styles.genderBtn,
+                        {
+                          backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
+                          borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                        },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
+                        {g === 'all' ? (isKu ? 'هەموو' : 'All') : g === 'male' ? (isKu ? 'نێر' : 'Male') : (isKu ? 'مێ' : 'Female')}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        </PremiumCard>
+
+        {/* Budget & Duration */}
+        <PremiumCard style={styles.card}>
+          <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+            {isKu ? 'بودجە (دۆلار $) و ماوە (ڕۆژ)' : 'Budget (USD) & Duration'}
+          </Text>
+          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 10 }]}>
+            {BUDGET_PRESETS.map((b) => {
+              const active = budgetUSD === b;
+              return (
+                <TouchableOpacity
+                  key={b}
+                  onPress={() => setBudgetText(String(b))}
+                  style={[
+                    styles.cityChip,
+                    {
+                      backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
+                      borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: active ? '#0F172A' : colors.black }}>${b}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <TextInput
+            value={budgetText}
+            onChangeText={setBudgetText}
+            keyboardType="decimal-pad"
+            placeholder="25"
+            placeholderTextColor={colors.gray400}
+            style={[
+              styles.input,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+                color: colors.black,
+              },
+            ]}
+          />
+
+          <Text style={[styles.smallLabel, { color: colors.gray500, textAlign, marginTop: 12 }]}>
+            {isKu ? 'ژمارەی ڕۆژ' : 'Duration (Days)'}
+          </Text>
+          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            {DURATION_PRESETS.map((d) => {
+              const active = durationDays === d;
+              return (
+                <TouchableOpacity
+                  key={d}
+                  onPress={() => setDurationDays(d)}
+                  style={[
+                    styles.cityChip,
+                    {
+                      backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#F8FAFC'),
+                      borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
+                    {d} {isKu ? 'ڕۆژ' : 'd'}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={[styles.smallLabel, { color: colors.gray500, textAlign, marginTop: 12 }]}>
+            {isKu ? 'تێبینی زیادە (ئارەزوومەندانە)' : 'Additional Notes (Optional)'}
+          </Text>
+          <TextInput
+            value={notes}
+            onChangeText={setNotes}
+            placeholder={isKu ? 'هەر تێبینییەکت هەیە بینووسە...' : 'Any notes...'}
+            placeholderTextColor={colors.gray400}
+            multiline
+            style={[
+              styles.input,
+              {
+                height: 74,
+                textAlignVertical: 'top',
+                paddingTop: 10,
+                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+                color: colors.black,
+                textAlign,
+              },
+            ]}
+          />
+        </PremiumCard>
+
+        {/* Summary & Submit */}
+        <PremiumCard style={styles.card}>
+          <View style={[styles.sumRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            <Text style={{ color: colors.gray500, fontSize: 13 }}>{isKu ? 'بودجەی سپۆنسەر' : 'Ad Budget'}</Text>
+            <Text style={{ color: colors.black, fontWeight: '700' }}>${budgetUSD.toFixed(2)}</Text>
+          </View>
+          <View style={[styles.sumRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            <Text style={{ color: colors.gray500, fontSize: 13 }}>
+              {isKu ? `کرێی خزمەتگوزاری (${settings.commissionPercent}%)` : `Service Fee (${settings.commissionPercent}%)`}
+            </Text>
+            <Text style={{ color: colors.black, fontWeight: '700' }}>${feeUSD.toFixed(2)}</Text>
+          </View>
+          <View style={[styles.sumRow, { flexDirection: isRTL ? 'row-reverse' : 'row', borderTopWidth: 1, borderTopColor: colors.gray200, paddingTop: 10, marginTop: 6 }]}>
+            <Text style={[{ color: colors.black, fontSize: 15, fontWeight: '800' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+              {isKu ? 'کۆی گشتی' : 'Total'}
+            </Text>
+            <Text style={{ color: colors.primary, fontSize: 18, fontWeight: '900' }}>${totalUSD.toFixed(2)}</Text>
+          </View>
+          <Text style={{ fontSize: 12, color: hasEnoughBalance ? '#10B981' : '#EF4444', fontWeight: '700', marginTop: 6, textAlign }}>
+            {isKu ? `باڵانسی ئێستات: $${wallet.balanceUSD.toFixed(2)}` : `Available balance: $${wallet.balanceUSD.toFixed(2)}`}
+          </Text>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            disabled={submitting}
+            onPress={handleSubmit}
+            style={[styles.submitBtn, { backgroundColor: colors.primary }]}
+          >
+            {submitting ? (
+              <ActivityIndicator color="#0F172A" />
+            ) : (
+              <Text style={[styles.submitText, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {isKu ? 'ناردن و دەستپێکردنی سپۆنسەر' : 'Submit Campaign'}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </PremiumCard>
+      </ScrollView>
+
+      <TopUpModal visible={topUpOpen} onClose={() => setTopUpOpen(false)} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  body: { padding: 16, paddingBottom: 40, gap: 12 },
+  card: { padding: 16 },
+  secTitle: { fontSize: 14, fontWeight: '800', marginBottom: 10 },
+  smallLabel: { fontSize: 12, fontWeight: '600', marginBottom: 6 },
+  gridRow: { flexWrap: 'wrap', gap: 8 },
+  choicePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    gap: 6,
+  },
+  cityChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  input: {
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    fontSize: 14,
+  },
+  twoCols: { gap: 10 },
+  genderBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sumRow: {
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  submitBtn: {
+    marginTop: 14,
+    height: 50,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitText: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
+});

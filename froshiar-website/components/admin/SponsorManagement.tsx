@@ -1,0 +1,811 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import {
+  Megaphone,
+  Wallet,
+  CreditCard,
+  PlayCircle,
+  CheckCircle2,
+  XCircle,
+  ExternalLink,
+  Copy,
+  Save,
+  Plus,
+  Trash2,
+  Eye,
+  Loader2,
+  X,
+} from 'lucide-react';
+import { getClientFirestore } from '@/lib/firebase';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+  runTransaction,
+} from 'firebase/firestore';
+
+type PaymentMethodId = 'fib' | 'qi' | 'fastpay' | 'asiapay';
+type CampaignStatus = 'pending' | 'active' | 'completed' | 'rejected';
+
+interface PaymentMethodCfg {
+  id: PaymentMethodId;
+  name: string;
+  nameKu: string;
+  nameAr: string;
+  enabled: boolean;
+  accountNumber: string;
+  accountName: string;
+  qrImageUrl: string;
+  instructionsKu: string;
+  instructionsEn: string;
+  instructionsAr: string;
+}
+
+interface TutorialItem {
+  id: string;
+  titleKu: string;
+  titleEn: string;
+  titleAr: string;
+  descKu: string;
+  descEn: string;
+  descAr: string;
+  platform: 'general' | 'tiktok' | 'instagram' | 'facebook' | 'youtube';
+  videoUrl: string;
+  duration?: string;
+  createdAt: string;
+}
+
+interface SponsorSettings {
+  enabledIOS: boolean;
+  enabledAndroid: boolean;
+  commissionPercent: number;
+  minFeeUSD: number;
+  minBudgetUSD: number;
+  exchangeRateIQD: number;
+  paymentMethods: Record<PaymentMethodId, PaymentMethodCfg>;
+  tutorials: TutorialItem[];
+  updatedAt?: string;
+}
+
+interface TopUpItem {
+  id: string;
+  email: string;
+  displayName?: string;
+  businessName?: string;
+  amountIQD: number;
+  amountUSD: number;
+  method: PaymentMethodId;
+  screenshotUrl: string;
+  status: 'pending' | 'approved' | 'rejected';
+  adminNote?: string;
+  createdAt: string;
+}
+
+interface CampaignItem {
+  id: string;
+  email: string;
+  businessName?: string;
+  platform: string;
+  objective: string;
+  postUrl: string;
+  sparkCode?: string;
+  targetCities: string[];
+  ageRange: string;
+  gender: string;
+  notes?: string;
+  budgetUSD: number;
+  feeUSD: number;
+  totalUSD: number;
+  durationDays: number;
+  status: CampaignStatus;
+  metrics: { spent: number; reach: number; views: number; clicks: number; messages: number };
+  adminNote?: string;
+  createdAt: string;
+}
+
+const DEFAULT_SETTINGS: SponsorSettings = {
+  enabledIOS: true,
+  enabledAndroid: true,
+  commissionPercent: 10,
+  minFeeUSD: 3,
+  minBudgetUSD: 10,
+  exchangeRateIQD: 1310,
+  paymentMethods: {
+    fib: {
+      id: 'fib',
+      name: 'FIB',
+      nameKu: 'بانکی ئێف ئای بی (FIB)',
+      nameAr: 'بنك FIB',
+      enabled: true,
+      accountNumber: '',
+      accountName: 'Froshiar Ads',
+      qrImageUrl: '',
+      instructionsKu: 'بڕە پارەکە بنێرە بۆ ئەم ژمارە یان QR کۆدە، پاشان سکرینشۆتی پارەدانەکە باربکە.',
+      instructionsEn: 'Transfer the exact amount to this FIB number or QR code, then upload the receipt screenshot.',
+      instructionsAr: 'قم بتحويل المبلغ إلى رقم FIB أو رمز QR هذا، ثم ارفع لقطة شاشة للإيصال.',
+    },
+    qi: {
+      id: 'qi',
+      name: 'Qi Card',
+      nameKu: 'کی کارد (Qi Card)',
+      nameAr: 'كي كارد (Qi Card)',
+      enabled: true,
+      accountNumber: '',
+      accountName: 'Froshiar Ads',
+      qrImageUrl: '',
+      instructionsKu: 'بڕە پارەکە بنێرە بۆ ئەم کارتی کی کاردە یان QR کۆدە و سکرینشۆتەکە باربکە.',
+      instructionsEn: 'Send the amount to this Qi Card or QR code, then upload the screenshot.',
+      instructionsAr: 'أرسل المبلغ إلى بطاقة كي كارد أو رمز QR هذا، ثم ارفع صورة الإيصال.',
+    },
+    fastpay: {
+      id: 'fastpay',
+      name: 'FastPay',
+      nameKu: 'فاست پەی (FastPay)',
+      nameAr: 'فاست باي (FastPay)',
+      enabled: true,
+      accountNumber: '',
+      accountName: 'Froshiar Ads',
+      qrImageUrl: '',
+      instructionsKu: 'پارەکە لە ڕێگەی FastPay بنێرە بۆ ئەم ژمارەیە یان QR کۆدە و سکرینشۆتی وەسڵەکە باربکە.',
+      instructionsEn: 'Transfer via FastPay to this number or QR code, then upload the confirmation screenshot.',
+      instructionsAr: 'قم بالتحويل عبر FastPay إلى هذا الرقم أو رمز QR، ثم ارفع لقطة شاشة التحويل.',
+    },
+    asiapay: {
+      id: 'asiapay',
+      name: 'AsiaPay',
+      nameKu: 'ئاسیا پەی (AsiaPay)',
+      nameAr: 'آسيا باي (AsiaPay)',
+      enabled: true,
+      accountNumber: '',
+      accountName: 'Froshiar Ads',
+      qrImageUrl: '',
+      instructionsKu: 'پارەکە لە ڕێگەی AsiaPay بنێرە بۆ ئەم ژمارەیە یان QR کۆدە و سکرینشۆتەکە باربکە.',
+      instructionsEn: 'Transfer via AsiaPay to this number or QR code, then upload the receipt screenshot.',
+      instructionsAr: 'قم بالتحويل عبر AsiaPay إلى هذا الرقم أو رمز QR، ثم ارفع لقطة شاشة الإيصال.',
+    },
+  },
+  tutorials: [],
+};
+
+function cleanEmailDocId(email: string) {
+  return email.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+}
+
+export default function SponsorManagement({ isDarkMode, language }: { isDarkMode: boolean; language: 'ku' | 'en' }) {
+  const isKu = language === 'ku';
+  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'tutorials'>('topups');
+  const [topups, setTopups] = useState<TopUpItem[]>([]);
+  const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
+  const [settings, setSettings] = useState<SponsorSettings>(DEFAULT_SETTINGS);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [previewImg, setPreviewImg] = useState<string | null>(null);
+  const [editingMetricsId, setEditingMetricsId] = useState<string | null>(null);
+  const [metricsDraft, setMetricsDraft] = useState({ spent: 0, reach: 0, views: 0, clicks: 0, messages: 0, adminNote: '' });
+  const [newTut, setNewTut] = useState<Omit<TutorialItem, 'id' | 'createdAt'>>({
+    titleKu: '',
+    titleEn: '',
+    titleAr: '',
+    descKu: '',
+    descEn: '',
+    descAr: '',
+    platform: 'general',
+    videoUrl: '',
+    duration: '',
+  });
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const db = getClientFirestore();
+    if (!db) return;
+
+    const u1 = onSnapshot(doc(db, 'app_config', 'sponsor_settings'), (snap) => {
+      if (snap.exists()) {
+        const d = snap.data() as Partial<SponsorSettings>;
+        setSettings({
+          ...DEFAULT_SETTINGS,
+          ...d,
+          paymentMethods: {
+            fib: { ...DEFAULT_SETTINGS.paymentMethods.fib, ...(d.paymentMethods?.fib || {}) },
+            qi: { ...DEFAULT_SETTINGS.paymentMethods.qi, ...(d.paymentMethods?.qi || {}) },
+            fastpay: { ...DEFAULT_SETTINGS.paymentMethods.fastpay, ...(d.paymentMethods?.fastpay || {}) },
+            asiapay: { ...DEFAULT_SETTINGS.paymentMethods.asiapay, ...(d.paymentMethods?.asiapay || {}) },
+          },
+          tutorials: Array.isArray(d.tutorials) ? d.tutorials : [],
+        });
+      }
+    });
+
+    const u2 = onSnapshot(collection(db, 'sponsor_topups'), (snap) => {
+      const list: TopUpItem[] = [];
+      snap.forEach((d) => list.push({ id: d.id, ...(d.data() as Omit<TopUpItem, 'id'>) }));
+      list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      setTopups(list);
+    });
+
+    const u3 = onSnapshot(collection(db, 'sponsor_campaigns'), (snap) => {
+      const list: CampaignItem[] = [];
+      snap.forEach((d) => list.push({ id: d.id, ...(d.data() as Omit<CampaignItem, 'id'>) }));
+      list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      setCampaigns(list);
+    });
+
+    return () => {
+      u1();
+      u2();
+      u3();
+    };
+  }, []);
+
+  const handleApproveTopUp = async (item: TopUpItem) => {
+    const db = getClientFirestore();
+    if (!db || item.status === 'approved') return;
+    const nowIso = new Date().toISOString();
+    try {
+      await runTransaction(db, async (tx) => {
+        const topupRef = doc(db, 'sponsor_topups', item.id);
+        const topupSnap = await tx.get(topupRef);
+        if (!topupSnap.exists() || topupSnap.data()?.status === 'approved') return;
+
+        const walletRef = doc(db, 'sponsor_wallets', cleanEmailDocId(item.email));
+        const walletSnap = await tx.get(walletRef);
+        const curBal = walletSnap.exists() ? Number(walletSnap.data()?.balanceUSD ?? 0) : 0;
+        const curTop = walletSnap.exists() ? Number(walletSnap.data()?.totalTopUpUSD ?? 0) : 0;
+        const curSpent = walletSnap.exists() ? Number(walletSnap.data()?.totalSpentUSD ?? 0) : 0;
+
+        tx.set(
+          walletRef,
+          {
+            email: item.email.toLowerCase(),
+            balanceUSD: Number((curBal + item.amountUSD).toFixed(2)),
+            totalTopUpUSD: Number((curTop + item.amountUSD).toFixed(2)),
+            totalSpentUSD: curSpent,
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        );
+        tx.update(topupRef, { status: 'approved', updatedAt: nowIso });
+      });
+      setMsg(isKu ? `باڵانسی $${item.amountUSD.toFixed(2)} زیادکرا بۆ ${item.email}` : `Approved $${item.amountUSD.toFixed(2)} for ${item.email}`);
+    } catch (e) {
+      console.error(e);
+      alert('Failed to approve top-up');
+    }
+  };
+
+  const handleRejectTopUp = async (item: TopUpItem) => {
+    const db = getClientFirestore();
+    if (!db) return;
+    const reason = prompt(isKu ? 'هۆکاری ڕەتکردنەوە (ئارەزوومەندانە):' : 'Rejection reason (optional):') || '';
+    await updateDoc(doc(db, 'sponsor_topups', item.id), {
+      status: 'rejected',
+      adminNote: reason,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleCampaignStatus = async (cmp: CampaignItem, nextStatus: CampaignStatus) => {
+    const db = getClientFirestore();
+    if (!db) return;
+    const nowIso = new Date().toISOString();
+    await runTransaction(db, async (tx) => {
+      const cmpRef = doc(db, 'sponsor_campaigns', cmp.id);
+      const cmpSnap = await tx.get(cmpRef);
+      if (!cmpSnap.exists()) return;
+      const prevStatus = cmpSnap.data()?.status as CampaignStatus;
+
+      if (nextStatus === 'rejected' && prevStatus !== 'rejected') {
+        const walletRef = doc(db, 'sponsor_wallets', cleanEmailDocId(cmp.email));
+        const walletSnap = await tx.get(walletRef);
+        const curBal = walletSnap.exists() ? Number(walletSnap.data()?.balanceUSD ?? 0) : 0;
+        const curSpent = walletSnap.exists() ? Number(walletSnap.data()?.totalSpentUSD ?? 0) : 0;
+        tx.set(
+          walletRef,
+          {
+            email: cmp.email.toLowerCase(),
+            balanceUSD: Number((curBal + cmp.totalUSD).toFixed(2)),
+            totalSpentUSD: Number(Math.max(0, curSpent - cmp.totalUSD).toFixed(2)),
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        );
+      }
+
+      tx.update(cmpRef, { status: nextStatus, updatedAt: nowIso });
+    });
+  };
+
+  const handleSaveMetrics = async (cmpId: string) => {
+    const db = getClientFirestore();
+    if (!db) return;
+    await updateDoc(doc(db, 'sponsor_campaigns', cmpId), {
+      metrics: {
+        spent: Number(metricsDraft.spent) || 0,
+        reach: Number(metricsDraft.reach) || 0,
+        views: Number(metricsDraft.views) || 0,
+        clicks: Number(metricsDraft.clicks) || 0,
+        messages: Number(metricsDraft.messages) || 0,
+      },
+      adminNote: metricsDraft.adminNote,
+      updatedAt: new Date().toISOString(),
+    });
+    setEditingMetricsId(null);
+    setMsg(isKu ? 'ئامارەکانی کەمپەین نوێکرانەوە.' : 'Campaign metrics updated.');
+  };
+
+  const saveSettingsToFirestore = async (nextSettings: SponsorSettings) => {
+    const db = getClientFirestore();
+    if (!db) return;
+    setSavingSettings(true);
+    try {
+      await setDoc(
+        doc(db, 'app_config', 'sponsor_settings'),
+        { ...nextSettings, updatedAt: new Date().toISOString() },
+        { merge: true }
+      );
+      setMsg(isKu ? 'ڕێکخستنەکانی سپۆنسەر پاشەکەوت کران.' : 'Sponsor settings saved.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleQrFileUpload = (methodId: PaymentMethodId, file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      setSettings((prev) => ({
+        ...prev,
+        paymentMethods: {
+          ...prev.paymentMethods,
+          [methodId]: { ...prev.paymentMethods[methodId], qrImageUrl: dataUrl },
+        },
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddTutorial = async () => {
+    if (!newTut.titleKu.trim() || !newTut.videoUrl.trim()) return;
+    const nextItem: TutorialItem = {
+      id: `tut_${Date.now()}`,
+      ...newTut,
+      createdAt: new Date().toISOString(),
+    };
+    const nextSettings: SponsorSettings = {
+      ...settings,
+      tutorials: [nextItem, ...settings.tutorials],
+    };
+    setSettings(nextSettings);
+    await saveSettingsToFirestore(nextSettings);
+    setNewTut({
+      titleKu: '',
+      titleEn: '',
+      titleAr: '',
+      descKu: '',
+      descEn: '',
+      descAr: '',
+      platform: 'general',
+      videoUrl: '',
+      duration: '',
+    });
+  };
+
+  const pendingTopUpsCount = topups.filter((t) => t.status === 'pending').length;
+  const pendingCampaignsCount = campaigns.filter((c) => c.status === 'pending').length;
+  const cardBg = isDarkMode ? 'bg-[#12192A] border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900';
+
+  return (
+    <div className="space-y-4 sm:space-y-6">
+      {/* Header & Sub-tabs */}
+      <div className={`p-4 sm:p-6 rounded-3xl border shadow-sm ${cardBg}`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-slate-950 shadow-md">
+              <Megaphone className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black">{isKu ? 'بەڕێوەبردنی سپۆنسەر و ڕیکلام' : 'Sponsor & Ads Management'}</h2>
+              <p className="text-xs text-slate-400">
+                {isKu ? 'باڵانس، سکرینشۆتەکان (FIB / Qi / FastPay / AsiaPay)، کەمپەین و فێرکارییەکان' : 'Wallets, Top-ups, Campaigns, Payments & Tutorials'}
+              </p>
+            </div>
+          </div>
+
+          {msg && (
+            <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-500 text-xs font-bold">
+              {msg}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {[
+            { id: 'topups' as const, label: isKu ? `پارە سەرخستن (${pendingTopUpsCount})` : `Top-ups (${pendingTopUpsCount})`, icon: <Wallet className="w-4 h-4" /> },
+            { id: 'campaigns' as const, label: isKu ? `کەمپەینەکان (${pendingCampaignsCount})` : `Campaigns (${pendingCampaignsCount})`, icon: <Megaphone className="w-4 h-4" /> },
+            { id: 'payments' as const, label: isKu ? 'پەیمێنت و کۆمیشن' : 'Payments & Commission', icon: <CreditCard className="w-4 h-4" /> },
+            { id: 'tutorials' as const, label: isKu ? 'فێرکارییەکان' : 'Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
+          ].map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setSubTab(t.id)}
+              className={`px-3.5 py-2 rounded-2xl border text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
+                subTab === t.id
+                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  : isDarkMode
+                  ? 'bg-slate-800 border-slate-700 text-slate-300'
+                  : 'bg-slate-100 border-slate-300 text-slate-700'
+              }`}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* TAB 1: TOP-UPS */}
+      {subTab === 'topups' && (
+        <div className="space-y-3">
+          {topups.length === 0 ? (
+            <div className={`p-10 rounded-3xl border text-center text-sm text-slate-400 ${cardBg}`}>
+              {isKu ? 'هیچ داواکارییەکی پارە سەرخستن نییە.' : 'No top-up requests yet.'}
+            </div>
+          ) : (
+            topups.map((item) => (
+              <div key={item.id} className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${cardBg}`}>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-sm">{item.email}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-500">
+                      {item.method.toUpperCase()}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        item.status === 'approved'
+                          ? 'bg-emerald-500/15 text-emerald-500'
+                          : item.status === 'rejected'
+                          ? 'bg-red-500/15 text-red-500'
+                          : 'bg-sky-500/15 text-sky-500'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                  <div className="text-sm font-black text-emerald-500">
+                    {item.amountIQD.toLocaleString()} IQD (${item.amountUSD.toFixed(2)})
+                  </div>
+                  <div className="text-[11px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {item.screenshotUrl && (
+                    <button
+                      onClick={() => setPreviewImg(item.screenshotUrl)}
+                      className="px-3 py-2 rounded-xl border border-slate-700/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Eye className="w-4 h-4" />
+                      <span>{isKu ? 'بینینی سکرینشۆت' : 'View Proof'}</span>
+                    </button>
+                  )}
+                  {item.status === 'pending' && (
+                    <>
+                      <button
+                        onClick={() => handleApproveTopUp(item)}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{isKu ? 'پەسەندکردن' : 'Approve'}</span>
+                      </button>
+                      <button
+                        onClick={() => handleRejectTopUp(item)}
+                        className="px-3.5 py-2 rounded-xl bg-red-500/15 text-red-500 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        <span>{isKu ? 'ڕەتکردنەوە' : 'Reject'}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: CAMPAIGNS */}
+      {subTab === 'campaigns' && (
+        <div className="space-y-3">
+          {campaigns.length === 0 ? (
+            <div className={`p-10 rounded-3xl border text-center text-sm text-slate-400 ${cardBg}`}>
+              {isKu ? 'هیچ کەمپەینێک تۆمار نەکراوە.' : 'No campaigns yet.'}
+            </div>
+          ) : (
+            campaigns.map((cmp) => (
+              <div key={cmp.id} className={`p-4 rounded-2xl border space-y-3 ${cardBg}`}>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-500 text-xs font-extrabold">
+                      {cmp.platform.toUpperCase()}
+                    </span>
+                    <span className="font-bold text-sm">{cmp.email}</span>
+                    <span className="text-xs text-slate-400">({cmp.targetCities.join(', ')})</span>
+                  </div>
+                  <div className="text-sm font-black">
+                    ${cmp.budgetUSD.toFixed(2)} + ${cmp.feeUSD.toFixed(2)} fee = <span className="text-emerald-500">${cmp.totalUSD.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap text-xs">
+                  <a href={cmp.postUrl} target="_blank" rel="noreferrer" className="text-sky-500 underline flex items-center gap-1 break-all">
+                    <span>{cmp.postUrl}</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  </a>
+                  <button
+                    onClick={() => navigator.clipboard?.writeText(cmp.postUrl)}
+                    className="px-2 py-1 rounded-lg border border-slate-700/40 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Copy</span>
+                  </button>
+                  {cmp.sparkCode && <span className="font-mono bg-pink-500/15 text-pink-500 px-2 py-0.5 rounded">Spark: {cmp.sparkCode}</span>}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {(['pending', 'active', 'completed', 'rejected'] as CampaignStatus[]).map((st) => (
+                    <button
+                      key={st}
+                      onClick={() => handleCampaignStatus(cmp, st)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                        cmp.status === st
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                          : isDarkMode
+                          ? 'bg-slate-800 border-slate-700 text-slate-300'
+                          : 'bg-slate-100 border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+
+                  <button
+                    onClick={() => {
+                      setEditingMetricsId(cmp.id);
+                      setMetricsDraft({ ...cmp.metrics, adminNote: cmp.adminNote || '' });
+                    }}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-500/15 text-blue-500 cursor-pointer"
+                  >
+                    {isKu ? 'نوێکردنەوەی داتا و ئامار' : 'Edit Metrics'}
+                  </button>
+                </div>
+
+                {editingMetricsId === cmp.id && (
+                  <div className="p-3 rounded-2xl border border-slate-700/40 grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
+                    {(['spent', 'views', 'reach', 'clicks', 'messages'] as const).map((k) => (
+                      <div key={k}>
+                        <label className="text-[10px] uppercase text-slate-400 block mb-1">{k}</label>
+                        <input
+                          type="number"
+                          value={metricsDraft[k]}
+                          onChange={(e) => setMetricsDraft((p) => ({ ...p, [k]: Number(e.target.value) }))}
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-700/40 bg-transparent text-xs font-mono"
+                        />
+                      </div>
+                    ))}
+                    <button
+                      onClick={() => handleSaveMetrics(cmp.id)}
+                      className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+                    >
+                      Save
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: PAYMENTS & COMMISSION */}
+      {subTab === 'payments' && (
+        <div className="space-y-4">
+          <div className={`p-4 sm:p-5 rounded-3xl border grid grid-cols-1 sm:grid-cols-4 gap-3 ${cardBg}`}>
+            <div>
+              <label className="text-xs text-slate-400 block mb-1">{isKu ? 'ڕێژەی کۆمیشن (%)' : 'Commission (%)'}</label>
+              <input
+                type="number"
+                value={settings.commissionPercent}
+                onChange={(e) => setSettings((p) => ({ ...p, commissionPercent: Number(e.target.value) || 0 }))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm font-bold"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-slate-400 block mb-1">{isKu ? 'کەمترین کرێ ($)' : 'Min Fee ($)'}</label>
+              <input
+                type="number"
+                value={settings.minFeeUSD}
+                onChange={(e) => setSettings((p) => ({ ...p, minFeeUSD: Number(e.target.value) || 0 }))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm font-bold"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-slate-400 block mb-1">{isKu ? 'کەمترین بودجە ($)' : 'Min Budget ($)'}</label>
+              <input
+                type="number"
+                value={settings.minBudgetUSD}
+                onChange={(e) => setSettings((p) => ({ ...p, minBudgetUSD: Number(e.target.value) || 0 }))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm font-bold"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-slate-400 block mb-1">{isKu ? 'نرخی ١ دۆلار (IQD)' : 'Exchange Rate (IQD/$)'}</label>
+              <input
+                type="number"
+                value={settings.exchangeRateIQD}
+                onChange={(e) => setSettings((p) => ({ ...p, exchangeRateIQD: Number(e.target.value) || 1310 }))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm font-bold"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {(['fib', 'qi', 'fastpay', 'asiapay'] as PaymentMethodId[]).map((id) => {
+              const pm = settings.paymentMethods[id];
+              return (
+                <div key={id} className={`p-4 rounded-3xl border space-y-3 ${cardBg}`}>
+                  <div className="flex items-center justify-between">
+                    <span className="font-black text-sm">{pm.name}</span>
+                    <button
+                      onClick={() =>
+                        setSettings((p) => ({
+                          ...p,
+                          paymentMethods: {
+                            ...p.paymentMethods,
+                            [id]: { ...pm, enabled: !pm.enabled },
+                          },
+                        }))
+                      }
+                      className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                        pm.enabled ? 'bg-emerald-500/15 text-emerald-500' : 'bg-slate-500/15 text-slate-400'
+                      }`}
+                    >
+                      {pm.enabled ? 'Enabled' : 'Disabled'}
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    placeholder={isKu ? 'ژمارەی مۆبایل / کارت' : 'Account / Phone Number'}
+                    value={pm.accountNumber}
+                    onChange={(e) =>
+                      setSettings((p) => ({
+                        ...p,
+                        paymentMethods: { ...p.paymentMethods, [id]: { ...pm, accountNumber: e.target.value } },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                  />
+
+                  <input
+                    type="text"
+                    placeholder={isKu ? 'ناوی خاوەن هەژمار' : 'Account Name'}
+                    value={pm.accountName}
+                    onChange={(e) =>
+                      setSettings((p) => ({
+                        ...p,
+                        paymentMethods: { ...p.paymentMethods, [id]: { ...pm, accountName: e.target.value } },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                  />
+
+                  <div className="flex items-center gap-2">
+                    <label className="px-3 py-2 rounded-xl border border-slate-700/40 text-xs font-bold cursor-pointer">
+                      {isKu ? 'بارکردنی QR Code' : 'Upload QR Image'}
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => handleQrFileUpload(id, e.target.files?.[0])} />
+                    </label>
+                    {pm.qrImageUrl && <img src={pm.qrImageUrl} alt="QR" className="w-12 h-12 rounded-lg bg-white p-1 object-contain" />}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={() => saveSettingsToFirestore(settings)}
+            disabled={savingSettings}
+            className="px-5 py-3 rounded-2xl bg-emerald-500 text-slate-950 font-black text-sm flex items-center gap-2 cursor-pointer"
+          >
+            {savingSettings ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            <span>{isKu ? 'پاشەکەوتکردنی ڕێکخستنەکان' : 'Save Sponsor Settings'}</span>
+          </button>
+        </div>
+      )}
+
+      {/* TAB 4: TUTORIALS */}
+      {subTab === 'tutorials' && (
+        <div className="space-y-4">
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <h3 className="font-bold text-sm">{isKu ? 'زیادکردنی فێرکاری نوێ' : 'Add New Tutorial'}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder={isKu ? 'ناونیشان بە کوردی' : 'Title (Kurdish)'}
+                value={newTut.titleKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, titleKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Video URL (YouTube / Link)"
+                value={newTut.videoUrl}
+                onChange={(e) => setNewTut((p) => ({ ...p, videoUrl: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder={isKu ? 'کورتە باس بە کوردی' : 'Description (Kurdish)'}
+                value={newTut.descKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, descKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <select
+                value={newTut.platform}
+                onChange={(e) => setNewTut((p) => ({ ...p, platform: e.target.value as TutorialItem['platform'] }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              >
+                <option value="general">General</option>
+                <option value="tiktok">TikTok</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="youtube">YouTube</option>
+              </select>
+            </div>
+            <button
+              onClick={handleAddTutorial}
+              className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isKu ? 'زیادکردنی فێرکاری' : 'Add Tutorial'}</span>
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            {settings.tutorials.map((tut) => (
+              <div key={tut.id} className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${cardBg}`}>
+                <div>
+                  <div className="font-bold text-sm">{tut.titleKu}</div>
+                  <div className="text-xs text-slate-400">{tut.platform.toUpperCase()} • {tut.videoUrl}</div>
+                </div>
+                <button
+                  onClick={async () => {
+                    const next = { ...settings, tutorials: settings.tutorials.filter((x) => x.id !== tut.id) };
+                    setSettings(next);
+                    await saveSettingsToFirestore(next);
+                  }}
+                  className="p-2 rounded-xl bg-red-500/15 text-red-500 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Screenshot Preview Modal */}
+      {previewImg && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setPreviewImg(null)}>
+          <div className="relative max-w-lg w-full bg-slate-900 rounded-2xl p-3" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setPreviewImg(null)} className="absolute top-3 right-3 p-2 rounded-full bg-black/60 text-white cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+            <img src={previewImg} alt="Receipt Proof" className="w-full max-h-[75vh] object-contain rounded-xl" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

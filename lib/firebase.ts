@@ -27,6 +27,7 @@ import {
   serverTimestamp,
   query,
   where,
+  runTransaction,
   type Firestore,
 } from '@react-native-firebase/firestore';
 
@@ -35,7 +36,7 @@ export const isFirebaseAvailable = true;
 export { onAuthStateChanged, signInWithCredential, GoogleAuthProvider, AppleAuthProvider };
 export { firebaseSignOut as signOut };
 export { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, reload, updateProfile, getIdToken };
-export { collection, doc, getDoc, getDocs, setDoc, deleteDoc, writeBatch, onSnapshot, serverTimestamp, query, where };
+export { collection, doc, getDoc, getDocs, setDoc, deleteDoc, writeBatch, onSnapshot, serverTimestamp, query, where, runTransaction };
 
 export async function signInWithIdToken(idToken: string): Promise<{ user: any }> {
   const credential = GoogleAuthProvider.credential(idToken);

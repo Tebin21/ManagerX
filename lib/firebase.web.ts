@@ -13,6 +13,7 @@ import {
   serverTimestamp as fsServerTimestamp,
   query as fsQuery,
   where as fsWhere,
+  runTransaction as fsRunTransaction,
   type Firestore,
 } from 'firebase/firestore';
 
@@ -464,4 +465,11 @@ export const where = (field: string, op: any, value: any) => {
   } catch {
     return null as any;
   }
+};
+
+export const runTransaction = <T = any>(
+  db: any,
+  updateFunction: (tx: any) => Promise<T>
+): Promise<T> => {
+  return fsRunTransaction(db || getFirebaseFirestore(), updateFunction);
 };

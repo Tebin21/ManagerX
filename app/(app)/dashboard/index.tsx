@@ -12,6 +12,7 @@ import { ModuleGrid } from '@/components/dashboard/ModuleGrid';
 import { OnlineStoreCard } from '@/components/dashboard/OnlineStoreCard';
 import { SupportFooter } from '@/components/ui/SupportFooter';
 import { ManagerBannerButton } from '@/components/dashboard/ManagerBannerButton';
+import { DashboardLiquidNav } from '@/components/dashboard/DashboardLiquidNav';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useModuleStore } from '@/store/moduleStore';
@@ -75,7 +76,7 @@ export default function DashboardScreen() {
         removeClippedSubviews={Platform.OS === 'android'}
         contentContainerStyle={[
           styles.scroll,
-          { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+          { paddingBottom: Math.max(insets.bottom, 16) + 96 },
         ]}
       >
         <View style={[styles.bodyWrapper, isTablet && contentContainerStyle]}>
@@ -139,6 +140,9 @@ export default function DashboardScreen() {
           <SupportFooter compact />
         </View>
       </ScrollView>
+
+      {/* Floating Apple Liquid Glass Bottom Nav (Main Dashboard Only) */}
+      <DashboardLiquidNav />
     </View>
   );
 }

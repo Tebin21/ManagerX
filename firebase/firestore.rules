@@ -82,5 +82,18 @@ service cloud.firestore {
     match /website_events/{eventId} {
       allow read, write: if true;
     }
+
+    // Sponsor & Ads: user wallets, top-up proof requests, and ad campaigns
+    match /sponsor_wallets/{walletId} {
+      allow read, write: if true;
+    }
+
+    match /sponsor_topups/{topupId} {
+      allow read, write: if true;
+    }
+
+    match /sponsor_campaigns/{campaignId} {
+      allow read, write: if true;
+    }
   }
 }

@@ -1,0 +1,323 @@
+import React, { useState, useMemo } from 'react';
+import {
+  View,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  StyleSheet,
+  Modal,
+  Linking,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+
+import { Text } from '@/components/ui/AppText';
+import { AppHeader } from '@/components/common/AppHeader';
+import { PremiumCard } from '@/components/ui/PremiumCard';
+import { useAppTheme } from '@/contexts/ThemeContext';
+import { useRTL } from '@/lib/rtl';
+import { useResponsive } from '@/hooks/useResponsive';
+import { useLanguageStore } from '@/store/languageStore';
+import { useSponsorStore } from '@/store/sponsorStore';
+import type { SponsorCampaign, SponsorCampaignStatus, SponsorPlatform } from '@/lib/sponsor/types';
+import { MODAL_SUPPORTED_ORIENTATIONS } from '@/constants/theme';
+import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
+import { fmtIQD } from '@/utils/formatters';
+
+const STATUS_COLORS: Record<SponsorCampaignStatus, string> = {
+  pending: '#F59E0B',
+  active: '#10B981',
+  completed: '#3B82F6',
+  rejected: '#EF4444',
+};
+
+const PLATFORM_COLORS: Record<SponsorPlatform, string> = {
+  tiktok: '#EC4899',
+  instagram: '#E1306C',
+  facebook: '#1877F2',
+  youtube: '#EF4444',
+};
+
+export default function SponsorHistoryScreen() {
+  const router = useRouter();
+  const { colors, isDark } = useAppTheme();
+  const { isRTL, textAlign } = useRTL();
+  const { isTablet, contentContainerStyle } = useResponsive();
+  const lang = useLanguageStore((s) => s.language);
+  const isKu = lang === 'ku';
+  const isAr = lang === 'ar';
+
+  const { campaigns } = useSponsorStore();
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | SponsorCampaignStatus>('all');
+  const [platformFilter, setPlatformFilter] = useState<'all' | SponsorPlatform>('all');
+  const [selectedCampaign, setSelectedCampaign] = useState<SponsorCampaign | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return campaigns.filter((c) => {
+      if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      if (platformFilter !== 'all' && c.platform !== platformFilter) return false;
+      if (q) {
+        const hay = `${c.postUrl} ${c.platform} ${c.notes || ''} ${c.targetCities.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [campaigns, search, statusFilter, platformFilter]);
+
+  const statusLabel = (st: SponsorCampaignStatus) => {
+    if (st === 'pending') return isAr ? 'قيد الانتظار' : isKu ? 'چاوەڕوان' : 'Pending';
+    if (st === 'active') return isAr ? 'نشط' : isKu ? 'چالاک' : 'Active';
+    if (st === 'completed') return isAr ? 'مكتمل' : isKu ? 'تەواوبوو' : 'Completed';
+    return isAr ? 'مرفوض' : isKu ? 'ڕەتکراوە' : 'Rejected';
+  };
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
+      <AppHeader
+        title={isAr ? 'سجل الإعلانات' : isKu ? 'مێژووی پۆست و کەمپەینەکان' : 'Sponsored Posts'}
+        showBack
+        onBack={() => router.back()}
+      />
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}>
+        {/* Search */}
+        <View
+          style={[
+            styles.searchBox,
+            {
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+              borderColor: isDark ? '#334155' : '#E2E8F0',
+            },
+          ]}
+        >
+          <Ionicons name="search" size={18} color={colors.gray400} />
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder={isKu ? 'گەڕان بەدوای لینک یان شار...' : 'Search link or city...'}
+            placeholderTextColor={colors.gray400}
+            style={[styles.searchInput, { color: colors.black, textAlign }]}
+          />
+        </View>
+
+        {/* Status Filter Pills */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.pillsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          {(['all', 'pending', 'active', 'completed', 'rejected'] as const).map((st) => {
+            const active = statusFilter === st;
+            return (
+              <TouchableOpacity
+                key={st}
+                onPress={() => setStatusFilter(st)}
+                style={[
+                  styles.pill,
+                  {
+                    backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#FFFFFF'),
+                    borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                  },
+                ]}
+              >
+                <Text style={[{ fontSize: 12, fontWeight: '700', color: active ? '#0F172A' : colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                  {st === 'all' ? (isKu ? 'هەمووی' : 'All') : statusLabel(st)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* Platform Filter Pills */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.pillsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          {(['all', 'tiktok', 'instagram', 'facebook', 'youtube'] as const).map((pf) => {
+            const active = platformFilter === pf;
+            return (
+              <TouchableOpacity
+                key={pf}
+                onPress={() => setPlatformFilter(pf)}
+                style={[
+                  styles.pill,
+                  {
+                    backgroundColor: active ? (pf === 'all' ? colors.primary : PLATFORM_COLORS[pf]) : (isDark ? '#1E293B' : '#FFFFFF'),
+                    borderColor: active ? 'transparent' : (isDark ? '#334155' : '#E2E8F0'),
+                  },
+                ]}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFFFFF' : colors.black }}>
+                  {pf === 'all' ? (isKu ? 'هەموو پلاتفۆرمەکان' : 'All Platforms') : pf.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* List */}
+        {filtered.length === 0 ? (
+          <PremiumCard style={styles.emptyCard}>
+            <Ionicons name="megaphone-outline" size={44} color={colors.gray400} />
+            <Text style={[{ fontSize: 14, fontWeight: '700', color: colors.gray500, marginTop: 10 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+              {isKu ? 'هیچ سپۆنسەرێک نەدۆزرایەوە' : 'No campaigns found'}
+            </Text>
+          </PremiumCard>
+        ) : (
+          filtered.map((c) => {
+            const stColor = STATUS_COLORS[c.status];
+            const pfColor = PLATFORM_COLORS[c.platform];
+            return (
+              <TouchableOpacity key={c.id} activeOpacity={0.82} onPress={() => setSelectedCampaign(c)}>
+                <PremiumCard style={styles.itemCard}>
+                  <View style={[styles.itemTop, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                    <View style={[styles.platformBadge, { backgroundColor: `${pfColor}18` }]}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: pfColor }}>{c.platform.toUpperCase()}</Text>
+                    </View>
+                    <View style={[styles.statusBadge, { backgroundColor: `${stColor}18` }]}>
+                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: stColor }}>{statusLabel(c.status)}</Text>
+                    </View>
+                  </View>
+
+                  <Text numberOfLines={1} style={{ fontSize: 13, color: colors.primary, fontWeight: '600', marginTop: 8 }}>
+                    {c.postUrl}
+                  </Text>
+
+                  <View style={[styles.metaRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.black }}>
+                      ${c.budgetUSD.toFixed(2)} ({c.durationDays} {isKu ? 'ڕۆژ' : 'd'})
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: colors.gray500 }}>
+                      {new Date(c.createdAt).toLocaleDateString()}
+                    </Text>
+                  </View>
+
+                  {/* 4 Metrics Strip */}
+                  <View style={[styles.metricsStrip, { flexDirection: isRTL ? 'row-reverse' : 'row', borderTopColor: colors.gray200 }]}>
+                    <View style={styles.metricCell}>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(c.metrics.views)}</Text>
+                      <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'بینەر' : 'Views'}</Text>
+                    </View>
+                    <View style={styles.metricCell}>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(c.metrics.reach)}</Text>
+                      <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'گەیشتن' : 'Reach'}</Text>
+                    </View>
+                    <View style={styles.metricCell}>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(c.metrics.clicks)}</Text>
+                      <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'کرتە' : 'Clicks'}</Text>
+                    </View>
+                    <View style={styles.metricCell}>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(c.metrics.messages)}</Text>
+                      <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'نامە' : 'Msgs'}</Text>
+                    </View>
+                  </View>
+                </PremiumCard>
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </ScrollView>
+
+      {/* Campaign Detail Modal */}
+      <Modal
+        visible={!!selectedCampaign}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedCampaign(null)}
+        supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
+      >
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setSelectedCampaign(null)} />
+          {selectedCampaign && (
+            <View style={[styles.modalCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+              <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <Text style={[{ fontSize: 16, fontWeight: '800', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                  {selectedCampaign.platform.toUpperCase()} • {statusLabel(selectedCampaign.status)}
+                </Text>
+                <TouchableOpacity onPress={() => setSelectedCampaign(null)}>
+                  <Ionicons name="close" size={22} color={colors.black} />
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => Linking.openURL(selectedCampaign.postUrl).catch(() => {})}
+                style={[styles.linkBox, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' }]}
+              >
+                <Text style={{ fontSize: 12.5, color: colors.primary, fontWeight: '700' }}>{selectedCampaign.postUrl}</Text>
+              </TouchableOpacity>
+
+              <View style={[styles.detailRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <Text style={{ color: colors.gray500 }}>{isKu ? 'بودجە + کۆمیشن' : 'Budget + Fee'}</Text>
+                <Text style={{ color: colors.black, fontWeight: '800' }}>
+                  ${selectedCampaign.budgetUSD.toFixed(2)} + ${selectedCampaign.feeUSD.toFixed(2)} = ${selectedCampaign.totalUSD.toFixed(2)}
+                </Text>
+              </View>
+              <View style={[styles.detailRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <Text style={{ color: colors.gray500 }}>{isKu ? 'پارەی سەرفکراو' : 'Amount Spent'}</Text>
+                <Text style={{ color: '#10B981', fontWeight: '800' }}>${selectedCampaign.metrics.spent.toFixed(2)}</Text>
+              </View>
+              <View style={[styles.detailRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <Text style={{ color: colors.gray500 }}>{isKu ? 'شارەکان' : 'Cities'}</Text>
+                <Text style={{ color: colors.black, fontWeight: '700' }}>{selectedCampaign.targetCities.join(', ')}</Text>
+              </View>
+              {selectedCampaign.adminNote ? (
+                <View style={[styles.noteBox, { backgroundColor: isDark ? '#1E293B' : '#FFFBEB' }]}>
+                  <Text style={{ fontSize: 12.5, color: colors.black }}>{selectedCampaign.adminNote}</Text>
+                </View>
+              ) : null}
+            </View>
+          )}
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  body: { padding: 16, paddingBottom: 40, gap: 10 },
+  searchBox: {
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    gap: 10,
+  },
+  searchInput: { flex: 1, fontSize: 14 },
+  pillsRow: { gap: 8, paddingVertical: 2 },
+  pill: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  emptyCard: { padding: 36, alignItems: 'center', justifyContent: 'center' },
+  itemCard: { padding: 14 },
+  itemTop: { justifyContent: 'space-between', alignItems: 'center' },
+  platformBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  metaRow: { justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+  metricsStrip: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    justifyContent: 'space-between',
+  },
+  metricCell: { flex: 1, alignItems: 'center' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 18,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 440,
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    gap: 10,
+  },
+  modalHeader: { justifyContent: 'space-between', alignItems: 'center' },
+  linkBox: { padding: 12, borderRadius: 12 },
+  detailRow: { justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
+  noteBox: { padding: 12, borderRadius: 12, marginTop: 4 },
+});
