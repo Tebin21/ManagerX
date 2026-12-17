@@ -307,31 +307,29 @@ export function InteractiveGoogleMap({
                 style={[
                   styles.pinDot,
                   {
-                    backgroundColor: active ? colors.primary : '#0F172A',
+                    backgroundColor: active ? '#10B981' : '#334155',
                     borderColor: '#FFFFFF',
-                    transform: [{ scale: active ? 1.15 : 0.9 }],
+                    transform: [{ scale: active ? 1.2 : 0.9 }],
                   },
                 ]}
               />
-              <View
+              <Text
+                numberOfLines={1}
                 style={[
-                  styles.pinLabelBox,
+                  styles.pinLabelText,
                   {
-                    backgroundColor: active ? colors.primary : 'rgba(15, 23, 42, 0.84)',
+                    color: active
+                      ? '#10B981'
+                      : mapType === 'y'
+                        ? '#FFFFFF'
+                        : '#1E293B',
+                    textShadowColor:
+                      mapType === 'y' ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
                   },
                 ]}
               >
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontSize: 9.5,
-                    fontWeight: '800',
-                    color: active ? '#0F172A' : '#FFFFFF',
-                  }}
-                >
-                  {c.label}
-                </Text>
-              </View>
+                {c.label}
+              </Text>
             </View>
           );
         })}
@@ -455,11 +453,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 2,
   },
-  pinLabelBox: {
+  pinLabelText: {
     marginTop: 2,
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: 5,
+    fontSize: 10.5,
+    fontWeight: '800',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 3,
   },
   topControls: {
     position: 'absolute',
