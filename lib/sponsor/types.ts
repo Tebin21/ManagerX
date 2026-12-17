@@ -2,7 +2,16 @@ export type PaymentMethodId = 'fib' | 'qi' | 'fastpay' | 'asiapay';
 
 export type SponsorPlatform = 'tiktok' | 'instagram' | 'facebook_instagram' | 'facebook' | 'youtube';
 
-export type SponsorObjective = 'views' | 'messages' | 'followers' | 'traffic';
+export type SponsorObjective =
+  | 'views'
+  | 'reach'
+  | 'engagement'
+  | 'messages'
+  | 'followers'
+  | 'traffic'
+  | 'leads'
+  | 'sales'
+  | 'subscribers';
 
 export type SponsorRequestStatus = 'pending' | 'approved' | 'rejected';
 

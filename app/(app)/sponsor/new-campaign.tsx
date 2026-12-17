@@ -90,12 +90,71 @@ export default function NewSponsorCampaignScreen() {
   const balanceIQD = wallet.balanceIQD ?? Math.round(wallet.balanceUSD * rate);
   const hasEnoughBalance = balanceIQD >= totalIQD;
 
-  const objectives: Array<{ id: SponsorObjective; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
-    { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر (Views)' : 'Views', icon: 'eye-outline' },
-    { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە (Messages)' : 'Messages', icon: 'chatbubble-ellipses-outline' },
-    { id: 'followers', label: isAr ? 'متابعين' : isKu ? 'فۆڵۆو' : 'Followers', icon: 'person-add-outline' },
-    { id: 'traffic', label: isAr ? 'زيارات رابط' : isKu ? 'کرتە (Traffic)' : 'Traffic', icon: 'link-outline' },
-  ];
+  const objectivesByPlatform = useMemo<
+    Record<
+      SponsorPlatform,
+      Array<{ id: SponsorObjective; label: string; icon: keyof typeof Ionicons.glyphMap; color: string }>
+    >
+  >(
+    () => ({
+      tiktok: [
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر' : 'Views', icon: 'eye-outline', color: '#EC4899' },
+        { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'کارلێک' : 'Engage', icon: 'heart-outline', color: '#F43F5E' },
+        { id: 'followers', label: isAr ? 'متابعين' : isKu ? 'فۆڵۆو' : 'Followers', icon: 'person-add-outline', color: '#8B5CF6' },
+        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981' },
+        { id: 'traffic', label: isAr ? 'زيارات' : isKu ? 'سەردان' : 'Traffic', icon: 'link-outline', color: '#3B82F6' },
+        { id: 'leads', label: isAr ? 'عملاء' : isKu ? 'کڕیار' : 'Leads', icon: 'document-text-outline', color: '#F59E0B' },
+      ],
+      instagram: [
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر' : 'Views', icon: 'play-circle-outline', color: '#E1306C' },
+        { id: 'reach', label: isAr ? 'وصول' : isKu ? 'گەیشتن' : 'Reach', icon: 'megaphone-outline', color: '#8B5CF6' },
+        { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'کارلێک' : 'Engage', icon: 'heart-outline', color: '#F43F5E' },
+        { id: 'followers', label: isAr ? 'متابعين' : isKu ? 'فۆڵۆو' : 'Followers', icon: 'person-add-outline', color: '#EC4899' },
+        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981' },
+        { id: 'traffic', label: isAr ? 'زيارات' : isKu ? 'سەردان' : 'Traffic', icon: 'link-outline', color: '#3B82F6' },
+        { id: 'leads', label: isAr ? 'عملاء' : isKu ? 'کڕیار' : 'Leads', icon: 'document-text-outline', color: '#F59E0B' },
+        { id: 'sales', label: isAr ? 'مبيعات' : isKu ? 'فرۆشتن' : 'Sales', icon: 'bag-check-outline', color: '#22C55E' },
+      ],
+      facebook_instagram: [
+        { id: 'reach', label: isAr ? 'وصول' : isKu ? 'گەیشتن' : 'Reach', icon: 'megaphone-outline', color: '#8B5CF6' },
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر' : 'Views', icon: 'eye-outline', color: '#EC4899' },
+        { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'کارلێک' : 'Engage', icon: 'thumbs-up-outline', color: '#1877F2' },
+        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981' },
+        { id: 'traffic', label: isAr ? 'زيارات' : isKu ? 'سەردان' : 'Traffic', icon: 'link-outline', color: '#3B82F6' },
+        { id: 'leads', label: isAr ? 'عملاء' : isKu ? 'کڕیار' : 'Leads', icon: 'document-text-outline', color: '#F59E0B' },
+        { id: 'followers', label: isAr ? 'متابعين' : isKu ? 'فۆڵۆو' : 'Followers', icon: 'person-add-outline', color: '#E1306C' },
+        { id: 'sales', label: isAr ? 'مبيعات' : isKu ? 'فرۆشتن' : 'Sales', icon: 'bag-check-outline', color: '#22C55E' },
+      ],
+      facebook: [
+        { id: 'reach', label: isAr ? 'وصول' : isKu ? 'گەیشتن' : 'Reach', icon: 'megaphone-outline', color: '#1877F2' },
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر' : 'Views', icon: 'eye-outline', color: '#6366F1' },
+        { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'کارلێک' : 'Engage', icon: 'thumbs-up-outline', color: '#3B82F6' },
+        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981' },
+        { id: 'traffic', label: isAr ? 'زيارات' : isKu ? 'سەردان' : 'Traffic', icon: 'link-outline', color: '#0EA5E9' },
+        { id: 'leads', label: isAr ? 'عملاء' : isKu ? 'کڕیار' : 'Leads', icon: 'document-text-outline', color: '#F59E0B' },
+        { id: 'followers', label: isAr ? 'متابعين' : isKu ? 'فۆڵۆو' : 'Followers', icon: 'person-add-outline', color: '#8B5CF6' },
+        { id: 'sales', label: isAr ? 'مبيعات' : isKu ? 'فرۆشتن' : 'Sales', icon: 'bag-check-outline', color: '#22C55E' },
+      ],
+      youtube: [
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر' : 'Views', icon: 'play-circle-outline', color: '#EF4444' },
+        { id: 'reach', label: isAr ? 'وصول' : isKu ? 'گەیشتن' : 'Reach', icon: 'megaphone-outline', color: '#F97316' },
+        { id: 'subscribers', label: isAr ? 'مشتركين' : isKu ? 'سەبسکرایب' : 'Subs', icon: 'person-add-outline', color: '#EC4899' },
+        { id: 'traffic', label: isAr ? 'زيارات' : isKu ? 'سەردان' : 'Traffic', icon: 'link-outline', color: '#3B82F6' },
+      ],
+    }),
+    [isAr, isKu]
+  );
+
+  const objectives = objectivesByPlatform[platform];
+
+  const handleSelectPlatform = (nextPlatform: SponsorPlatform) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setPlatform(nextPlatform);
+    const list = objectivesByPlatform[nextPlatform];
+    if (!list.some((o) => o.id === objective)) {
+      setObjective(list[0].id);
+    }
+  };
 
   const toggleCity = (cityId: string) => {
     setSelectedCities((prev) => {
@@ -195,10 +254,7 @@ export default function NewSponsorCampaignScreen() {
                 <TouchableOpacity
                   key={p.id}
                   activeOpacity={0.8}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setPlatform(p.id);
-                  }}
+                  onPress={() => handleSelectPlatform(p.id)}
                   style={[
                     styles.platformIconBtn,
                     p.isCombo && { flex: 1.5 },
@@ -227,24 +283,40 @@ export default function NewSponsorCampaignScreen() {
           <Text style={[styles.secTitle, { color: colors.black, textAlign, marginTop: 16 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
             {isAr ? 'هدف الإعلان' : isKu ? 'ئامانجی سپۆنسەر' : 'Campaign Objective'}
           </Text>
-          <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={[styles.objectiveGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             {objectives.map((o) => {
               const active = objective === o.id;
               return (
                 <TouchableOpacity
                   key={o.id}
-                  onPress={() => setObjective(o.id)}
+                  activeOpacity={0.82}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setObjective(o.id);
+                  }}
                   style={[
-                    styles.choicePill,
+                    styles.objectiveSquare,
                     {
-                      backgroundColor: active ? `${colors.primary}20` : (isDark ? '#1E293B' : '#F8FAFC'),
-                      borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
-                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                      backgroundColor: active ? `${o.color}1C` : (isDark ? '#1E293B' : '#F8FAFC'),
+                      borderColor: active ? o.color : (isDark ? '#334155' : '#E2E8F0'),
                     },
                   ]}
                 >
-                  <Ionicons name={o.icon} size={16} color={active ? colors.primary : colors.gray500} />
-                  <Text style={[{ fontSize: 12.5, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                  <View
+                    style={[
+                      styles.objectiveIconCircle,
+                      { backgroundColor: active ? `${o.color}2C` : (isDark ? '#0F172A' : '#E2E8F0') },
+                    ]}
+                  >
+                    <Ionicons name={o.icon} size={18} color={active ? o.color : colors.gray500} />
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      { fontSize: 11, fontWeight: '700', color: active ? colors.black : colors.gray500, textAlign: 'center' },
+                      isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                    ]}
+                  >
                     {o.label}
                   </Text>
                 </TouchableOpacity>
@@ -539,6 +611,27 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 14,
     borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  objectiveGrid: {
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  objectiveSquare: {
+    width: '22.8%',
+    aspectRatio: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 6,
+    gap: 6,
+  },
+  objectiveIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
