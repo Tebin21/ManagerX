@@ -148,12 +148,15 @@ export default function SelectCitiesScreen() {
 
     setSelectedCities((prev) => {
       if (cityId === 'all_iraq') return ['all_iraq'];
-      const withoutAll = prev.filter((c) => c !== 'all_iraq');
-      if (withoutAll.includes(cityId)) {
-        const next = withoutAll.filter((c) => c !== cityId);
-        return next.length > 0 ? next : ['all_iraq'];
+      if (prev.includes('all_iraq')) {
+        const allIds = SPONSOR_CITIES.filter((c) => c.id !== 'all_iraq').map((c) => c.id);
+        return allIds.filter((id) => id !== cityId);
       }
-      return [...withoutAll, cityId];
+      if (prev.includes(cityId)) {
+        const next = prev.filter((c) => c !== cityId);
+        return next.length > 0 ? next : ['erbil'];
+      }
+      return [...prev, cityId];
     });
   };
 
@@ -239,15 +242,21 @@ export default function SelectCitiesScreen() {
   const kurdishCities = useMemo(() => SPONSOR_CITIES.filter((c) => c.region === 'kurdistan'), []);
   const arabCities = useMemo(() => SPONSOR_CITIES.filter((c) => c.region === 'iraq'), []);
 
+  const allIraqOn = selectedCities.includes('all_iraq');
   const allKurdistanOn = useMemo(
-    () => kurdishCities.every((c) => selectedCities.includes(c.id)),
-    [kurdishCities, selectedCities]
+    () =>
+      !allIraqOn &&
+      kurdishCities.every((c) => selectedCities.includes(c.id)) &&
+      !arabCities.some((c) => selectedCities.includes(c.id)),
+    [allIraqOn, kurdishCities, arabCities, selectedCities]
   );
   const allArabOn = useMemo(
-    () => arabCities.every((c) => selectedCities.includes(c.id)),
-    [arabCities, selectedCities]
+    () =>
+      !allIraqOn &&
+      arabCities.every((c) => selectedCities.includes(c.id)) &&
+      !kurdishCities.some((c) => selectedCities.includes(c.id)),
+    [allIraqOn, arabCities, kurdishCities, selectedCities]
   );
-  const allIraqOn = selectedCities.includes('all_iraq');
 
   const toggleRegionSwitch = (kind: 'kurdistan' | 'iraq' | 'all') => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -266,15 +275,18 @@ export default function SelectCitiesScreen() {
     const groupIds = (kind === 'kurdistan' ? kurdishCities : arabCities).map((c) => c.id);
     const currentlyOn = kind === 'kurdistan' ? allKurdistanOn : allArabOn;
 
-    setSelectedCities((prev) => {
-      const withoutAll = prev.filter((id) => id !== 'all_iraq');
-      if (currentlyOn) {
-        const next = withoutAll.filter((id) => !groupIds.includes(id));
-        return next.length > 0 ? next : ['erbil'];
+    if (currentlyOn) {
+      setSelectedCities(['erbil']);
+      const erb = SPONSOR_CITIES.find((c) => c.id === 'erbil');
+      if (erb?.lat && erb?.lng) setCenterTarget({ lat: erb.lat, lng: erb.lng, zoom: 9 });
+    } else {
+      // Mutually exclusive: only this group is selected
+      setSelectedCities(groupIds);
+      const anchor = kind === 'kurdistan' ? kurdishCities[0] : arabCities[0];
+      if (anchor?.lat && anchor?.lng) {
+        setCenterTarget({ lat: anchor.lat, lng: anchor.lng, zoom: 7 });
       }
-      const merged = Array.from(new Set([...withoutAll, ...groupIds]));
-      return merged;
-    });
+    }
   };
 
   return (
@@ -695,7 +707,7 @@ export default function SelectCitiesScreen() {
                     </Text>
                   </View>
                   {arabCities.map((c) => {
-                    const active = selectedCities.includes(c.id);
+                    const active = allIraqOn || selectedCities.includes(c.id);
                     return (
                       <TouchableOpacity
                         key={c.id}
@@ -753,7 +765,7 @@ export default function SelectCitiesScreen() {
                     </Text>
                   </View>
                   {kurdishCities.map((c) => {
-                    const active = selectedCities.includes(c.id);
+                    const active = allIraqOn || selectedCities.includes(c.id);
                     return (
                       <TouchableOpacity
                         key={c.id}
