@@ -34,6 +34,9 @@ interface Props {
 }
 
 const PRESET_IQD = [10000, 25000, 50000, 100000];
+const MIN_TOPUP_IQD = 10000;
+const MAX_TOPUP_IQD = 200000;
+const STEP_IQD = 1000;
 
 const PAYMENT_LOGOS: Record<PaymentMethodId, any> = {
   fib: require('@/assets/images/payment_fib.jpg'),
@@ -75,9 +78,24 @@ export function TopUpModal({ visible, onClose }: Props) {
   const [submitting, setSubmitting] = useState(false);
 
   const activeMethod = settings.paymentMethods[selectedMethodId] || enabledMethods[0];
-  const amountIQD = Math.max(0, parseInt(amountText.replace(/[^0-9]/g, ''), 10) || 0);
+  const rawIQD = parseInt(amountText.replace(/[^0-9]/g, ''), 10) || 0;
+  const amountIQD = Math.min(MAX_TOPUP_IQD, Math.max(0, rawIQD));
   const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
   const amountUSD = Number((amountIQD / rate).toFixed(2));
+
+  const normalizeAmount = (val: number) => {
+    const rounded = Math.round(val / STEP_IQD) * STEP_IQD;
+    const clamped = Math.min(MAX_TOPUP_IQD, Math.max(MIN_TOPUP_IQD, rounded));
+    setAmountText(String(clamped));
+    return clamped;
+  };
+
+  const adjustAmount = (delta: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const base = rawIQD > 0 ? Math.round(rawIQD / STEP_IQD) * STEP_IQD : MIN_TOPUP_IQD;
+    const next = Math.min(MAX_TOPUP_IQD, Math.max(MIN_TOPUP_IQD, base + delta));
+    setAmountText(String(next));
+  };
 
   const resetAndClose = () => {
     setStep('select');
@@ -170,8 +188,12 @@ export function TopUpModal({ visible, onClose }: Props) {
       Alert.alert(isKu ? 'هەڵە' : 'Error', isKu ? 'تکایە سەرەتا بچۆ ژوورەوە.' : 'Please sign in first.');
       return;
     }
-    if (amountIQD < 1000) {
-      Alert.alert(isKu ? 'ئاگاداری' : 'Notice', isKu ? 'تکایە بڕێکی دروست بنووسە.' : 'Please enter a valid amount.');
+    const finalAmount = normalizeAmount(rawIQD);
+    if (finalAmount < MIN_TOPUP_IQD || finalAmount > MAX_TOPUP_IQD) {
+      Alert.alert(
+        isKu ? 'ئاگاداری' : 'Notice',
+        isKu ? 'بڕی پارە دەبێت لە نێوان ١٠,٠٠٠ بۆ ٢٠٠,٠٠٠ دینار بێت.' : 'Amount must be between 10,000 and 200,000 IQD.'
+      );
       return;
     }
     if (!screenshotDataUrl) {
@@ -188,8 +210,8 @@ export function TopUpModal({ visible, onClose }: Props) {
         email: user.email,
         displayName: user.displayName || '',
         businessName: businessName || '',
-        amountIQD,
-        amountUSD,
+        amountIQD: finalAmount,
+        amountUSD: Number((finalAmount / rate).toFixed(2)),
         method: activeMethod.id,
         screenshotUrl: screenshotDataUrl,
       });
@@ -214,12 +236,6 @@ export function TopUpModal({ visible, onClose }: Props) {
   };
 
   if (!visible) return null;
-
-  const methodInstructions = isAr
-    ? activeMethod?.instructionsAr
-    : isKu
-    ? activeMethod?.instructionsKu
-    : activeMethod?.instructionsEn;
 
   const onPrimaryText =
     colors.primary.toLowerCase() === '#d4af37' || colors.primary.toLowerCase() === '#f59e0b'
@@ -422,45 +438,9 @@ export function TopUpModal({ visible, onClose }: Props) {
             </>
           ) : (
             <>
-              {/* Selected Payment Method Banner */}
-              <View
-                style={[
-                  styles.selectedBanner,
-                  {
-                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                    flexDirection: isRTL ? 'row-reverse' : 'row',
-                  },
-                ]}
-              >
-                <View style={styles.bannerLogoBox}>
-                  <Image
-                    source={PAYMENT_LOGOS[activeMethod.id]}
-                    style={styles.bannerLogo}
-                    resizeMode="cover"
-                  />
-                </View>
-                <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-                  <Text style={[{ fontSize: 15.5, fontWeight: '900', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                    {activeMethod?.name}
-                  </Text>
-                  <Text style={[{ fontSize: 12, color: colors.gray500, marginTop: 2 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                    {isAr ? activeMethod?.nameAr : isKu ? activeMethod?.nameKu : activeMethod?.name}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setStep('select')}
-                  style={[styles.changeMethodBtn, { borderColor: isDark ? '#334155' : '#CBD5E1' }]}
-                >
-                  <Text style={[{ fontSize: 11.5, fontWeight: '700', color: colors.primary }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                    {isKu ? 'گۆڕین' : 'Change'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Amount Input */}
-              <Text style={[styles.label, { color: colors.gray500, textAlign, marginTop: 14 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isAr ? 'المبلغ (دينار عراقي)' : isKu ? 'بڕی پارە (دیناری عێراقی)' : 'Amount (IQD)'}
+              {/* Clean Amount Input with -/+ 1,000 IQD steppers */}
+              <Text style={[styles.label, { color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {isAr ? 'المبلغ (دينار عراقي)' : isKu ? 'بڕی پارە (دینار)' : 'Amount (IQD)'}
               </Text>
 
               <View
@@ -472,29 +452,50 @@ export function TopUpModal({ visible, onClose }: Props) {
                   },
                 ]}
               >
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => adjustAmount(-STEP_IQD)}
+                  style={[styles.stepMiniBtn, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' }]}
+                >
+                  <Ionicons name="remove" size={16} color={colors.black} />
+                </TouchableOpacity>
+
                 <TextInput
                   value={amountText}
-                  onChangeText={setAmountText}
+                  onChangeText={(t) => setAmountText(t.replace(/[^0-9]/g, ''))}
+                  onBlur={() => normalizeAmount(rawIQD)}
                   keyboardType="numeric"
                   placeholder="25000"
                   placeholderTextColor={colors.gray400}
                   style={[styles.amountInput, { color: colors.black }]}
                 />
+
                 <Text style={[styles.currencyTag, { color: colors.primary }]}>IQD</Text>
+
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => adjustAmount(STEP_IQD)}
+                  style={[styles.stepMiniBtn, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' }]}
+                >
+                  <Ionicons name="add" size={16} color={colors.black} />
+                </TouchableOpacity>
               </View>
 
               <Text style={[styles.usdHint, { color: colors.gray500, textAlign }]}>
-                {isKu ? `هاوتای دۆلار: ≈ $${amountUSD.toFixed(2)} USD` : `Equivalent: ≈ $${amountUSD.toFixed(2)} USD`}
+                {`≈ $${amountUSD.toFixed(2)} USD`}
               </Text>
 
-              {/* Quick Presets */}
+              {/* 4 Clean Presets */}
               <View style={[styles.presetsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                 {PRESET_IQD.map((amt) => {
                   const active = amountIQD === amt;
                   return (
                     <TouchableOpacity
                       key={amt}
-                      onPress={() => setAmountText(String(amt))}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        setAmountText(String(amt));
+                      }}
                       style={[
                         styles.presetPill,
                         {
@@ -511,86 +512,60 @@ export function TopUpModal({ visible, onClose }: Props) {
                 })}
               </View>
 
-              {/* Account Number + Copy */}
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={handleCopyAccount}
+              {/* Account Number + Copy + Compact QR (if set in Admin Panel) */}
+              <View
                 style={[
                   styles.detailCard,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
                     borderColor: isDark ? '#334155' : '#E2E8F0',
-                    flexDirection: isRTL ? 'row-reverse' : 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
                     marginTop: 14,
                   },
                 ]}
               >
-                <View style={{ alignItems: isRTL ? 'flex-end' : 'flex-start', flex: 1 }}>
-                  <Text style={{ fontSize: 12, color: colors.gray500 }}>
-                    {isAr ? 'رقم الحساب / الدفع' : isKu ? 'ژمارەی پارەدان' : 'Account / Phone Number'}
-                  </Text>
-                  <Text style={{ fontSize: 20, fontWeight: '900', color: colors.black, marginTop: 4 }}>
-                    {activeMethod?.accountNumber || (isKu ? 'لە ئەدمین پانێڵ دیاری دەکرێت' : 'Set in Admin Panel')}
-                  </Text>
-                  {activeMethod?.accountName ? (
-                    <Text style={{ fontSize: 12, color: colors.gray500, marginTop: 2, fontWeight: '700' }}>
-                      {activeMethod.accountName}
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={handleCopyAccount}
+                  style={{
+                    flexDirection: isRTL ? 'row-reverse' : 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ alignItems: isRTL ? 'flex-end' : 'flex-start', flex: 1 }}>
+                    <Text style={{ fontSize: 12, color: colors.gray500 }}>
+                      {isAr ? 'رقم الحساب / الدفع' : isKu ? 'ژمارەی پارەدان' : 'Account Number'}
                     </Text>
-                  ) : null}
-                </View>
-                <View style={[styles.copyIconBox, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' }]}>
-                  <Ionicons name="copy-outline" size={20} color={colors.primary} />
-                </View>
-              </TouchableOpacity>
-
-              {/* QR Code Box */}
-              {activeMethod?.qrImageUrl ? (
-                <View
-                  style={[
-                    styles.qrBox,
-                    {
-                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
-                    },
-                  ]}
-                >
-                  <View style={styles.qrWhiteFrame}>
-                    <Image
-                      source={{ uri: activeMethod.qrImageUrl }}
-                      style={styles.qrImage}
-                      resizeMode="contain"
-                    />
+                    <Text style={{ fontSize: 20, fontWeight: '900', color: colors.black, marginTop: 3 }}>
+                      {activeMethod?.accountNumber || '—'}
+                    </Text>
+                    {activeMethod?.accountName ? (
+                      <Text style={{ fontSize: 12, color: colors.gray500, marginTop: 2, fontWeight: '700' }}>
+                        {activeMethod.accountName}
+                      </Text>
+                    ) : null}
                   </View>
-                </View>
-              ) : null}
 
-              {/* Instructions Box */}
-              {!!methodInstructions && (
-                <View
-                  style={[
-                    styles.infoBanner,
-                    {
-                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.infoText,
-                      { color: colors.gray600, textAlign },
-                      isKu && { fontFamily: SETTINGS_KURDISH_FONT },
-                    ]}
-                  >
-                    {methodInstructions}
-                  </Text>
-                </View>
-              )}
+                  {activeMethod?.qrImageUrl ? (
+                    <View style={styles.qrCompactFrame}>
+                      <Image
+                        source={{ uri: activeMethod.qrImageUrl }}
+                        style={styles.qrCompactImage}
+                        resizeMode="contain"
+                      />
+                    </View>
+                  ) : null}
+
+                  <View style={[styles.copyIconBox, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' }]}>
+                    <Ionicons name="copy-outline" size={20} color={colors.primary} />
+                  </View>
+                </TouchableOpacity>
+              </View>
 
               {/* Upload Payment Proof */}
               <Text style={[styles.label, { color: colors.black, textAlign, marginTop: 14 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isAr ? 'رفع إثبات الدفع' : isKu ? 'بارکردنی بەڵگەی پارەدان' : 'Upload Payment Proof'}
+                {isAr ? 'رفع إثبات الدفع' : isKu ? 'بەڵگەی پارەدان (سکرینشۆت)' : 'Payment Proof'}
               </Text>
 
               <TouchableOpacity
@@ -735,24 +710,34 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
   },
-  label: { fontSize: 13, fontWeight: '700', marginBottom: 8 },
+  label: { fontSize: 13, fontWeight: '700', marginBottom: 8, width: '100%' },
   amountBox: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: 14,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     height: 54,
+    gap: 8,
   },
-  amountInput: { flex: 1, fontSize: 22, fontWeight: '800' },
-  currencyTag: { fontSize: 14, fontWeight: '900' },
-  usdHint: { fontSize: 12, marginTop: 6, fontWeight: '700' },
-  presetsRow: { gap: 8, marginTop: 10, flexWrap: 'wrap' },
+  stepMiniBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  amountInput: { flex: 1, fontSize: 21, fontWeight: '800', textAlign: 'center' },
+  currencyTag: { fontSize: 13, fontWeight: '900' },
+  usdHint: { fontSize: 12, marginTop: 6, fontWeight: '700', width: '100%' },
+  presetsRow: { gap: 8, marginTop: 10 },
   presetPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    flex: 1,
+    paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   presetText: { fontSize: 12, fontWeight: '700' },
   primaryBtn: {
@@ -796,19 +781,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  qrBox: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  qrWhiteFrame: {
+  qrCompactFrame: {
+    width: 64,
+    height: 64,
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
-    padding: 10,
-    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  qrImage: { width: 180, height: 180 },
+  qrCompactImage: { width: '100%', height: '100%' },
   infoBanner: { borderRadius: 12, padding: 12, marginTop: 2 },
   infoText: { fontSize: 12.5, lineHeight: 19 },
   uploadBox: {
