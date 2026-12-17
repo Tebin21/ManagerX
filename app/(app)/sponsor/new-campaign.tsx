@@ -83,7 +83,6 @@ export default function NewSponsorCampaignScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setDurationDays((prev) => Math.max(MIN_DURATION_DAYS, Math.min(MAX_DURATION_DAYS, prev + delta)));
   };
-  const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
 
@@ -220,7 +219,7 @@ export default function NewSponsorCampaignScreen() {
         targetCities: selectedCities,
         ageRange: `${minAge} - ${maxAge}`,
         gender,
-        notes: notes.trim(),
+        notes: '',
         budgetUSD,
         feeUSD,
         exchangeRateIQD: rate,
@@ -628,28 +627,6 @@ export default function NewSponsorCampaignScreen() {
             </View>
           </View>
 
-          <Text style={[styles.smallLabel, { color: colors.gray500, textAlign, marginTop: 12 }]}>
-            {isKu ? 'تێبینی زیادە (ئارەزوومەندانە)' : 'Additional Notes (Optional)'}
-          </Text>
-          <TextInput
-            value={notes}
-            onChangeText={setNotes}
-            placeholder={isKu ? 'هەر تێبینییەکت هەیە بینووسە...' : 'Any notes...'}
-            placeholderTextColor={colors.gray400}
-            multiline
-            style={[
-              styles.input,
-              {
-                height: 74,
-                textAlignVertical: 'top',
-                paddingTop: 10,
-                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                borderColor: isDark ? '#334155' : '#E2E8F0',
-                color: colors.black,
-                textAlign,
-              },
-            ]}
-          />
         </PremiumCard>
 
         {/* Summary & Submit */}
