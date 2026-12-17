@@ -553,7 +553,7 @@ export function InteractiveGoogleMap({
           }
           const locRadius = cityRadii[c.id] ?? radiusKm;
           const cityRadiusPx = directlySelected
-            ? calcRadiusPx(c.lat, locRadius > 0 ? locRadius : 40)
+            ? calcRadiusPx(c.lat, locRadius > 0 ? locRadius : 16)
             : 0;
           const isFocused = focusedId === c.id;
           return (

@@ -29,7 +29,7 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useSponsorStore } from '@/store/sponsorStore';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 
-const DEFAULT_CITY_KM = 40;
+const DEFAULT_CITY_KM = 16;
 const DEFAULT_PIN_KM = 16; // 10 miles in Meta Ads Manager
 
 export default function SelectCitiesScreen() {
@@ -166,7 +166,7 @@ export default function SelectCitiesScreen() {
         return next;
       }
       setFocusedCityId(cityId);
-      setCityRadii((r) => (r[cityId] !== undefined ? r : { ...r, [cityId]: 40 }));
+      setCityRadii((r) => (r[cityId] !== undefined ? r : { ...r, [cityId]: DEFAULT_CITY_KM }));
       return [...prev, cityId];
     });
   };
