@@ -279,48 +279,41 @@ export async function submitTopUpRequest(params: {
     createdAt,
   };
 
-  const sdkWrite = setDoc(doc(db, 'sponsor_topups', id), payload);
-  const timeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error('TOPUP_SDK_TIMEOUT')), 8_000)
-  );
-
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45_000);
   try {
-    await Promise.race([sdkWrite, timeout]);
-    return id;
-  } catch (err) {
-    console.warn('[Sponsor] SDK setDoc slow/failed, trying REST fallback:', err);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12_000);
-    try {
-      const res = await fetch(
-        `https://firestore.googleapis.com/v1/projects/managerx-bac3a/databases/(default)/documents/sponsor_topups/${id}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            fields: {
-              email: { stringValue: payload.email },
-              displayName: { stringValue: payload.displayName || '' },
-              businessName: { stringValue: payload.businessName || '' },
-              amountIQD: { integerValue: String(Math.round(payload.amountIQD)) },
-              amountUSD: { doubleValue: payload.amountUSD },
-              method: { stringValue: payload.method },
-              screenshotUrl: { stringValue: payload.screenshotUrl },
-              status: { stringValue: 'pending' },
-              createdAt: { stringValue: createdAt },
-            },
-          }),
-        }
-      );
-      if (!res.ok) {
-        const text = await res.text().catch(() => '');
-        throw new Error(`REST_${res.status}: ${text}`);
+    const res = await fetch(
+      `https://firestore.googleapis.com/v1/projects/managerx-bac3a/databases/(default)/documents/sponsor_topups/${id}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          fields: {
+            email: { stringValue: payload.email },
+            displayName: { stringValue: payload.displayName || '' },
+            businessName: { stringValue: payload.businessName || '' },
+            amountIQD: { integerValue: String(Math.round(payload.amountIQD)) },
+            amountUSD: { doubleValue: payload.amountUSD },
+            method: { stringValue: payload.method },
+            screenshotUrl: { stringValue: payload.screenshotUrl },
+            status: { stringValue: 'pending' },
+            createdAt: { stringValue: createdAt },
+          },
+        }),
       }
-      return id;
-    } finally {
-      clearTimeout(timer);
+    );
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`REST_${res.status}: ${text}`);
     }
+    return id;
+  } catch (restErr) {
+    console.warn('[Sponsor] REST top-up failed, trying SDK setDoc:', restErr);
+    await setDoc(doc(db, 'sponsor_topups', id), payload);
+    return id;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

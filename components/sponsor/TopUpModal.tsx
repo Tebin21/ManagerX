@@ -108,9 +108,9 @@ export function TopUpModal({ visible, onClose }: Props) {
       const pickerOpts = {
         mediaTypes: ['images'] as ['images'],
         base64: true,
-        quality: 0.15,
+        quality: 0.2,
         exif: false,
-        allowsEditing: false,
+        allowsEditing: true,
       };
       const result = useCamera
         ? await ImagePicker.launchCameraAsync(pickerOpts)
