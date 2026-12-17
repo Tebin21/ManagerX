@@ -4,7 +4,9 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
+  Platform,
 } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -117,17 +119,20 @@ export default function SponsorHubScreen() {
     },
   ];
 
+  const safeTopPadding = Platform.OS === 'ios' ? Math.max(insets.top, 54) + 10 : Math.max(insets.top, 24) + 8;
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollBody,
-          { paddingTop: Math.max(insets.top, 44) + 12 },
+          { paddingTop: safeTopPadding },
           isTablet && contentContainerStyle,
         ]}
       >
-        {/* Top Wallet & Balance Banner */}
+        {/* Top Wallet & Balance Banner (Crossfades cleanly in place) */}
+        <Animated.View entering={FadeIn.duration(260)}>
         <LinearGradient
           colors={isDark ? ['#1E293B', '#0F172A'] : ['#1E293B', '#111827']}
           start={{ x: 0, y: 0 }}
@@ -197,6 +202,7 @@ export default function SponsorHubScreen() {
             </View>
           </View>
         </LinearGradient>
+        </Animated.View>
 
         {/* Bar with BexDre Logo, Quick Menu & Settings (Below Hero Banner, matching Main Dashboard) */}
         <View style={styles.topUtilityRow}>
@@ -229,7 +235,8 @@ export default function SponsorHubScreen() {
           </View>
         </View>
 
-        {/* Square 3D Module Cards Grid (Matching Main Dashboard ModuleCard) */}
+        {/* Square 3D Module Cards Grid (Rises smoothly from bottom to top) */}
+        <Animated.View entering={FadeInDown.duration(300)}>
         <View style={[styles.squareGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
           {actions.map((item) => {
             const isWideCard = false;
@@ -344,6 +351,7 @@ export default function SponsorHubScreen() {
             );
           })}
         </View>
+        </Animated.View>
       </ScrollView>
 
       <TopUpModal visible={topUpOpen} onClose={() => setTopUpOpen(false)} />

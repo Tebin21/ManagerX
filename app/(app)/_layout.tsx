@@ -129,7 +129,10 @@ export default function AppLayout() {
           headerShown: false,
           animation: isRTL ? 'slide_from_left' : 'slide_from_right',
         }}
-      />
+      >
+        <Stack.Screen name="dashboard/index" options={{ animation: 'none' }} />
+        <Stack.Screen name="sponsor/index" options={{ animation: 'none' }} />
+      </Stack>
     </ErrorBoundary>
   );
 }

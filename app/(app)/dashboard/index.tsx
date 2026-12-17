@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity, StatusBar, Platform } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -80,11 +81,11 @@ export default function DashboardScreen() {
         ]}
       >
         <View style={[styles.bodyWrapper, isTablet && contentContainerStyle]}>
-          {/* 1. Large Floating Hero Banner (Rounded rectangle, top of page, detached from notch) */}
+          {/* 1. Large Floating Hero Banner (Crossfades cleanly in place) */}
           {showDashboardNavigation && (
-            <View style={{ paddingTop: safeTopPadding }}>
+            <Animated.View entering={FadeIn.duration(260)} style={{ paddingTop: safeTopPadding }}>
               <BusinessHeader />
-            </View>
+            </Animated.View>
           )}
 
           {/* 2. Bar with BexDre Logo & Settings Button (Positioned below the banner) */}
@@ -122,22 +123,21 @@ export default function DashboardScreen() {
             </View>
           </View>
 
-          {/* 3. Full-width Management Button (strictly hidden for demo/test accounts, employees, normal users) */}
-          {showManagementBanner && (
-            <ManagerBannerButton
-              employees={displayEmployees}
-              isDriveConnected={isDriveConnected}
-            />
-          )}
+          {/* 3-6. Modules & Cards rise smoothly from bottom to top */}
+          <Animated.View entering={FadeInDown.duration(300)}>
+            {showManagementBanner && (
+              <ManagerBannerButton
+                employees={displayEmployees}
+                isDriveConnected={isDriveConnected}
+              />
+            )}
 
-          {/* 4. Modules Grid */}
-          <ModuleGrid />
+            <ModuleGrid />
 
-          {/* 5. Online Store Card */}
-          <OnlineStoreCard />
+            <OnlineStoreCard />
 
-          {/* 6. Support Footer */}
-          <SupportFooter compact />
+            <SupportFooter compact />
+          </Animated.View>
         </View>
       </ScrollView>
 
