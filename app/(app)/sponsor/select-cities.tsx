@@ -371,6 +371,71 @@ export default function SelectCitiesScreen() {
           </View>
         )}
 
+        {/* City Selection Button -> opens clean separated table modal */}
+        <View>
+          <Text style={[{ fontSize: 12.5, fontWeight: '800', color: colors.gray500, marginBottom: 8, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+            {isAr ? 'المدن المختارة' : isKu ? 'هەڵبژاردنی شارەکان' : 'Select Cities'}
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              setCitiesTableOpen(true);
+            }}
+            style={[
+              styles.dropdownTrigger,
+              {
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+            ]}
+          >
+            <Ionicons name="list-outline" size={18} color={colors.primary} />
+            <Text
+              numberOfLines={1}
+              style={[
+                { flex: 1, fontSize: 13.5, fontWeight: '700', color: colors.black, textAlign },
+                isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+              ]}
+            >
+              {selectedCities.map((id) => getCityLabel(id, lang)).join('، ')}
+            </Text>
+            <View style={[styles.countBadge, { backgroundColor: `${colors.primary}22` }]}>
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>
+                {selectedCities.length}
+              </Text>
+            </View>
+            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.gray400} />
+          </TouchableOpacity>
+
+          {/* Removable Selected Locations Chips */}
+          {selectedCities.length > 0 && (
+            <View style={[styles.selectedChipsWrap, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              {selectedCities.map((cid) => (
+                <TouchableOpacity
+                  key={cid}
+                  activeOpacity={0.75}
+                  onPress={() => removeSelectedCity(cid)}
+                  style={[
+                    styles.selectedTag,
+                    {
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: '#10B981',
+                    },
+                  ]}
+                >
+                  <Text style={[{ fontSize: 12, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                    {getCityLabel(cid, lang)}
+                  </Text>
+                  <Ionicons name="close-circle" size={16} color="#EF4444" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
+
         {/* Full Google Map (Iraq Only, Meta-style Center Radius) */}
         <View
           style={[
@@ -492,71 +557,6 @@ export default function SelectCitiesScreen() {
                   </TouchableOpacity>
                 </View>
               </View>
-            </View>
-          )}
-        </View>
-
-        {/* City Selection Button -> opens clean separated table modal */}
-        <View>
-          <Text style={[{ fontSize: 12.5, fontWeight: '800', color: colors.gray500, marginBottom: 8, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-            {isAr ? 'المدن المختارة' : isKu ? 'هەڵبژاردنی شارەکان' : 'Select Cities'}
-          </Text>
-          <TouchableOpacity
-            activeOpacity={0.82}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              setCitiesTableOpen(true);
-            }}
-            style={[
-              styles.dropdownTrigger,
-              {
-                flexDirection: isRTL ? 'row-reverse' : 'row',
-                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                borderColor: isDark ? '#334155' : '#E2E8F0',
-              },
-            ]}
-          >
-            <Ionicons name="list-outline" size={18} color={colors.primary} />
-            <Text
-              numberOfLines={1}
-              style={[
-                { flex: 1, fontSize: 13.5, fontWeight: '700', color: colors.black, textAlign },
-                isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
-              ]}
-            >
-              {selectedCities.map((id) => getCityLabel(id, lang)).join('، ')}
-            </Text>
-            <View style={[styles.countBadge, { backgroundColor: `${colors.primary}22` }]}>
-              <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>
-                {selectedCities.length}
-              </Text>
-            </View>
-            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={colors.gray400} />
-          </TouchableOpacity>
-
-          {/* Removable Selected Locations Chips */}
-          {selectedCities.length > 0 && (
-            <View style={[styles.selectedChipsWrap, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              {selectedCities.map((cid) => (
-                <TouchableOpacity
-                  key={cid}
-                  activeOpacity={0.75}
-                  onPress={() => removeSelectedCity(cid)}
-                  style={[
-                    styles.selectedTag,
-                    {
-                      flexDirection: isRTL ? 'row-reverse' : 'row',
-                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: '#10B981',
-                    },
-                  ]}
-                >
-                  <Text style={[{ fontSize: 12, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                    {getCityLabel(cid, lang)}
-                  </Text>
-                  <Ionicons name="close-circle" size={16} color="#EF4444" />
-                </TouchableOpacity>
-              ))}
             </View>
           )}
         </View>
