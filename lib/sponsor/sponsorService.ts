@@ -12,6 +12,7 @@ import {
 import type {
   PaymentMethodId,
   SponsorCampaign,
+  SponsorMessageChannel,
   SponsorObjective,
   SponsorPlatform,
   SponsorSettings,
@@ -340,6 +341,7 @@ export async function submitSponsorCampaign(params: {
   businessName?: string;
   platform: SponsorPlatform;
   objective: SponsorObjective;
+  messageChannel?: SponsorMessageChannel;
   postUrl: string;
   sparkCode?: string;
   targetCities: string[];
@@ -401,6 +403,9 @@ export async function submitSponsorCampaign(params: {
       businessName: params.businessName || '',
       platform: params.platform,
       objective: params.objective,
+      ...(params.objective === 'messages' && params.messageChannel
+        ? { messageChannel: params.messageChannel }
+        : {}),
       postUrl: params.postUrl.trim(),
       sparkCode: params.sparkCode?.trim() || '',
       targetCities: params.targetCities,

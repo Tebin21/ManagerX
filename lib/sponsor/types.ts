@@ -7,11 +7,15 @@ export type SponsorObjective =
   | 'reach'
   | 'engagement'
   | 'messages'
+  | 'profile_visits'
+  | 'page_likes'
   | 'followers'
   | 'traffic'
   | 'leads'
   | 'sales'
   | 'subscribers';
+
+export type SponsorMessageChannel = 'instagram' | 'whatsapp' | 'messenger';
 
 export type SponsorRequestStatus = 'pending' | 'approved' | 'rejected';
 
@@ -97,6 +101,7 @@ export interface SponsorCampaign {
   businessName?: string;
   platform: SponsorPlatform;
   objective: SponsorObjective;
+  messageChannel?: SponsorMessageChannel;
   postUrl: string;
   sparkCode?: string;
   targetCities: string[];
