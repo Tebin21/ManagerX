@@ -11,6 +11,9 @@ import {
   Platform,
   Modal,
   Image,
+  Animated,
+  Dimensions,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -91,6 +94,30 @@ export default function SponsorAiAssistantScreen() {
   const [sessionId, setSessionId] = useState<string>(() => `chat_${Date.now()}`);
   const [sessions, setSessions] = useState<AiChatSession[]>([]);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const drawerWidth = Math.min(315, Math.round(Dimensions.get('window').width * 0.8));
+  const drawerAnim = useRef(new Animated.Value(0)).current;
+
+  const openHistoryDrawer = () => {
+    Haptics.selectionAsync().catch(() => {});
+    setHistoryModalOpen(true);
+    drawerAnim.setValue(0);
+    Animated.timing(drawerAnim, {
+      toValue: 1,
+      duration: 240,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closeHistoryDrawer = (afterClose?: () => void) => {
+    Animated.timing(drawerAnim, {
+      toValue: 0,
+      duration: 190,
+      useNativeDriver: true,
+    }).start(() => {
+      setHistoryModalOpen(false);
+      afterClose?.();
+    });
+  };
 
   const [messages, setMessages] = useState<AiChatMessage[]>([initialMessage]);
   const [inputText, setInputText] = useState('');
@@ -159,20 +186,22 @@ export default function SponsorAiAssistantScreen() {
 
   const startNewChat = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setSessionId(`chat_${Date.now()}`);
-    setMessages([initialMessage]);
-    setInputText('');
-    setPendingImage(null);
-    setPostUrl('');
-    setSparkCode('');
-    setHistoryModalOpen(false);
+    closeHistoryDrawer(() => {
+      setSessionId(`chat_${Date.now()}`);
+      setMessages([initialMessage]);
+      setInputText('');
+      setPendingImage(null);
+      setPostUrl('');
+      setSparkCode('');
+    });
   };
 
   const openSession = (session: AiChatSession) => {
     Haptics.selectionAsync().catch(() => {});
-    setSessionId(session.id);
-    setMessages(session.messages.length > 0 ? session.messages : [initialMessage]);
-    setHistoryModalOpen(false);
+    closeHistoryDrawer(() => {
+      setSessionId(session.id);
+      setMessages(session.messages.length > 0 ? session.messages : [initialMessage]);
+    });
   };
 
   const deleteSession = (id: string) => {
@@ -511,6 +540,10 @@ export default function SponsorAiAssistantScreen() {
 
   const hasApiKeyConfigured = Boolean(settings.aiApiKey?.trim());
   const isDotActive = hasApiKeyConfigured && !aiUnavailable;
+  const onPrimaryText =
+    colors.primary.toLowerCase() === '#d4af37' || colors.primary.toLowerCase() === '#f59e0b'
+      ? '#0F172A'
+      : '#FFFFFF';
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
@@ -519,7 +552,7 @@ export default function SponsorAiAssistantScreen() {
         showBack
         onBack={() => router.back()}
         rightAction={
-          <TouchableOpacity onPress={() => setHistoryModalOpen(true)} style={styles.menuBtn}>
+          <TouchableOpacity onPress={openHistoryDrawer} style={styles.menuBtn}>
             <Ionicons name="menu-outline" size={21} color="#FFFFFF" />
           </TouchableOpacity>
         }
@@ -661,7 +694,7 @@ export default function SponsorAiAssistantScreen() {
                     <Text
                       style={[
                         styles.bubbleText,
-                        { color: isUser ? '#0F172A' : colors.black, textAlign },
+                        { color: isUser ? onPrimaryText : colors.black, textAlign },
                         isUser && { fontWeight: '700' },
                         isKu && { fontFamily: isUser ? SETTINGS_KURDISH_FONT_BOLD : SETTINGS_KURDISH_FONT },
                       ]}
@@ -1021,20 +1054,44 @@ export default function SponsorAiAssistantScreen() {
         </View>
       </KeyboardAvoidingView>
 
-      {/* Per-User Chat History Modal */}
+      {/* Per-User Chat History Left-Side Drawer (all languages) */}
       <Modal
         visible={historyModalOpen}
-        animationType="slide"
+        animationType="none"
         transparent
-        onRequestClose={() => setHistoryModalOpen(false)}
+        onRequestClose={() => closeHistoryDrawer()}
       >
-        <View style={styles.modalOverlay}>
-          <View
+        <View style={styles.drawerOverlay}>
+          <TouchableWithoutFeedback onPress={() => closeHistoryDrawer()}>
+            <Animated.View
+              style={[
+                styles.drawerBackdrop,
+                {
+                  opacity: drawerAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, 1],
+                  }),
+                },
+              ]}
+            />
+          </TouchableWithoutFeedback>
+
+          <Animated.View
             style={[
-              styles.modalSheet,
+              styles.drawerPanel,
               {
+                width: drawerWidth,
                 backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                paddingTop: Math.max(insets.top, 16) + 8,
                 paddingBottom: Math.max(insets.bottom, 16),
+                transform: [
+                  {
+                    translateX: drawerAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-drawerWidth, 0],
+                    }),
+                  },
+                ],
               },
             ]}
           >
@@ -1042,7 +1099,7 @@ export default function SponsorAiAssistantScreen() {
               <Text style={[styles.modalTitle, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
                 {isAr ? 'سجل المحادثات' : isKu ? 'مێژووی چاتەکان' : 'Chat History'}
               </Text>
-              <TouchableOpacity onPress={() => setHistoryModalOpen(false)}>
+              <TouchableOpacity onPress={() => closeHistoryDrawer()} style={{ padding: 4 }}>
                 <Ionicons name="close" size={22} color={colors.gray500} />
               </TouchableOpacity>
             </View>
@@ -1052,15 +1109,15 @@ export default function SponsorAiAssistantScreen() {
               onPress={startNewChat}
               style={[styles.newChatBtn, { backgroundColor: colors.primary }]}
             >
-              <Ionicons name="add-circle-outline" size={18} color="#0F172A" />
-              <Text style={[{ fontSize: 13.5, fontWeight: '800', color: '#0F172A' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+              <Ionicons name="add-circle-outline" size={18} color={onPrimaryText} />
+              <Text style={[{ fontSize: 13.5, fontWeight: '800', color: onPrimaryText }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
                 {isAr ? 'محادثة جديدة' : isKu ? 'چاتی نوێ دروست بکە' : 'New Chat'}
               </Text>
             </TouchableOpacity>
 
-            <ScrollView style={{ maxHeight: 340, marginTop: 12 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flex: 1, marginTop: 14 }} showsVerticalScrollIndicator={false}>
               {sessions.length === 0 ? (
-                <Text style={[{ textAlign: 'center', color: colors.gray500, fontSize: 13, paddingVertical: 24 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                <Text style={[{ textAlign: 'center', color: colors.gray500, fontSize: 13, paddingVertical: 28 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
                   {isKu ? 'هێشتا هیچ مێژوویەکت نییە.' : 'No saved chats yet.'}
                 </Text>
               ) : (
@@ -1122,7 +1179,7 @@ export default function SponsorAiAssistantScreen() {
                 </Text>
               </TouchableOpacity>
             )}
-          </View>
+          </Animated.View>
         </View>
       </Modal>
 
@@ -1284,15 +1341,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalOverlay: {
+  drawerOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
+    position: 'relative',
   },
-  modalSheet: {
-    borderTopLeftRadius: 24,
+  drawerBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.48)',
+  },
+  drawerPanel: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
     borderTopRightRadius: 24,
-    padding: 18,
+    borderBottomRightRadius: 24,
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 4, height: 0 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 20,
   },
   modalHeader: {
     alignItems: 'center',
