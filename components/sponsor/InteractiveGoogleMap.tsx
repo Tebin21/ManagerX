@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Image,
@@ -123,6 +123,71 @@ export function InteractiveGoogleMap({
   const [mapType, setMapType] = useState<'m' | 'y'>('m'); // 'm' = Google Roadmap, 'y' = Google Hybrid Satellite
   const [size, setSize] = useState({ width: 320, height });
   const [dragOffset, setDragOffset] = useState({ dx: 0, dy: 0 });
+  const [dynamicPlaces, setDynamicPlaces] = useState<
+    Array<{ id: string; label: string; lat: number; lng: number }>
+  >([]);
+
+  // Fetch local towns, neighborhoods & villages dynamically when zoomed in (>= 9)
+  useEffect(() => {
+    if (zoom < 9) {
+      setDynamicPlaces([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const cPx = latLngToWorldPx(center.lat, center.lng, zoom);
+        const nw = worldPxToLatLng(cPx.x - size.width / 2, cPx.y - size.height / 2, zoom);
+        const se = worldPxToLatLng(cPx.x + size.width / 2, cPx.y + size.height / 2, zoom);
+        const south = Math.max(IRAQ_BOUNDS.minLat, se.lat);
+        const north = Math.min(IRAQ_BOUNDS.maxLat, nw.lat);
+        const west = Math.max(IRAQ_BOUNDS.minLng, nw.lng);
+        const east = Math.min(IRAQ_BOUNDS.maxLng, se.lng);
+        if (south >= north || west >= east) return;
+
+        const placeFilter = zoom >= 11 ? 'town|village|suburb|neighbourhood' : 'town|suburb';
+        const query = `[out:json][timeout:6];node["place"~"${placeFilter}"](${south.toFixed(
+          3
+        )},${west.toFixed(3)},${north.toFixed(3)},${east.toFixed(3)});out 35;`;
+        const res = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST',
+          body: `data=${encodeURIComponent(query)}`,
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!Array.isArray(data?.elements)) return;
+
+        const next: Array<{ id: string; label: string; lat: number; lng: number }> = [];
+        for (const el of data.elements) {
+          const tags = el.tags || {};
+          const name =
+            lang === 'ar'
+              ? tags['name:ar'] || tags.name
+              : lang === 'ku'
+                ? tags['name:ckb'] || tags['name:ku'] || tags['name:ar'] || tags.name
+                : tags['name:en'] || tags.name;
+          if (!name || typeof el.lat !== 'number' || typeof el.lon !== 'number') continue;
+          if (!isPointInIraq(el.lat, el.lon)) continue;
+          // Skip if close to an existing curated label
+          const nearCurated = IRAQ_MAP_LABELS.some(
+            (c) => Math.hypot(c.lat - el.lat, c.lng - el.lon) < 0.04
+          );
+          if (nearCurated) continue;
+          next.push({ id: `osm-${el.id}`, label: String(name), lat: el.lat, lng: el.lon });
+        }
+        setDynamicPlaces(next);
+      } catch {
+        // Ignore abort / network errors
+      }
+    }, 450);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [center.lat, center.lng, zoom, size.width, size.height, lang]);
 
   // Sync external centerTarget when user taps a city preset
   const lastTargetRef = useRef<string>('');
@@ -266,11 +331,11 @@ export function InteractiveGoogleMap({
   for (let tx = minTx; tx <= maxTx; tx++) {
     const wrappedTx = ((tx % maxTileIdx) + maxTileIdx) % maxTileIdx;
     for (let ty = minTy; ty <= maxTy; ty++) {
-      // Label-free Google Maps HD tiles so we render crisp Bahij Janna labels at each zoom tier
+      // 100% label-free HD tiles (Carto Voyager No-Labels / Google Satellite) so only our Bahij Janna labels show
       const url =
         mapType === 'y'
           ? `https://mt1.google.com/vt/lyrs=s&x=${wrappedTx}&y=${ty}&z=${zoom}&scale=2`
-          : `https://mt1.google.com/vt/lyrs=m&apistyle=s.t%3Aall%7Cs.e%3Al%7Cp.v%3Aoff&x=${wrappedTx}&y=${ty}&z=${zoom}&scale=2`;
+          : `https://basemaps.cartocdn.com/rastertiles/voyager_nolabels/${zoom}/${wrappedTx}/${ty}@2x.png`;
       tiles.push({
         key: `${zoom}-${tx}-${ty}-${mapType}`,
         left: tx * TILE_SIZE - topLeftX,
@@ -414,6 +479,51 @@ export function InteractiveGoogleMap({
             </View>
           );
         })}
+
+        {/* Dynamic OpenStreetMap towns/villages/districts at zoom >= 9 */}
+        {zoom >= 9 &&
+          dynamicPlaces.map((dp) => {
+            const pos = latLngToWorldPx(dp.lat, dp.lng, zoom);
+            const left = pos.x - topLeftX;
+            const top = pos.y - topLeftY;
+            if (left < -40 || left > size.width + 40 || top < -30 || top > size.height + 30) {
+              return null;
+            }
+            const dynSize = Math.min(11.5, 9 + (zoom - 9) * 0.45);
+            return (
+              <View
+                key={dp.id}
+                style={{
+                  position: 'absolute',
+                  left: left - 44,
+                  top: top - 8,
+                  width: 88,
+                  alignItems: 'center',
+                }}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    {
+                      fontSize: dynSize,
+                      fontWeight: '600',
+                      color: mapType === 'y' ? '#E2E8F0' : '#475569',
+                      textShadowColor:
+                        mapType === 'y' ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
+                      textShadowOffset: { width: 0, height: 0 },
+                      textShadowRadius: 3,
+                      textAlign: 'center',
+                    },
+                    (lang === 'ku' || lang === 'ar') && {
+                      fontFamily: SETTINGS_KURDISH_FONT,
+                    },
+                  ]}
+                >
+                  {dp.label}
+                </Text>
+              </View>
+            );
+          })}
       </View>
 
       {/* Selected City Pins & Meta-style Radius Circles */}
