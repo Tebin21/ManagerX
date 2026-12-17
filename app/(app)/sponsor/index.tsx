@@ -35,6 +35,7 @@ export default function SponsorHubScreen() {
   const user = useAuthStore((s) => s.user);
   const { wallet, settings, topups, campaigns, initForUser } = useSponsorStore();
   const [topUpOpen, setTopUpOpen] = useState(false);
+  const [hideBalance, setHideBalance] = useState(false);
 
   useEffect(() => {
     initForUser(user?.email);
@@ -134,47 +135,59 @@ export default function SponsorHubScreen() {
               <Text style={[styles.bannerLabel, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
                 {isAr ? 'رصيد الإعلانات المتاح' : isKu ? 'باڵانسی بەردەستی سپۆنسەر' : 'Available Ad Balance'}
               </Text>
-              <Text style={styles.bannerBalanceUSD}>
-                {fmtIQD(balanceIQD)} IQD
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.55}
+                style={styles.bannerBalanceUSD}
+              >
+                {hideBalance ? '•••••• IQD' : `${fmtIQD(balanceIQD)} IQD`}
               </Text>
-              <Text style={styles.bannerBalanceIQD}>
-                ≈ ${balanceUSD.toFixed(2)} USD
+              <Text numberOfLines={1} style={styles.bannerBalanceIQD}>
+                {hideBalance ? '≈ $•••• USD' : `≈ $${balanceUSD.toFixed(2)} USD`}
               </Text>
             </View>
 
             <TouchableOpacity
-              activeOpacity={0.85}
+              activeOpacity={0.8}
               onPress={() => {
                 try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); } catch {}
-                setTopUpOpen(true);
+                setHideBalance((v) => !v);
               }}
-              style={[styles.bannerTopUpBtn, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+              style={styles.eyeToggleBtn}
             >
-              <Ionicons name="add-circle" size={18} color="#0F172A" />
-              <Text style={[styles.bannerTopUpText, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isAr ? 'شحن الرصيد' : isKu ? 'سەرخستنی باڵانس' : 'Top Up'}
-              </Text>
+              <Ionicons
+                name={hideBalance ? 'eye-off-outline' : 'eye-outline'}
+                size={20}
+                color="#D4AF37"
+              />
             </TouchableOpacity>
           </View>
 
           <View style={[styles.bannerStatsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             <View style={styles.bannerStatCell}>
-              <Text style={styles.bannerStatVal}>{activeCampaignsCount}</Text>
-              <Text style={[styles.bannerStatLbl, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.bannerStatVal}>
+                {activeCampaignsCount}
+              </Text>
+              <Text numberOfLines={1} style={[styles.bannerStatLbl, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
                 {isAr ? 'حملات نشطة' : isKu ? 'کەمپەینی چالاک' : 'Active Ads'}
               </Text>
             </View>
             <View style={styles.bannerStatDivider} />
             <View style={styles.bannerStatCell}>
-              <Text style={styles.bannerStatVal}>{fmtIQD(wallet.totalSpentIQD)} IQD</Text>
-              <Text style={[styles.bannerStatLbl, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={styles.bannerStatVal}>
+                {hideBalance ? '•••• IQD' : `${fmtIQD(wallet.totalSpentIQD)} IQD`}
+              </Text>
+              <Text numberOfLines={1} style={[styles.bannerStatLbl, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
                 {isAr ? 'إجمالي الإنفاق' : isKu ? 'کۆی خەرجکراو' : 'Total Spent'}
               </Text>
             </View>
             <View style={styles.bannerStatDivider} />
             <View style={styles.bannerStatCell}>
-              <Text style={styles.bannerStatVal}>{fmtIQD(totalViews)}</Text>
-              <Text style={[styles.bannerStatLbl, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.bannerStatVal}>
+                {fmtIQD(totalViews)}
+              </Text>
+              <Text numberOfLines={1} style={[styles.bannerStatLbl, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
                 {isAr ? 'المشاهدات' : isKu ? 'بینەران (Views)' : 'Total Views'}
               </Text>
             </View>
@@ -374,18 +387,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 2,
   },
-  bannerTopUpBtn: {
-    backgroundColor: '#D4AF37',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+  eyeToggleBtn: {
+    width: 40,
+    height: 40,
     borderRadius: 14,
+    backgroundColor: 'rgba(212, 175, 55, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.3)',
     alignItems: 'center',
-    gap: 6,
-  },
-  bannerTopUpText: {
-    color: '#0F172A',
-    fontSize: 13,
-    fontWeight: '800',
+    justifyContent: 'center',
   },
   bannerStatsRow: {
     marginTop: 18,
