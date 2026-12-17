@@ -16,6 +16,7 @@ import * as Haptics from 'expo-haptics';
 import { Text } from '@/components/ui/AppText';
 import { BexDreLogoButton } from '@/components/dashboard/BexDreLogoButton';
 import { DashboardLiquidNav } from '@/components/dashboard/DashboardLiquidNav';
+import { SupportFooter } from '@/components/ui/SupportFooter';
 import { TopUpModal } from '@/components/sponsor/TopUpModal';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useRTL } from '@/lib/rtl';
@@ -385,6 +386,7 @@ export default function SponsorHubScreen() {
             );
           })}
         </View>
+        <SupportFooter compact />
         </Animated.View>
       </ScrollView>
 
