@@ -327,11 +327,11 @@ export function TopUpModal({ visible, onClose }: Props) {
                         },
                       ]}
                     >
-                      <View style={[styles.logoBox, { borderColor: `${accent}35` }]}>
+                      <View style={[styles.logoBox, { borderColor: `${accent}30` }]}>
                         <Image
                           source={PAYMENT_LOGOS[m.id]}
                           style={styles.logoImg}
-                          resizeMode="contain"
+                          resizeMode="cover"
                         />
                       </View>
                       <Text
@@ -397,7 +397,7 @@ export function TopUpModal({ visible, onClose }: Props) {
                             <Image
                               source={PAYMENT_LOGOS[t.method]}
                               style={styles.miniLogo}
-                              resizeMode="contain"
+                              resizeMode="cover"
                             />
                           </View>
                           <View style={{ alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
@@ -437,7 +437,7 @@ export function TopUpModal({ visible, onClose }: Props) {
                   <Image
                     source={PAYMENT_LOGOS[activeMethod.id]}
                     style={styles.bannerLogo}
-                    resizeMode="contain"
+                    resizeMode="cover"
                   />
                 </View>
                 <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
@@ -692,15 +692,20 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   logoBox: {
-    width: 78,
-    height: 78,
-    borderRadius: 20,
+    width: 96,
+    height: 96,
+    borderRadius: 26,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    padding: 8,
+    borderWidth: 1.5,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
   },
   logoImg: { width: '100%', height: '100%' },
   gridCardTitle: { fontSize: 15, fontWeight: '900', textAlign: 'center' },
@@ -713,13 +718,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   bannerLogoBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 14,
+    width: 64,
+    height: 64,
+    borderRadius: 18,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 6,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -766,13 +771,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   miniLogoWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 4,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
