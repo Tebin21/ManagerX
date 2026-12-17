@@ -344,6 +344,7 @@ export default function NewSponsorCampaignScreen() {
             }
             placeholderTextColor={colors.gray400}
             autoCapitalize="none"
+            autoCorrect={false}
             keyboardType="url"
             style={[
               styles.input,
@@ -351,26 +352,42 @@ export default function NewSponsorCampaignScreen() {
                 backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
                 borderColor: isDark ? '#334155' : '#E2E8F0',
                 color: colors.black,
+                textAlign: 'left',
+                writingDirection: 'ltr',
               },
             ]}
           />
 
           {platform === 'tiktok' && (
             <>
-              <Text style={[styles.secTitle, { color: colors.gray500, textAlign, marginTop: 12, fontSize: 12 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                {isKu ? 'کۆدی Spark Ad (ئارەزوومەندانە بۆ TikTok)' : 'Spark Ad Code (Optional for TikTok)'}
+              <Text
+                style={[
+                  styles.secTitle,
+                  { color: colors.gray500, textAlign, marginTop: 12, fontSize: 12 },
+                  isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                ]}
+              >
+                {isAr
+                  ? 'كود Spark Ad · اختياري'
+                  : isKu
+                    ? 'کۆدی Spark Ad · ئارەزوومەندانە'
+                    : 'Spark Ad Code (Optional)'}
               </Text>
               <TextInput
                 value={sparkCode}
                 onChangeText={setSparkCode}
                 placeholder="#..."
                 placeholderTextColor={colors.gray400}
+                autoCapitalize="none"
+                autoCorrect={false}
                 style={[
                   styles.input,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
                     borderColor: isDark ? '#334155' : '#E2E8F0',
                     color: colors.black,
+                    textAlign: 'left',
+                    writingDirection: 'ltr',
                   },
                 ]}
               />
@@ -458,7 +475,7 @@ export default function NewSponsorCampaignScreen() {
         {/* Budget & Duration */}
         <PremiumCard style={styles.card}>
           <Text style={[styles.secTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-            {isKu ? 'بودجە (دۆلار $) و ماوە (ڕۆژ)' : 'Budget (USD) & Duration'}
+            {isKu ? 'بودجە بە دۆلار ($) و ماوە بە ڕۆژ' : 'Budget (USD) & Duration'}
           </Text>
           <View style={[styles.gridRow, { flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 10 }]}>
             {BUDGET_PRESETS.map((b) => {
