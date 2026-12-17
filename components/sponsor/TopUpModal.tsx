@@ -16,6 +16,7 @@ import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 
 import { Text } from '@/components/ui/AppText';
+import { AppHeader } from '@/components/common/AppHeader';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { useRTL } from '@/lib/rtl';
 import { useLanguageStore } from '@/store/languageStore';
@@ -46,7 +47,7 @@ const PAYMENT_LOGOS: Record<PaymentMethodId, any> = {
 };
 
 const METHOD_COLORS: Record<PaymentMethodId, string> = {
-  fib: '#10B981',
+  fib: '#0F9D8A',
   qi: '#F59E0B',
   fastpay: '#EC4899',
   asiapay: '#0284C7',
@@ -76,6 +77,7 @@ export function TopUpModal({ visible, onClose }: Props) {
   const [selectedMethodId, setSelectedMethodId] = useState<PaymentMethodId>('fib');
   const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [copiedAccount, setCopiedAccount] = useState(false);
 
   const activeMethod = settings.paymentMethods[selectedMethodId] || enabledMethods[0];
   const rawIQD = parseInt(amountText.replace(/[^0-9]/g, ''), 10) || 0;
@@ -115,10 +117,8 @@ export function TopUpModal({ visible, onClose }: Props) {
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch {}
-    Alert.alert(
-      isAr ? 'تم النسخ' : isKu ? 'کۆپیکرا' : 'Copied',
-      activeMethod.accountNumber
-    );
+    setCopiedAccount(true);
+    setTimeout(() => setCopiedAccount(false), 2000);
   };
 
   const pickScreenshot = async (useCamera: boolean) => {
@@ -237,16 +237,14 @@ export function TopUpModal({ visible, onClose }: Props) {
 
   if (!visible) return null;
 
-  const onPrimaryText =
-    colors.primary.toLowerCase() === '#d4af37' || colors.primary.toLowerCase() === '#f59e0b'
-      ? '#0F172A'
-      : '#FFFFFF';
+  const methodColor = METHOD_COLORS[activeMethod?.id || 'fib'] || colors.primary;
+  const onMethodText = activeMethod?.id === 'qi' ? '#0F172A' : '#FFFFFF';
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
-      onRequestClose={resetAndClose}
+      onRequestClose={() => (step === 'payment' ? setStep('select') : resetAndClose())}
       statusBarTranslucent
       supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
     >
@@ -255,43 +253,18 @@ export function TopUpModal({ visible, onClose }: Props) {
           styles.fullScreen,
           {
             backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-            paddingTop: Math.max(insets.top, 12),
           },
         ]}
       >
-        {/* Top Clean Navigation Header */}
-        <View
-          style={[
-            styles.header,
-            {
-              flexDirection: isRTL ? 'row-reverse' : 'row',
-              borderBottomColor: isDark ? '#1E293B' : '#E2E8F0',
-              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-            },
-          ]}
-        >
-          <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}>
-            {step === 'payment' && (
-              <TouchableOpacity
-                onPress={() => setStep('select')}
-                style={[styles.iconBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}
-              >
-                <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={19} color={colors.black} />
-              </TouchableOpacity>
-            )}
-            <Text style={[styles.title, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-              {step === 'payment'
-                ? (isAr ? activeMethod?.nameAr : isKu ? activeMethod?.nameKu : activeMethod?.name)
-                : (isAr ? 'إضافة رصيد' : isKu ? 'زیادکردنی باڵانس' : 'Add Balance')}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={resetAndClose}
-            style={[styles.iconBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}
-          >
-            <Ionicons name="close" size={20} color={colors.black} />
-          </TouchableOpacity>
-        </View>
+        <AppHeader
+          title={
+            step === 'payment'
+              ? (isAr ? activeMethod?.nameAr : isKu ? activeMethod?.nameKu : activeMethod?.name)
+              : (isAr ? 'إضافة رصيد' : isKu ? 'زیادکردنی باڵانس' : 'Add Balance')
+          }
+          showBack
+          onBack={() => (step === 'payment' ? setStep('select') : resetAndClose())}
+        />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -470,7 +443,7 @@ export function TopUpModal({ visible, onClose }: Props) {
                   style={[styles.amountInput, { color: colors.black }]}
                 />
 
-                <Text style={[styles.currencyTag, { color: colors.primary }]}>IQD</Text>
+                <Text style={[styles.currencyTag, { color: methodColor }]}>IQD</Text>
 
                 <TouchableOpacity
                   activeOpacity={0.75}
@@ -499,12 +472,12 @@ export function TopUpModal({ visible, onClose }: Props) {
                       style={[
                         styles.presetPill,
                         {
-                          backgroundColor: active ? colors.primary : (isDark ? '#1E293B' : '#FFFFFF'),
-                          borderColor: active ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                          backgroundColor: active ? methodColor : (isDark ? '#1E293B' : '#FFFFFF'),
+                          borderColor: active ? methodColor : (isDark ? '#334155' : '#E2E8F0'),
                         },
                       ]}
                     >
-                      <Text style={[styles.presetText, { color: active ? onPrimaryText : colors.black }]}>
+                      <Text style={[styles.presetText, { color: active ? onMethodText : colors.black }]}>
                         {fmtIQD(amt)}
                       </Text>
                     </TouchableOpacity>
@@ -512,56 +485,51 @@ export function TopUpModal({ visible, onClose }: Props) {
                 })}
               </View>
 
-              {/* Account Number + Copy + Compact QR (if set in Admin Panel) */}
-              <View
+              {/* Centered Account Number (tap anywhere to copy, no icon) + Compact QR */}
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={handleCopyAccount}
                 style={[
                   styles.detailCard,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    borderColor: copiedAccount ? methodColor : (isDark ? '#334155' : '#E2E8F0'),
+                    borderWidth: copiedAccount ? 1.5 : 1,
                     marginTop: 14,
+                    alignItems: 'center',
                   },
                 ]}
               >
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={handleCopyAccount}
-                  style={{
-                    flexDirection: isRTL ? 'row-reverse' : 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                  }}
-                >
-                  <View style={{ alignItems: isRTL ? 'flex-end' : 'flex-start', flex: 1 }}>
-                    <Text style={{ fontSize: 12, color: colors.gray500 }}>
-                      {isAr ? 'رقم الحساب / الدفع' : isKu ? 'ژمارەی پارەدان' : 'Account Number'}
-                    </Text>
-                    <Text style={{ fontSize: 20, fontWeight: '900', color: colors.black, marginTop: 3 }}>
-                      {activeMethod?.accountNumber || '—'}
-                    </Text>
-                    {activeMethod?.accountName ? (
-                      <Text style={{ fontSize: 12, color: colors.gray500, marginTop: 2, fontWeight: '700' }}>
-                        {activeMethod.accountName}
-                      </Text>
-                    ) : null}
-                  </View>
+                <Text style={[{ fontSize: 12, color: colors.gray500, textAlign: 'center' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                  {isAr ? 'رقم الحساب / الدفع' : isKu ? 'ژمارەی پارەدان' : 'Account Number'}
+                </Text>
+                <Text style={{ fontSize: 22, fontWeight: '900', color: colors.black, marginTop: 4, textAlign: 'center' }}>
+                  {activeMethod?.accountNumber || '—'}
+                </Text>
+                {activeMethod?.accountName ? (
+                  <Text style={{ fontSize: 12.5, color: colors.gray500, marginTop: 2, fontWeight: '700', textAlign: 'center' }}>
+                    {activeMethod.accountName}
+                  </Text>
+                ) : null}
 
-                  {activeMethod?.qrImageUrl ? (
-                    <View style={styles.qrCompactFrame}>
-                      <Image
-                        source={{ uri: activeMethod.qrImageUrl }}
-                        style={styles.qrCompactImage}
-                        resizeMode="contain"
-                      />
-                    </View>
-                  ) : null}
-
-                  <View style={[styles.copyIconBox, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' }]}>
-                    <Ionicons name="copy-outline" size={20} color={colors.primary} />
+                {copiedAccount && (
+                  <View style={[styles.copiedPill, { backgroundColor: `${methodColor}20` }]}>
+                    <Text style={[{ fontSize: 12, fontWeight: '800', color: methodColor }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                      {isAr ? 'تم نسخ الرقم ✓' : isKu ? 'ژمارەکە کۆپی کرا ✓' : 'Number Copied ✓'}
+                    </Text>
                   </View>
-                </TouchableOpacity>
-              </View>
+                )}
+
+                {activeMethod?.qrImageUrl ? (
+                  <View style={[styles.qrCompactFrame, { marginTop: 10 }]}>
+                    <Image
+                      source={{ uri: activeMethod.qrImageUrl }}
+                      style={styles.qrCompactImage}
+                      resizeMode="contain"
+                    />
+                  </View>
+                ) : null}
+              </TouchableOpacity>
 
               {/* Upload Payment Proof */}
               <Text style={[styles.label, { color: colors.black, textAlign, marginTop: 14 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
@@ -575,14 +543,14 @@ export function TopUpModal({ visible, onClose }: Props) {
                   styles.uploadBox,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                    borderColor: screenshotDataUrl ? colors.primary : (isDark ? '#475569' : '#CBD5E1'),
+                    borderColor: screenshotDataUrl ? methodColor : (isDark ? '#475569' : '#CBD5E1'),
                   },
                 ]}
               >
                 {screenshotDataUrl ? (
                   <View style={{ alignItems: 'center', width: '100%' }}>
                     <Image source={{ uri: screenshotDataUrl }} style={styles.previewImg} resizeMode="contain" />
-                    <Text style={{ fontSize: 12, color: colors.primary, fontWeight: '700', marginTop: 8 }}>
+                    <Text style={{ fontSize: 12, color: methodColor, fontWeight: '700', marginTop: 8 }}>
                       {isKu ? 'گۆڕینی وێنە' : 'Change Screenshot'}
                     </Text>
                   </View>
@@ -606,15 +574,15 @@ export function TopUpModal({ visible, onClose }: Props) {
                 style={[
                   styles.primaryBtn,
                   {
-                    backgroundColor: screenshotDataUrl ? colors.primary : (isDark ? '#334155' : '#94A3B8'),
+                    backgroundColor: screenshotDataUrl ? methodColor : `${methodColor}66`,
                     marginTop: 16,
                   },
                 ]}
               >
                 {submitting ? (
-                  <ActivityIndicator color={onPrimaryText} />
+                  <ActivityIndicator color={onMethodText} />
                 ) : (
-                  <Text style={[styles.primaryBtnText, { color: onPrimaryText }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                  <Text style={[styles.primaryBtnText, { color: onMethodText }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
                     {isAr ? 'إرسال' : isKu ? 'ناردن' : 'Submit'}
                   </Text>
                 )}
@@ -780,6 +748,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  copiedPill: {
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
   qrCompactFrame: {
     width: 64,
