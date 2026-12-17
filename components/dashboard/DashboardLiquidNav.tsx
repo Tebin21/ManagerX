@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
-  TouchableOpacity,
   StyleSheet,
   Platform,
   LayoutChangeEvent,
+  PanResponder,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -32,13 +32,13 @@ interface DashboardLiquidNavProps {
 }
 
 // Tracks the last visually rendered tab across screen transitions so the
-// Liquid Glass lens glides smoothly from the previous slot into the new one.
+// Liquid Glass lens glides smoothly without jumping on mount.
 let lastVisualTab: MainNavTab | null = null;
 
 const SPRING_CONFIG = {
-  damping: 19,
-  stiffness: 210,
-  mass: 0.85,
+  damping: 20,
+  stiffness: 230,
+  mass: 0.8,
 };
 
 export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
@@ -58,12 +58,13 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
     activeTab ?? (pathname?.includes('/sponsor') ? 'sponsor' : 'dashboard');
 
   const dashboardLabel = isAr ? 'الرئيسية' : isKu ? 'داشبۆرد' : 'Dashboard';
-  const sponsorLabel = isAr ? 'السبونسر والإعلانات' : isKu ? 'سپۆنسەر و ڕیکلام' : 'Sponsor & Ads';
+  const sponsorLabel = isAr ? 'السبونسر' : isKu ? 'سپۆنسەر' : 'Sponsor';
 
   const bottomOffset = Math.max(insets.bottom, 10) + 6;
-  const maxBarWidth = isTabletLandscape ? 430 : isTablet ? 400 : 352;
+  const barWidth = isTabletLandscape ? 290 : isTablet ? 270 : 238;
 
   const [trackWidth, setTrackWidth] = useState(0);
+  const [dragHoverTab, setDragHoverTab] = useState<MainNavTab | null>(null);
   const slotWidth = trackWidth > 0 ? trackWidth / 2 : 0;
 
   const getTargetX = (tab: MainNavTab, width: number) => {
@@ -75,59 +76,71 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
     return tab === 'dashboard' ? 0 : slot;
   };
 
+  const getTabFromX = (x: number, width: number): MainNavTab => {
+    const slot = width / 2;
+    if (isRTL) {
+      return x >= slot / 2 ? 'dashboard' : 'sponsor';
+    }
+    return x < slot / 2 ? 'dashboard' : 'sponsor';
+  };
+
   const translateX = useSharedValue(0);
   const lensScaleX = useSharedValue(1);
   const lensScaleY = useSharedValue(1);
+
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragStartLensXRef = useRef(0);
+  const lastDragTabRef = useRef<MainNavTab>(currentTab);
+  const trackWidthRef = useRef(0);
+  const currentTabRef = useRef<MainNavTab>(currentTab);
+  const isRTLRef = useRef(isRTL);
+
+  trackWidthRef.current = trackWidth;
+  currentTabRef.current = currentTab;
+  isRTLRef.current = isRTL;
+
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+    };
+  }, []);
 
   const handleTrackLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
     if (w <= 0 || Math.abs(w - trackWidth) < 1) return;
     setTrackWidth(w);
+    trackWidthRef.current = w;
 
     const startTab = lastVisualTab ?? currentTab;
     translateX.value = getTargetX(startTab, w);
-
-    if (lastVisualTab && lastVisualTab !== currentTab) {
-      translateX.value = withSpring(getTargetX(currentTab, w), SPRING_CONFIG);
-      lensScaleX.value = withSequence(
-        withTiming(1.07, { duration: 110 }),
-        withSpring(1, SPRING_CONFIG)
-      );
-      lensScaleY.value = withSequence(
-        withTiming(0.95, { duration: 110 }),
-        withSpring(1, SPRING_CONFIG)
-      );
-    }
     lastVisualTab = currentTab;
   };
 
   useEffect(() => {
     if (trackWidth <= 0) return;
-    const target = getTargetX(currentTab, trackWidth);
-    if (lastVisualTab !== currentTab) {
+    translateX.value = withSpring(getTargetX(currentTab, trackWidth), SPRING_CONFIG);
+    lastVisualTab = currentTab;
+    setDragHoverTab(null);
+  }, [currentTab, isRTL, trackWidth]);
+
+  const commitTab = (target: MainNavTab) => {
+    const w = trackWidthRef.current;
+    const cur = currentTabRef.current;
+
+    if (w > 0) {
+      const targetX = getTargetX(target, w);
+      translateX.value = withSpring(targetX, SPRING_CONFIG);
       lensScaleX.value = withSequence(
-        withTiming(1.07, { duration: 110 }),
+        withTiming(1.08, { duration: 95 }),
         withSpring(1, SPRING_CONFIG)
       );
       lensScaleY.value = withSequence(
-        withTiming(0.95, { duration: 110 }),
+        withTiming(0.94, { duration: 95 }),
         withSpring(1, SPRING_CONFIG)
       );
     }
-    translateX.value = withSpring(target, SPRING_CONFIG);
-    lastVisualTab = currentTab;
-  }, [currentTab, isRTL, trackWidth]);
 
-  const lensAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value },
-      { scaleX: lensScaleX.value },
-      { scaleY: lensScaleY.value },
-    ],
-  }));
-
-  const handleSelectTab = (target: MainNavTab) => {
-    if (target === currentTab) {
+    if (target === cur) {
       try {
         Haptics.selectionAsync().catch(() => {});
       } catch {}
@@ -138,28 +151,111 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     } catch {}
 
+    lastVisualTab = target;
     setActiveMainTab(target);
 
-    if (trackWidth > 0) {
-      translateX.value = withSpring(getTargetX(target, trackWidth), SPRING_CONFIG);
-      lensScaleX.value = withSequence(
-        withTiming(1.08, { duration: 110 }),
-        withSpring(1, SPRING_CONFIG)
-      );
-      lensScaleY.value = withSequence(
-        withTiming(0.94, { duration: 110 }),
-        withSpring(1, SPRING_CONFIG)
-      );
-    }
-
-    if (target === 'sponsor') {
-      router.replace('/(app)/sponsor' as never);
-    } else {
-      router.replace('/(app)/dashboard' as never);
-    }
+    if (navTimerRef.current) clearTimeout(navTimerRef.current);
+    // Let the Liquid Glass lens visibly glide across before switching screen
+    navTimerRef.current = setTimeout(() => {
+      if (target === 'sponsor') {
+        router.replace('/(app)/sponsor' as never);
+      } else {
+        router.replace('/(app)/dashboard' as never);
+      }
+    }, 165);
   };
 
-  const activeColor = isDark ? '#FDE68A' : '#0EA5E9';
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => {
+          dragStartLensXRef.current = translateX.value;
+          lastDragTabRef.current = currentTabRef.current;
+          lensScaleX.value = withSpring(1.05, { damping: 18, stiffness: 260 });
+          lensScaleY.value = withSpring(1.05, { damping: 18, stiffness: 260 });
+          try {
+            Haptics.selectionAsync().catch(() => {});
+          } catch {}
+        },
+        onPanResponderMove: (_evt, gestureState) => {
+          const w = trackWidthRef.current;
+          if (w <= 0) return;
+          const slot = w / 2;
+          const clampedX = Math.max(0, Math.min(slot, dragStartLensXRef.current + gestureState.dx));
+          translateX.value = clampedX;
+
+          const hovered = isRTLRef.current
+            ? clampedX >= slot / 2
+              ? 'dashboard'
+              : 'sponsor'
+            : clampedX < slot / 2
+            ? 'dashboard'
+            : 'sponsor';
+
+          if (hovered !== lastDragTabRef.current) {
+            lastDragTabRef.current = hovered;
+            setDragHoverTab(hovered);
+            try {
+              Haptics.selectionAsync().catch(() => {});
+            } catch {}
+          }
+        },
+        onPanResponderRelease: (evt, gestureState) => {
+          const w = trackWidthRef.current;
+          setDragHoverTab(null);
+
+          if (w <= 0) return;
+          const slot = w / 2;
+
+          // Tap (minimal finger movement)
+          if (Math.abs(gestureState.dx) < 8 && Math.abs(gestureState.dy) < 8) {
+            const touchX = evt.nativeEvent.locationX;
+            const tappedLeft = touchX < w / 2;
+            const tappedTab: MainNavTab = isRTLRef.current
+              ? tappedLeft
+                ? 'sponsor'
+                : 'dashboard'
+              : tappedLeft
+              ? 'dashboard'
+              : 'sponsor';
+            commitTab(tappedTab);
+            return;
+          }
+
+          // Drag / Flick release
+          const projectedX = Math.max(
+            0,
+            Math.min(slot, translateX.value + gestureState.vx * 65)
+          );
+          const targetTab = getTabFromX(projectedX, w);
+          commitTab(targetTab);
+        },
+        onPanResponderTerminate: () => {
+          setDragHoverTab(null);
+          const w = trackWidthRef.current;
+          if (w > 0) {
+            translateX.value = withSpring(getTargetX(currentTabRef.current, w), SPRING_CONFIG);
+          }
+          lensScaleX.value = withSpring(1, SPRING_CONFIG);
+          lensScaleY.value = withSpring(1, SPRING_CONFIG);
+        },
+      }),
+    []
+  );
+
+  const lensAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { scaleX: lensScaleX.value },
+      { scaleY: lensScaleY.value },
+    ],
+  }));
+
+  const visualActiveTab = dragHoverTab ?? currentTab;
+  const activeColor = isDark ? '#FDE68A' : '#0284C7';
   const activeIconColor = isDark ? colors.primary : '#0284C7';
   const inactiveColor = isDark ? 'rgba(226, 232, 240, 0.78)' : 'rgba(30, 41, 59, 0.72)';
 
@@ -172,13 +268,13 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
         style={[
           styles.glassShell,
           {
-            maxWidth: maxBarWidth,
+            width: barWidth,
             backgroundColor: isDark
               ? 'rgba(15, 23, 42, 0.72)'
               : 'rgba(241, 245, 249, 0.78)',
             borderColor: isDark
-              ? 'rgba(255, 255, 255, 0.22)'
-              : 'rgba(255, 255, 255, 0.95)',
+              ? 'rgba(255, 255, 255, 0.24)'
+              : 'rgba(255, 255, 255, 0.96)',
             shadowColor: isDark ? '#000000' : '#0F172A',
           },
           Platform.OS === 'web'
@@ -223,9 +319,10 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
           ]}
         />
 
-        {/* Inner Track */}
+        {/* Interactive Track (supports both tap and press-and-drag scrubbing) */}
         <View
           onLayout={handleTrackLayout}
+          {...panResponder.panHandlers}
           style={[
             styles.track,
             { flexDirection: isRTL ? 'row-reverse' : 'row' },
@@ -248,7 +345,7 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
                 colors={
                   isDark
                     ? [
-                        'rgba(255, 255, 255, 0.24)',
+                        'rgba(255, 255, 255, 0.25)',
                         'rgba(212, 175, 55, 0.14)',
                         'rgba(255, 255, 255, 0.08)',
                       ]
@@ -264,23 +361,21 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
                   styles.lensFill,
                   {
                     borderColor: isDark
-                      ? 'rgba(255, 255, 255, 0.34)'
+                      ? 'rgba(255, 255, 255, 0.36)'
                       : 'rgba(255, 255, 255, 1)',
                   },
                 ]}
               >
-                {/* Top-left liquid refraction highlight */}
                 <LinearGradient
                   colors={
                     isDark
-                      ? ['rgba(255, 255, 255, 0.28)', 'rgba(255, 255, 255, 0)']
+                      ? ['rgba(255, 255, 255, 0.30)', 'rgba(255, 255, 255, 0)']
                       : ['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0)']
                   }
                   start={{ x: 0.5, y: 0 }}
                   end={{ x: 0.5, y: 0.65 }}
                   style={styles.lensTopHighlight}
                 />
-                {/* Bottom subtle prismatic rim */}
                 <View
                   style={[
                     styles.lensBottomRim,
@@ -296,56 +391,48 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
           )}
 
           {/* Tab 1: Dashboard */}
-          <TouchableOpacity
-            activeOpacity={0.82}
-            onPress={() => handleSelectTab('dashboard')}
-            style={styles.tabSlot}
-          >
+          <View pointerEvents="none" style={styles.tabSlot}>
             <Ionicons
-              name={currentTab === 'dashboard' ? 'grid' : 'grid-outline'}
-              size={22}
-              color={currentTab === 'dashboard' ? activeIconColor : inactiveColor}
+              name={visualActiveTab === 'dashboard' ? 'grid' : 'grid-outline'}
+              size={18}
+              color={visualActiveTab === 'dashboard' ? activeIconColor : inactiveColor}
             />
             <Text
               numberOfLines={1}
               style={[
                 styles.tabLabel,
                 {
-                  color: currentTab === 'dashboard' ? activeColor : inactiveColor,
-                  fontWeight: currentTab === 'dashboard' ? '800' : '600',
+                  color: visualActiveTab === 'dashboard' ? activeColor : inactiveColor,
+                  fontWeight: visualActiveTab === 'dashboard' ? '800' : '600',
                 },
                 isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
               ]}
             >
               {dashboardLabel}
             </Text>
-          </TouchableOpacity>
+          </View>
 
-          {/* Tab 2: Sponsor & Ads */}
-          <TouchableOpacity
-            activeOpacity={0.82}
-            onPress={() => handleSelectTab('sponsor')}
-            style={styles.tabSlot}
-          >
+          {/* Tab 2: Sponsor */}
+          <View pointerEvents="none" style={styles.tabSlot}>
             <Ionicons
-              name={currentTab === 'sponsor' ? 'rocket' : 'rocket-outline'}
-              size={22}
-              color={currentTab === 'sponsor' ? activeIconColor : inactiveColor}
+              name={visualActiveTab === 'sponsor' ? 'rocket' : 'rocket-outline'}
+              size={18}
+              color={visualActiveTab === 'sponsor' ? activeIconColor : inactiveColor}
             />
             <Text
               numberOfLines={1}
               style={[
                 styles.tabLabel,
                 {
-                  color: currentTab === 'sponsor' ? activeColor : inactiveColor,
-                  fontWeight: currentTab === 'sponsor' ? '800' : '600',
+                  color: visualActiveTab === 'sponsor' ? activeColor : inactiveColor,
+                  fontWeight: visualActiveTab === 'sponsor' ? '800' : '600',
                 },
                 isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
               ]}
             >
               {sponsorLabel}
             </Text>
-          </TouchableOpacity>
+          </View>
         </View>
       </View>
     </View>
@@ -355,21 +442,20 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
 const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    left: 18,
-    right: 18,
+    left: 0,
+    right: 0,
     alignItems: 'center',
     zIndex: 40,
   },
   glassShell: {
-    width: '100%',
     borderRadius: 999,
-    borderWidth: 1.3,
-    padding: 5,
+    borderWidth: 1.2,
+    padding: 4,
     overflow: 'hidden',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.22,
-    shadowRadius: 24,
-    elevation: 16,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 14,
   },
   innerRim: {
     ...StyleSheet.absoluteFillObject,
@@ -380,7 +466,7 @@ const styles = StyleSheet.create({
   track: {
     position: 'relative',
     alignItems: 'center',
-    height: 58,
+    height: 46,
   },
   slidingLens: {
     position: 'absolute',
@@ -388,15 +474,15 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     padding: 1,
-    shadowOffset: { width: 0, height: 5 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowRadius: 10,
+    elevation: 5,
   },
   lensFill: {
     flex: 1,
     borderRadius: 999,
-    borderWidth: 1.4,
+    borderWidth: 1.3,
     overflow: 'hidden',
   },
   lensTopHighlight: {
@@ -411,7 +497,7 @@ const styles = StyleSheet.create({
   lensBottomRim: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: 999,
-    borderBottomWidth: 1.2,
+    borderBottomWidth: 1.1,
     borderLeftWidth: 0.5,
     borderRightWidth: 0.5,
     borderTopWidth: 0,
@@ -421,12 +507,12 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
+    gap: 2,
+    paddingHorizontal: 6,
     zIndex: 2,
   },
   tabLabel: {
-    fontSize: 11.5,
+    fontSize: 10.5,
     textAlign: 'center',
   },
 });
