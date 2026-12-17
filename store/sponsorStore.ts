@@ -8,10 +8,26 @@ import {
 } from '@/lib/sponsor/sponsorService';
 import type {
   SponsorCampaign,
+  SponsorMessageChannel,
+  SponsorObjective,
+  SponsorPlatform,
   SponsorSettings,
   SponsorTopUp,
   SponsorWallet,
 } from '@/lib/sponsor/types';
+
+export interface SponsorAiDraft {
+  platform: SponsorPlatform;
+  objective: SponsorObjective;
+  messageChannel?: SponsorMessageChannel;
+  minAge: number;
+  maxAge: number;
+  gender: 'all' | 'male' | 'female';
+  budgetUSD: number;
+  durationDays: number;
+  postUrl?: string;
+  sparkCode?: string;
+}
 
 interface SponsorState {
   settings: SponsorSettings;
@@ -21,8 +37,10 @@ interface SponsorState {
   isLoading: boolean;
   draftTargetCities: string[];
   draftCityRadii: Record<string, number>;
+  draftAiCampaign: SponsorAiDraft | null;
   setDraftTargetCities: (cities: string[]) => void;
   setDraftCityRadii: (radii: Record<string, number>) => void;
+  setDraftAiCampaign: (draft: SponsorAiDraft | null) => void;
   initForUser: (email: string | null | undefined) => () => void;
 }
 
@@ -48,8 +66,10 @@ export const useSponsorStore = create<SponsorState>((set) => ({
   isLoading: true,
   draftTargetCities: [],
   draftCityRadii: {},
+  draftAiCampaign: null,
   setDraftTargetCities: (cities) => set({ draftTargetCities: cities }),
   setDraftCityRadii: (radii) => set({ draftCityRadii: radii }),
+  setDraftAiCampaign: (draft) => set({ draftAiCampaign: draft }),
 
   initForUser: (email) => {
     const cleanEmail = (email || '').trim().toLowerCase();

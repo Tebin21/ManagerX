@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   ScrollView,
@@ -59,7 +59,7 @@ export default function NewSponsorCampaignScreen() {
 
   const user = useAuthStore((s) => s.user);
   const businessName = useBusinessStore((s) => s.name);
-  const { settings, wallet, draftTargetCities: selectedCities } = useSponsorStore();
+  const { settings, wallet, draftTargetCities: selectedCities, draftAiCampaign, setDraftAiCampaign } = useSponsorStore();
 
   const [platform, setPlatform] = useState<SponsorPlatform>('tiktok');
   const [objective, setObjective] = useState<SponsorObjective>('views');
@@ -72,6 +72,23 @@ export default function NewSponsorCampaignScreen() {
   const [gender, setGender] = useState<'all' | 'male' | 'female'>('all');
   const [budgetText, setBudgetText] = useState('25');
   const [durationDays, setDurationDays] = useState(5);
+
+  useEffect(() => {
+    if (!draftAiCampaign) return;
+    setPlatform(draftAiCampaign.platform);
+    setObjective(draftAiCampaign.objective);
+    if (draftAiCampaign.messageChannel) {
+      setMessageChannel(draftAiCampaign.messageChannel);
+    }
+    setMinAge(draftAiCampaign.minAge);
+    setMaxAge(draftAiCampaign.maxAge);
+    setGender(draftAiCampaign.gender);
+    setBudgetText(String(draftAiCampaign.budgetUSD));
+    setDurationDays(draftAiCampaign.durationDays);
+    if (draftAiCampaign.postUrl) setPostUrl(draftAiCampaign.postUrl);
+    if (draftAiCampaign.sparkCode) setSparkCode(draftAiCampaign.sparkCode);
+    setDraftAiCampaign(null);
+  }, [draftAiCampaign, setDraftAiCampaign]);
 
   const adjustBudget = (delta: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});

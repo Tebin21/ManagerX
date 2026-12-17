@@ -97,16 +97,25 @@ export default function SponsorHubScreen() {
       onPress: () => router.push('/(app)/sponsor/reports' as never),
     },
     {
+      id: 'ai',
+      icon: 'sparkles-outline' as const,
+      color: '#9333EA',
+      circleBg: '#FAF5FF',
+      circleBorder: '#E9D5FF',
+      title: isAr ? 'الذكاء الاصطناعي' : isKu ? 'زیرەکی دەستکرد' : 'AI Assistant',
+      sub: isAr ? 'إنشاء أفضل حملة بالـ AI' : isKu ? 'باشترین سپۆنسەر بە AI' : 'Build best ad with AI',
+      onPress: () => router.push('/(app)/sponsor/ai-assistant' as never),
+    },
+    {
       id: 'tutorials',
       icon: 'play-circle-outline' as const,
       color: '#EA580C',
       circleBg: '#FFF7ED',
       circleBorder: '#FED7AA',
       title: isAr ? 'الشروحات والدروس' : isKu ? 'فێرکارییەکان' : 'Tutorials & Guides',
-      sub: isAr ? 'تعلم كيفية عمل إعلان ناجح' : isKu ? 'فێربوونی چۆنیەتی سپۆنسەرکردن' : 'Step-by-step video guides',
+      sub: isAr ? 'تعلم كيفية عمل إعلان ناجح' : isKu ? 'فێربوونی سپۆنسەرکردن' : 'Step-by-step video guides',
       badge: settings.tutorials.length > 0 ? `${settings.tutorials.length}` : undefined,
       onPress: () => router.push('/(app)/sponsor/tutorials' as never),
-      wide: true,
     },
   ];
 
@@ -194,7 +203,7 @@ export default function SponsorHubScreen() {
         {/* Square 3D Module Cards Grid (Matching Main Dashboard ModuleCard) */}
         <View style={[styles.squareGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
           {actions.map((item) => {
-            const isWideCard = Boolean(item.wide && !isTabletLandscape);
+            const isWideCard = false;
             const cardWidth = isWideCard
               ? '100%'
               : isTabletLandscape
