@@ -793,13 +793,25 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">{isKu ? 'نرخی ١ دۆلار (IQD)' : 'Exchange Rate (IQD/$)'}</label>
+              <label className="text-xs text-slate-400 block mb-1">
+                {isKu ? 'نرخی ١٠٠ دۆلار بە دینار ($100 = IQD)' : '$100 Rate (IQD)'}
+              </label>
               <input
                 type="number"
-                value={settings.exchangeRateIQD}
-                onChange={(e) => setSettings((p) => ({ ...p, exchangeRateIQD: Number(e.target.value) || 1310 }))}
+                step={500}
+                value={Math.round((settings.exchangeRateIQD || 1310) * 100)}
+                onChange={(e) => {
+                  const per100 = Number(e.target.value);
+                  setSettings((p) => ({
+                    ...p,
+                    exchangeRateIQD: per100 > 0 ? Number((per100 / 100).toFixed(2)) : 1310,
+                  }));
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm font-bold"
               />
+              <span className="text-[11px] text-amber-400 mt-1 block">
+                $1 = {(settings.exchangeRateIQD || 1310).toLocaleString()} IQD
+              </span>
             </div>
           </div>
 
