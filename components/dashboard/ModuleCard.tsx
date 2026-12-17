@@ -15,7 +15,7 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useRTL } from '@/lib/rtl';
 import i18n from '@/lib/i18n';
 import { ModuleDefinition, ModuleId } from '@/constants/config';
-import { SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
+import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { ModuleLayout } from '@/store/moduleStore';
 
@@ -524,7 +524,6 @@ function ModuleCardImpl({
                   {
                     backgroundColor: isDark ? theme.iconColor + '20' : theme.circleBg,
                     borderColor: isDark ? theme.iconColor + '40' : theme.circleBorder,
-                    shadowColor: theme.glowColor,
                   },
                 ]}
               >
@@ -555,7 +554,7 @@ function ModuleCardImpl({
                 style={[
                   styles.subtitleSquare,
                   { color: '#94A3B8' },
-                  (isKurdish || isArabic) && { fontFamily: SETTINGS_KURDISH_FONT_BOLD, fontWeight: 'normal' },
+                  (isKurdish || isArabic) && { fontFamily: SETTINGS_KURDISH_FONT },
                 ]}
                 numberOfLines={1}
                 adjustsFontSizeToFit={true}
@@ -636,16 +635,15 @@ function getStyles(
     cardSurface: {
       width: '100%',
       minHeight: isFull ? wideHeight : squareHeight,
-      borderRadius: Math.round((isTablet ? 24 : 22) * scale),
+      borderRadius: 22,
       paddingHorizontal: isFull ? (isTablet ? 18 : 14) : 14,
       paddingVertical: isFull ? 12 : 14,
       justifyContent: 'center',
-      // Tactile 3D Grey Shadow (crisp depth in both light & dark mode)
-      shadowColor: isDark ? '#000000' : '#475569',
-      shadowOffset: { width: 0, height: 4.5 },
-      shadowOpacity: isDark ? 0.45 : 0.16,
-      shadowRadius: isDark ? 6.5 : 5.5,
-      elevation: 5,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 3,
       position: 'relative',
     },
     cardLifted: {
@@ -656,39 +654,32 @@ function getStyles(
       elevation: 16,
     },
 
-    /* SQUARE LAYOUT STYLES */
+    /* SQUARE LAYOUT STYLES (exact match to Sponsor tactileCard) */
     squareContent: {
       width: '100%',
       alignItems: 'center',
       justifyContent: 'center',
       position: 'relative',
+      gap: 8,
     },
     circleContainerSquare: {
-      width: Math.round((isTabletLandscape ? 82 : isTablet ? (isLastRowPair ? 76 : 70) : 56) * scale),
-      height: Math.round((isTabletLandscape ? 82 : isTablet ? (isLastRowPair ? 76 : 70) : 56) * scale),
-      borderRadius: Math.round((isTabletLandscape ? 41 : isTablet ? (isLastRowPair ? 38 : 35) : 28) * scale),
+      width: Math.round((isTabletLandscape ? 78 : isTablet ? (isLastRowPair ? 72 : 66) : 54) * scale),
+      height: Math.round((isTabletLandscape ? 78 : isTablet ? (isLastRowPair ? 72 : 66) : 54) * scale),
+      borderRadius: Math.round((isTabletLandscape ? 39 : isTablet ? (isLastRowPair ? 36 : 33) : 27) * scale),
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1.5,
-      marginTop: 2,
-      marginBottom: 10,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.38,
-      shadowRadius: 9,
-      elevation: 4,
+      marginBottom: 2,
     },
     titleSquare: {
       fontSize: isTabletLandscape ? 21 : isTablet ? (isLastRowPair ? 20.5 : 19) : 14.5,
-      lineHeight: isTabletLandscape ? 26 : isTablet ? (isLastRowPair ? 25 : 23) : 18,
-      fontWeight: '700',
+      fontWeight: '800',
       textAlign: 'center',
-      marginBottom: 3,
       width: '100%',
       paddingHorizontal: 1,
     },
     subtitleSquare: {
-      fontSize: isTabletLandscape ? 14.5 : isTablet ? (isLastRowPair ? 13.5 : 13) : 11,
-      fontWeight: '500',
+      fontSize: isTabletLandscape ? 14.5 : isTablet ? (isLastRowPair ? 13.5 : 13) : 11.5,
       textAlign: 'center',
       width: '100%',
       paddingHorizontal: 2,
