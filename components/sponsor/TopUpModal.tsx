@@ -437,17 +437,18 @@ export function TopUpModal({ visible, onClose }: Props) {
                   <Ionicons name="remove" size={16} color={colors.black} />
                 </TouchableOpacity>
 
-                <TextInput
-                  value={amountText}
-                  onChangeText={(t) => setAmountText(t.replace(/[^0-9]/g, ''))}
-                  onBlur={() => normalizeAmount(rawIQD)}
-                  keyboardType="numeric"
-                  placeholder="25000"
-                  placeholderTextColor={colors.gray400}
-                  style={[styles.amountInput, { color: colors.black }]}
-                />
-
-                <Text style={[styles.currencyTag, { color: methodColor }]}>IQD</Text>
+                <View style={styles.amountCenterGroup}>
+                  <TextInput
+                    value={amountText ? fmtIQD(parseInt(amountText, 10) || 0) : ''}
+                    onChangeText={(t) => setAmountText(t.replace(/[^0-9]/g, ''))}
+                    onBlur={() => normalizeAmount(rawIQD)}
+                    keyboardType="numeric"
+                    placeholder="25,000"
+                    placeholderTextColor={colors.gray400}
+                    style={[styles.amountInput, { color: colors.black }]}
+                  />
+                  <Text style={[styles.currencyTag, { color: methodColor }]}>IQD</Text>
+                </View>
 
                 <TouchableOpacity
                   activeOpacity={0.75}
@@ -729,8 +730,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  amountInput: { flex: 1, fontSize: 21, fontWeight: '800', textAlign: 'center' },
-  currencyTag: { fontSize: 13, fontWeight: '900' },
+  amountCenterGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  amountInput: { fontSize: 22, fontWeight: '900', textAlign: 'center', minWidth: 40 },
+  currencyTag: { fontSize: 11.5, fontWeight: '800' },
   usdHint: { fontSize: 12, marginTop: 6, fontWeight: '700', width: '100%' },
   presetsRow: { gap: 8, marginTop: 10 },
   presetPill: {
