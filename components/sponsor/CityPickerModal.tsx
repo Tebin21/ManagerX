@@ -52,6 +52,11 @@ export const SPONSOR_CITIES: CityOption[] = [
   { id: 'basra', ku: 'بەسڕە', en: 'Basra', ar: 'البصرة', region: 'iraq', lat: 30.5085, lng: 47.7804 },
   { id: 'karbala', ku: 'کەربەلا', en: 'Karbala', ar: 'كربلاء', region: 'iraq', lat: 32.616, lng: 44.0249 },
   { id: 'najaf', ku: 'نەجەف', en: 'Najaf', ar: 'النجف', region: 'iraq', lat: 32.0, lng: 44.336 },
+  { id: 'hillah', ku: 'حللە', en: 'Hillah', ar: 'الحلة', region: 'iraq', lat: 32.4637, lng: 44.4196 },
+  { id: 'nasiriyah', ku: 'ناسریە', en: 'Nasiriyah', ar: 'الناصرية', region: 'iraq', lat: 31.058, lng: 46.2573 },
+  { id: 'tikrit', ku: 'تکریت', en: 'Tikrit', ar: 'تكريت', region: 'iraq', lat: 34.6158, lng: 43.6786 },
+  { id: 'ramadi', ku: 'ڕومادی', en: 'Ramadi', ar: 'الرمادي', region: 'iraq', lat: 33.4258, lng: 43.2992 },
+  { id: 'amarah', ku: 'عەمارە', en: 'Amarah', ar: 'العمارة', region: 'iraq', lat: 31.8356, lng: 47.1448 },
 ];
 
 const RADIUS_OPTIONS = [
