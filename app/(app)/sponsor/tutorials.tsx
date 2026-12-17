@@ -5,9 +5,14 @@ import {
   TouchableOpacity,
   StyleSheet,
   Linking,
+  Image,
+  Platform,
+  UIManager,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 
 import { Text } from '@/components/ui/AppText';
 import { AppHeader } from '@/components/common/AppHeader';
@@ -18,6 +23,32 @@ import { useResponsive } from '@/hooks/useResponsive';
 import { useLanguageStore } from '@/store/languageStore';
 import { useSponsorStore } from '@/store/sponsorStore';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
+
+function extractYouTubeId(url: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /[?&]v=([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const re of patterns) {
+    const m = trimmed.match(re);
+    if (m?.[1]) return m[1];
+  }
+  return null;
+}
+
+function getNativeWebView(): React.ComponentType<any> | null {
+  if (Platform.OS === 'web') return null;
+  try {
+    const hasNative = Boolean(UIManager.getViewManagerConfig?.('RNCWebView'));
+    if (!hasNative) return null;
+    const mod = require('react-native-webview');
+    return mod?.WebView || mod?.default || null;
+  } catch {
+    return null;
+  }
+}
 
 export default function SponsorTutorialsScreen() {
   const router = useRouter();
@@ -30,11 +61,41 @@ export default function SponsorTutorialsScreen() {
 
   const tutorials = useSponsorStore((s) => s.settings.tutorials);
   const [filter, setFilter] = useState<'all' | 'general' | 'tiktok' | 'instagram' | 'facebook' | 'youtube'>('all');
+  const [playingId, setPlayingId] = useState<string | null>(null);
+
+  const NativeWebView = useMemo(() => getNativeWebView(), []);
 
   const filtered = useMemo(() => {
     if (filter === 'all') return tutorials;
     return tutorials.filter((t) => t.platform === filter);
   }, [tutorials, filter]);
+
+  const handlePressVideo = (id: string, videoUrl: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (playingId === id) {
+      setPlayingId(null);
+      return;
+    }
+
+    if (Platform.OS === 'web' || NativeWebView) {
+      setPlayingId(id);
+      return;
+    }
+
+    // Fallback if native binary was not rebuilt yet with RNCWebView
+    if (videoUrl) {
+      Alert.alert(
+        isKu ? 'کردنەوەی ڤیدیۆ' : 'Open Video',
+        isKu
+          ? 'ئەم وەشانە کۆنەی ئەپەکە WebViewـی تێدا نییە؛ دەتەوێت لە دەرەوە بیکەیتەوە؟'
+          : 'Open video externally?',
+        [
+          { text: isKu ? 'نەخێر' : 'Cancel', style: 'cancel' },
+          { text: isKu ? 'کردنەوە' : 'Open', onPress: () => Linking.openURL(videoUrl).catch(() => {}) },
+        ]
+      );
+    }
+  };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
@@ -83,34 +144,150 @@ export default function SponsorTutorialsScreen() {
             </Text>
           </PremiumCard>
         ) : (
-          filtered.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              activeOpacity={0.84}
-              onPress={() => {
-                if (item.videoUrl) Linking.openURL(item.videoUrl).catch(() => {});
-              }}
-            >
-              <PremiumCard style={styles.tutCard}>
-                <View style={[styles.tutRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                  <View style={[styles.playBox, { backgroundColor: 'rgba(212, 175, 55, 0.16)' }]}>
-                    <Ionicons name="play" size={22} color={colors.primary} />
-                  </View>
-                  <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-                    <Text style={[{ fontSize: 14.5, fontWeight: '800', color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                      {isAr ? item.titleAr || item.titleKu : isKu ? item.titleKu : item.titleEn || item.titleKu}
-                    </Text>
-                    <Text style={[{ fontSize: 12.5, color: colors.gray500, marginTop: 3, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+          filtered.map((item) => {
+            const ytId = extractYouTubeId(item.videoUrl || '');
+            const thumbUri = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : null;
+            const embedUrl = ytId
+              ? `https://www.youtube.com/embed/${ytId}?autoplay=1&playsinline=1&rel=0&modestbranding=1`
+              : item.videoUrl;
+            const isPlaying = playingId === item.id;
+
+            return (
+              <PremiumCard
+                key={item.id}
+                style={[
+                  styles.tutCard,
+                  isPlaying && { borderColor: colors.primary, borderWidth: 1.5 },
+                ]}
+              >
+                {/* Framed 16:9 In-App Video Box */}
+                <View
+                  style={[
+                    styles.videoFrame,
+                    {
+                      borderColor: isPlaying
+                        ? colors.primary
+                        : isDark
+                        ? 'rgba(212, 175, 55, 0.35)'
+                        : 'rgba(212, 175, 55, 0.5)',
+                      backgroundColor: '#0F172A',
+                    },
+                  ]}
+                >
+                  {isPlaying && embedUrl ? (
+                    <>
+                      {Platform.OS === 'web' ? (
+                        <iframe
+                          src={embedUrl}
+                          style={{ width: '100%', height: '100%', border: 0 }}
+                          allow="autoplay; encrypted-media; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : NativeWebView ? (
+                        <NativeWebView
+                          source={{ uri: embedUrl }}
+                          style={{ flex: 1, backgroundColor: '#000000' }}
+                          allowsInlineMediaPlayback
+                          mediaPlaybackRequiresUserAction={false}
+                          allowsFullscreenVideo
+                          javaScriptEnabled
+                          domStorageEnabled
+                        />
+                      ) : null}
+
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => setPlayingId(null)}
+                        style={styles.closeVideoBtn}
+                      >
+                        <Ionicons name="close" size={16} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <TouchableOpacity
+                      activeOpacity={0.88}
+                      onPress={() => handlePressVideo(item.id, item.videoUrl)}
+                      style={styles.thumbTouch}
+                    >
+                      {thumbUri ? (
+                        <Image
+                          source={{ uri: thumbUri }}
+                          style={StyleSheet.absoluteFill}
+                          resizeMode="cover"
+                        />
+                      ) : null}
+                      <View style={styles.thumbOverlay} />
+
+                      {/* Platform badge */}
+                      <View
+                        style={[
+                          styles.platformBadge,
+                          {
+                            backgroundColor: 'rgba(15, 23, 42, 0.78)',
+                            borderColor: 'rgba(212, 175, 55, 0.45)',
+                            left: isRTL ? undefined : 10,
+                            right: isRTL ? 10 : undefined,
+                          },
+                        ]}
+                      >
+                        <Text style={{ fontSize: 10.5, fontWeight: '800', color: colors.primary }}>
+                          {item.platform.toUpperCase()}
+                        </Text>
+                      </View>
+
+                      {/* Duration badge */}
+                      {!!item.duration && (
+                        <View
+                          style={[
+                            styles.durationBadge,
+                            {
+                              left: isRTL ? 10 : undefined,
+                              right: isRTL ? undefined : 10,
+                            },
+                          ]}
+                        >
+                          <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#FFFFFF' }}>
+                            {item.duration}
+                          </Text>
+                        </View>
+                      )}
+
+                      {/* Center Gold Play Circle */}
+                      <View style={[styles.centerPlayCircle, { backgroundColor: colors.primary }]}>
+                        <Ionicons name="play" size={24} color="#0F172A" style={{ marginLeft: 2 }} />
+                      </View>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {/* Title & Description */}
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  onPress={() => handlePressVideo(item.id, item.videoUrl)}
+                  style={{ marginTop: 12 }}
+                >
+                  <Text
+                    style={[
+                      { fontSize: 15, fontWeight: '800', color: colors.black, textAlign },
+                      isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                    ]}
+                  >
+                    {isAr ? item.titleAr || item.titleKu : isKu ? item.titleKu : item.titleEn || item.titleKu}
+                  </Text>
+                  {!!(item.descKu || item.descEn || item.descAr) && (
+                    <Text
+                      style={[
+                        { fontSize: 12.5, color: colors.gray500, marginTop: 4, textAlign, lineHeight: 19 },
+                        isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                      ]}
+                    >
                       {isAr ? item.descAr || item.descKu : isKu ? item.descKu : item.descEn || item.descKu}
                     </Text>
-                    <Text style={{ fontSize: 11, color: colors.primary, fontWeight: '700', marginTop: 6 }}>
-                      {item.platform.toUpperCase()}{item.duration ? ` • ${item.duration}` : ''}
-                    </Text>
-                  </View>
-                </View>
+                  )}
+                </TouchableOpacity>
               </PremiumCard>
-            </TouchableOpacity>
-          ))
+            );
+          })
         )}
       </ScrollView>
     </View>
@@ -119,7 +296,7 @@ export default function SponsorTutorialsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { padding: 16, paddingBottom: 40, gap: 12 },
+  body: { padding: 16, paddingBottom: 40, gap: 14 },
   pillsRow: { gap: 8 },
   pill: {
     paddingHorizontal: 13,
@@ -143,13 +320,67 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 16, fontWeight: '800', textAlign: 'center' },
   emptySub: { fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 20 },
-  tutCard: { padding: 14 },
-  tutRow: { alignItems: 'center', gap: 12 },
-  playBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+  tutCard: {
+    padding: 12,
+    borderRadius: 22,
+  },
+  videoFrame: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  thumbTouch: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  thumbOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15, 23, 42, 0.34)',
+  },
+  platformBadge: {
+    position: 'absolute',
+    top: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  durationBadge: {
+    position: 'absolute',
+    bottom: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  centerPlayCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  closeVideoBtn: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
   },
 });
