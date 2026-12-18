@@ -10,6 +10,7 @@ export interface OAuthCallbackResult {
   accountName?: string;
   accountId?: string;
   accessToken?: string;
+  userAccessToken?: string;
   refreshToken?: string;
   pageId?: string;
   igUserId?: string;
@@ -38,6 +39,7 @@ export function parseOAuthCallbackUrl(url: string): OAuthCallbackResult | null {
       accountName: params.get('accountName') || undefined,
       accountId: params.get('accountId') || undefined,
       accessToken: params.get('accessToken') || undefined,
+      userAccessToken: params.get('userAccessToken') || undefined,
       refreshToken: params.get('refreshToken') || undefined,
       pageId: params.get('pageId') || undefined,
       igUserId: params.get('igUserId') || undefined,
@@ -92,5 +94,63 @@ export async function publishToSocialApi(input: {
       ok: false,
       error: e instanceof Error ? e.message : 'Network error',
     };
+  }
+}
+
+export interface MetaOverviewPost {
+  id: string;
+  caption: string;
+  mediaUrl?: string;
+  permalink?: string;
+  likes: number;
+  comments: number;
+  createdAt: string;
+  platform: 'instagram' | 'facebook';
+}
+
+export async function fetchMetaOverview(input: {
+  userAccessToken?: string;
+  accessToken?: string;
+  activePageId?: string;
+  platform: 'instagram' | 'facebook';
+}): Promise<{
+  ok: boolean;
+  meName?: string;
+  pages?: Array<{
+    id: string;
+    name: string;
+    pictureUrl?: string;
+    accessToken?: string;
+    followersCount?: number;
+    active: boolean;
+    igAccount?: {
+      id: string;
+      username?: string;
+      name?: string;
+      profilePictureUrl?: string;
+      followersCount?: number;
+      mediaCount?: number;
+    };
+  }>;
+  stats?: {
+    postsCount: number;
+    commentsCount: number;
+    messagesCount: number;
+    followersCount: number;
+    syncedAt: string;
+  };
+  posts?: MetaOverviewPost[];
+  notice?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${BOT_API_BASE}/api/bot/meta/overview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    return await res.json();
+  } catch (e: unknown) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Network error' };
   }
 }

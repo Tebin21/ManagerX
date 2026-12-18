@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { BotAccountConnection, BotAutomationRules, BotPlatform, BotPostItem } from '@/lib/bot/types';
+import type { BotAccountConnection, BotAutomationRules, BotMetaPage, BotMetaStats, BotPlatform, BotPostItem } from '@/lib/bot/types';
 
 interface BotState {
   posts: BotPostItem[];
@@ -11,6 +11,8 @@ interface BotState {
   deletePost: (id: string) => void;
   togglePlatformConnection: (platform: BotPlatform) => void;
   setPlatformConnection: (platform: BotPlatform, connection: BotAccountConnection) => void;
+  updatePlatformPages: (platform: BotPlatform, pages: BotMetaPage[], stats?: BotMetaStats) => void;
+  toggleMetaPageActive: (platform: BotPlatform, pageId: string) => void;
   disconnectPlatform: (platform: BotPlatform) => void;
   updateRules: (patch: Partial<BotAutomationRules>) => void;
 }
@@ -65,6 +67,58 @@ export const useBotStore = create<BotState>()(
           rules: {
             ...get().rules,
             connectedPlatforms: nextConnected,
+          },
+        });
+      },
+      updatePlatformPages: (platform, pages, stats) => {
+        const existing = get().connections?.[platform];
+        if (!existing) return;
+        const activePage = pages.find((p) => p.active) || pages[0];
+        set({
+          connections: {
+            ...get().connections,
+            [platform]: {
+              ...existing,
+              pages,
+              activePageId: activePage?.id || existing.activePageId,
+              pageId: activePage?.id || existing.pageId,
+              igUserId: activePage?.igAccount?.id || existing.igUserId,
+              accessToken: activePage?.accessToken || existing.accessToken,
+              accountName:
+                platform === 'instagram'
+                  ? activePage?.igAccount?.username
+                    ? `@${activePage.igAccount.username}`
+                    : activePage?.name || existing.accountName
+                  : activePage?.name || existing.accountName,
+              stats: stats ?? existing.stats,
+            },
+          },
+        });
+      },
+      toggleMetaPageActive: (platform, pageId) => {
+        const existing = get().connections?.[platform];
+        if (!existing?.pages) return;
+        const nextPages = existing.pages.map((p) =>
+          p.id === pageId ? { ...p, active: !p.active } : p,
+        );
+        const primary = nextPages.find((p) => p.active);
+        set({
+          connections: {
+            ...get().connections,
+            [platform]: {
+              ...existing,
+              pages: nextPages,
+              activePageId: primary?.id,
+              pageId: primary?.id || existing.pageId,
+              igUserId: primary?.igAccount?.id || existing.igUserId,
+              accessToken: primary?.accessToken || existing.userAccessToken || existing.accessToken,
+              accountName:
+                platform === 'instagram'
+                  ? primary?.igAccount?.username
+                    ? `@${primary.igAccount.username}`
+                    : primary?.name || existing.accountName
+                  : primary?.name || existing.accountName,
+            },
           },
         });
       },

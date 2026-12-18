@@ -58,17 +58,36 @@ export async function GET(
       }
 
       const userAccessToken = tokData.access_token;
-      const pagesRes = await fetch(
-        `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(userAccessToken)}`,
-      );
-      const pagesJson = (await pagesRes.json()) as {
+      let meName = '';
+      try {
+        const meRes = await fetch(
+          `https://graph.facebook.com/v20.0/me?fields=id,name&access_token=${encodeURIComponent(userAccessToken)}`,
+        );
+        const meJson = (await meRes.json()) as { name?: string };
+        meName = meJson.name || '';
+      } catch {}
+
+      let pagesJson: {
         data?: Array<{
           id: string;
           name: string;
           access_token?: string;
           instagram_business_account?: { id: string; username?: string };
         }>;
-      };
+      } = {};
+
+      try {
+        const pagesRes = await fetch(
+          `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=50&access_token=${encodeURIComponent(userAccessToken)}`,
+        );
+        pagesJson = await pagesRes.json();
+        if (!pagesJson.data) {
+          const basicRes = await fetch(
+            `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token&limit=50&access_token=${encodeURIComponent(userAccessToken)}`,
+          );
+          pagesJson = await basicRes.json();
+        }
+      } catch {}
 
       const firstPage = pagesJson.data?.[0];
       const pageAccessToken = firstPage?.access_token || userAccessToken;
@@ -78,8 +97,8 @@ export async function GET(
         typedPlatform === 'instagram'
           ? firstPage?.instagram_business_account?.username
             ? `@${firstPage.instagram_business_account.username}`
-            : firstPage?.name || 'Instagram Business'
-          : firstPage?.name || 'Facebook Page';
+            : firstPage?.name || meName || 'Instagram Business'
+          : firstPage?.name || meName || 'Facebook Page';
 
       return NextResponse.redirect(
         buildBackUrl({
@@ -88,6 +107,7 @@ export async function GET(
           accountName,
           accountId: typedPlatform === 'instagram' ? igUserId || pageId : pageId,
           accessToken: pageAccessToken,
+          userAccessToken,
           pageId,
           igUserId,
         }),

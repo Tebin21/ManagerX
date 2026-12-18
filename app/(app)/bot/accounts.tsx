@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   ScrollView,
@@ -9,6 +9,7 @@ import {
   Alert,
   Linking,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -20,7 +21,12 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useBotStore } from '@/store/botStore';
 import { useAuthStore } from '@/store/authStore';
 import { BotPlatform } from '@/lib/bot/types';
-import { parseOAuthCallbackUrl, startSocialOAuth } from '@/lib/bot/botSocialClient';
+import {
+  fetchMetaOverview,
+  MetaOverviewPost,
+  parseOAuthCallbackUrl,
+  startSocialOAuth,
+} from '@/lib/bot/botSocialClient';
 import { useResponsive } from '@/hooks/useResponsive';
 
 const PLATFORMS: {
@@ -77,8 +83,18 @@ export default function BotAccountsScreen() {
   const user = useAuthStore((s) => s.user);
   const isKu = language === 'ku';
 
-  const { rules, connections, setPlatformConnection, disconnectPlatform, updateRules } = useBotStore();
+  const {
+    rules,
+    connections,
+    setPlatformConnection,
+    updatePlatformPages,
+    toggleMetaPageActive,
+    disconnectPlatform,
+    updateRules,
+  } = useBotStore();
   const [connectingPlatform, setConnectingPlatform] = useState<BotPlatform | null>(null);
+  const [syncingPlatform, setSyncingPlatform] = useState<BotPlatform | null>(null);
+  const [livePostsByPlatform, setLivePostsByPlatform] = useState<Partial<Record<BotPlatform, MetaOverviewPost[]>>>({});
   const [manualOpenFor, setManualOpenFor] = useState<BotPlatform | null>(null);
   const [manualToken, setManualToken] = useState('');
   const [manualTargetId, setManualTargetId] = useState('');
@@ -88,6 +104,39 @@ export default function BotAccountsScreen() {
   const textSecondary = isDark ? '#94A3B8' : '#64748B';
   const cardBg = isDark ? colors.gray100 : '#FFFFFF';
   const borderCol = isDark ? colors.gray200 : '#E2E8F0';
+
+  const syncMetaAccount = useCallback(
+    async (
+      platform: 'instagram' | 'facebook',
+      override?: { userAccessToken?: string; accessToken?: string; activePageId?: string },
+    ) => {
+      const conn = connections?.[platform];
+      const userTok = override?.userAccessToken || conn?.userAccessToken;
+      const accTok = override?.accessToken || conn?.accessToken;
+      if (!userTok && !accTok) return;
+      setSyncingPlatform(platform);
+      try {
+        const res = await fetchMetaOverview({
+          userAccessToken: userTok,
+          accessToken: accTok,
+          activePageId: override?.activePageId || conn?.activePageId,
+          platform,
+        });
+        if (res.ok && res.pages) {
+          updatePlatformPages(platform, res.pages, res.stats);
+          if (res.posts) {
+            setLivePostsByPlatform((prev) => ({ ...prev, [platform]: res.posts }));
+          }
+          if (res.pages.length === 0 && res.notice) {
+            Alert.alert(isKu ? 'ئاگاداری' : 'Notice', res.notice);
+          }
+        }
+      } finally {
+        setSyncingPlatform(null);
+      }
+    },
+    [connections, isKu, updatePlatformPages],
+  );
 
   useEffect(() => {
     const handleCallback = (url: string) => {
@@ -101,6 +150,7 @@ export default function BotAccountsScreen() {
           accountName: parsed.accountName || parsed.platform.toUpperCase(),
           accountId: parsed.accountId,
           accessToken: parsed.accessToken,
+          userAccessToken: parsed.userAccessToken,
           refreshToken: parsed.refreshToken,
           pageId: parsed.pageId,
           igUserId: parsed.igUserId,
@@ -108,12 +158,13 @@ export default function BotAccountsScreen() {
           mode: 'oauth',
         });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        Alert.alert(
-          isKu ? 'بە سەرکەوتوویی بەسترایەوە' : 'Connected',
-          isKu
-            ? `ئەکاونتی ${parsed.accountName || parsed.platform} بە ڕاستی بەسترایەوە بە بۆتەکەم.`
-            : `${parsed.accountName || parsed.platform} is now connected.`,
-        );
+        if (parsed.platform === 'instagram' || parsed.platform === 'facebook') {
+          syncMetaAccount(parsed.platform, {
+            userAccessToken: parsed.userAccessToken,
+            accessToken: parsed.accessToken,
+            activePageId: parsed.pageId,
+          });
+        }
       } else {
         const msg =
           parsed.reason === 'missing_config'
@@ -130,7 +181,7 @@ export default function BotAccountsScreen() {
       if (u) handleCallback(u);
     });
     return () => sub.remove();
-  }, [isKu, setPlatformConnection]);
+  }, [isKu, setPlatformConnection, syncMetaAccount]);
 
   const handleOAuthConnect = async (pl: (typeof PLATFORMS)[number]) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -168,6 +219,7 @@ export default function BotAccountsScreen() {
       Alert.alert(isKu ? 'هەڵە' : 'Error', isKu ? 'تکایە Access Token بنووسە' : 'Please enter an Access Token');
       return;
     }
+    const tok = manualToken.trim();
     setPlatformConnection(platform, {
       platform,
       connected: true,
@@ -175,7 +227,8 @@ export default function BotAccountsScreen() {
       accountId: manualTargetId.trim() || undefined,
       pageId: platform === 'facebook' ? manualTargetId.trim() || undefined : undefined,
       igUserId: platform === 'instagram' ? manualTargetId.trim() || undefined : undefined,
-      accessToken: manualToken.trim(),
+      accessToken: tok,
+      userAccessToken: tok,
       connectedAt: new Date().toISOString(),
       mode: 'manual_token',
     });
@@ -184,6 +237,9 @@ export default function BotAccountsScreen() {
     setManualTargetId('');
     setManualName('');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (platform === 'instagram' || platform === 'facebook') {
+      syncMetaAccount(platform, { userAccessToken: tok, accessToken: tok });
+    }
   };
 
   return (
@@ -208,8 +264,8 @@ export default function BotAccountsScreen() {
               </Text>
               <Text style={[styles.summarySub, { color: textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
                 {isKu
-                  ? 'بەستنەوەی فەرمی OAuth بۆ بڵاوکردنەوەی ڕاستەقینەی پۆست و وەڵامدانەوەی کۆمێنت و نامەکان'
-                  : 'Official OAuth connection for real publishing & AI auto-replies'}
+                  ? 'ئەکاونتەکانت ببەستەرەوە، پەیجە چالاکەکان دیاری بکە و ئاماری پۆست و کۆمێنت و نامەکان ببینە'
+                  : 'Connect via OAuth, toggle active pages, and view live posts, comments & messages'}
               </Text>
             </View>
           </View>
@@ -220,8 +276,13 @@ export default function BotAccountsScreen() {
           const conn = connections?.[pl.id];
           const isConnected = Boolean(conn?.connected && conn?.accessToken);
           const isConnecting = connectingPlatform === pl.id;
+          const isSyncing = syncingPlatform === pl.id;
+          const isMeta = pl.id === 'instagram' || pl.id === 'facebook';
           const iconColor = pl.id === 'tiktok' ? (isDark ? '#F8FAFC' : '#111827') : pl.color;
           const isManualOpen = manualOpenFor === pl.id;
+          const pages = conn?.pages || [];
+          const stats = conn?.stats;
+          const livePosts = livePostsByPlatform[pl.id] || [];
 
           return (
             <View
@@ -280,6 +341,125 @@ export default function BotAccountsScreen() {
                   )}
                 </TouchableOpacity>
               </View>
+
+              {/* Meta Pages & Stats Section when Connected */}
+              {isConnected && isMeta && (
+                <View style={[styles.metaDetailsBox, { borderTopColor: borderCol }]}>
+                  <View style={[styles.syncRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                    <Text style={[styles.syncTitle, { color: textPrimary }]}>
+                      {isKu ? `پەیجەکان (${pages.length})` : `Pages (${pages.length})`}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => syncMetaAccount(pl.id as 'instagram' | 'facebook')}
+                      disabled={isSyncing}
+                      style={[styles.syncBtn, { backgroundColor: `${colors.primary}18`, flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+                    >
+                      {isSyncing ? (
+                        <ActivityIndicator size="small" color={colors.primary} />
+                      ) : (
+                        <Ionicons name="refresh" size={14} color={colors.primary} />
+                      )}
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.primary }}>
+                        {isKu ? 'نوێکردنەوە' : 'Sync'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Live Stats Strip */}
+                  {stats && (
+                    <View style={[styles.statsStrip, { flexDirection: isRTL ? 'row-reverse' : 'row', backgroundColor: isDark ? colors.gray200 : '#F8FAFC' }]}>
+                      <View style={styles.statCell}>
+                        <Text style={[styles.statNum, { color: textPrimary }]}>{stats.postsCount.toLocaleString('en-US')}</Text>
+                        <Text style={[styles.statLbl, { color: textSecondary }]}>{isKu ? 'پۆست' : 'Posts'}</Text>
+                      </View>
+                      <View style={styles.statCell}>
+                        <Text style={[styles.statNum, { color: '#10B981' }]}>{stats.commentsCount.toLocaleString('en-US')}</Text>
+                        <Text style={[styles.statLbl, { color: textSecondary }]}>{isKu ? 'کۆمێنت' : 'Comments'}</Text>
+                      </View>
+                      <View style={styles.statCell}>
+                        <Text style={[styles.statNum, { color: '#3B82F6' }]}>{stats.messagesCount.toLocaleString('en-US')}</Text>
+                        <Text style={[styles.statLbl, { color: textSecondary }]}>{isKu ? 'نامە' : 'Messages'}</Text>
+                      </View>
+                    </View>
+                  )}
+
+                  {/* Pages List with Active/Inactive Switch */}
+                  {pages.length === 0 ? (
+                    <Text style={{ fontSize: 12, color: textSecondary, textAlign: isRTL ? 'right' : 'left' }}>
+                      {isKu
+                        ? 'هیچ پەیجێک نەدۆزرایەوە یان پێویستی بە نوێکردنەوە هەیە — پەنجە بنێ بە «نوێکردنەوە».'
+                        : 'No pages loaded yet — tap Sync to fetch your pages.'}
+                    </Text>
+                  ) : (
+                    pages.map((pg) => (
+                      <View
+                        key={pg.id}
+                        style={[
+                          styles.pageRow,
+                          {
+                            borderColor: pg.active ? `${colors.primary}66` : borderCol,
+                            backgroundColor: isDark ? colors.gray200 : '#F8FAFC',
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                          },
+                        ]}
+                      >
+                        {pg.pictureUrl ? (
+                          <Image source={{ uri: pg.pictureUrl }} style={styles.pageAvatar} />
+                        ) : (
+                          <View style={[styles.pageAvatar, { backgroundColor: `${colors.primary}20`, alignItems: 'center', justifyContent: 'center' }]}>
+                            <Ionicons name="storefront-outline" size={16} color={colors.primary} />
+                          </View>
+                        )}
+                        <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
+                          <Text style={[styles.pageName, { color: textPrimary }]} numberOfLines={1}>
+                            {pg.name}
+                          </Text>
+                          <Text style={[styles.pageMeta, { color: textSecondary }]} numberOfLines={1}>
+                            {pg.igAccount?.username
+                              ? `IG: @${pg.igAccount.username}`
+                              : isKu
+                                ? 'ئینیستاگرامی پێوە نەبەستراوە'
+                                : 'No linked IG Business'}
+                          </Text>
+                        </View>
+                        <Switch
+                          value={pg.active}
+                          onValueChange={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            toggleMetaPageActive(pl.id, pg.id);
+                          }}
+                          trackColor={{ false: '#64748B', true: colors.primary }}
+                        />
+                      </View>
+                    ))
+                  )}
+
+                  {/* Recent Live Posts Preview */}
+                  {livePosts.length > 0 && (
+                    <View style={{ gap: 6, marginTop: 4 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: textSecondary, textAlign: isRTL ? 'right' : 'left' }}>
+                        {isKu ? 'دواین پۆستەکانی پەیج:' : 'Recent Posts:'}
+                      </Text>
+                      {livePosts.slice(0, 3).map((lp) => (
+                        <View
+                          key={lp.id}
+                          style={[
+                            styles.livePostRow,
+                            { backgroundColor: isDark ? colors.gray200 : '#F8FAFC', borderColor: borderCol, flexDirection: isRTL ? 'row-reverse' : 'row' },
+                          ]}
+                        >
+                          <Text style={{ flex: 1, fontSize: 12, color: textPrimary, textAlign: isRTL ? 'right' : 'left' }} numberOfLines={1}>
+                            {lp.caption || (isKu ? 'پۆست بەبێ نووسین' : 'Media post')}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: textSecondary }}>
+                            {`${lp.likes} ❤️ • ${lp.comments} 💬`}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              )}
 
               {!isConnected && (
                 <TouchableOpacity
@@ -475,6 +655,72 @@ const styles = StyleSheet.create({
   connectBtnText: {
     fontSize: 12.5,
     fontWeight: '700',
+  },
+  metaDetailsBox: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    gap: 10,
+  },
+  syncRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  syncTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  syncBtn: {
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  statsStrip: {
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    justifyContent: 'space-around',
+  },
+  statCell: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  statNum: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  statLbl: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  pageRow: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 10,
+    alignItems: 'center',
+    gap: 10,
+  },
+  pageAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
+  pageName: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  pageMeta: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  livePostRow: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+    gap: 8,
   },
   handleInput: {
     borderRadius: 10,
