@@ -201,11 +201,13 @@ export default function BotReportsScreen() {
             <Text style={[styles.kpiValue, { color: textPrimary, textAlign: isRTL ? 'right' : 'left' }]}>
               {metrics.totalPosts}
             </Text>
-            <Text style={[styles.kpiSub, { color: textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
-              {isKu
-                ? `${metrics.publishedCount} بڵاوکراوە • ${metrics.scheduledCount} کاتی`
-                : `${metrics.publishedCount} published • ${metrics.scheduledCount} scheduled`}
-            </Text>
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+              <Text style={[styles.kpiSub, { color: textSecondary }]}>{metrics.publishedCount.toLocaleString('en-US')}</Text>
+              <Text style={[styles.kpiSub, { color: textSecondary }]}>{isKu ? 'بڵاوکراوە' : 'published'}</Text>
+              <Text style={[styles.kpiSub, { color: textSecondary }]}>•</Text>
+              <Text style={[styles.kpiSub, { color: textSecondary }]}>{metrics.scheduledCount.toLocaleString('en-US')}</Text>
+              <Text style={[styles.kpiSub, { color: textSecondary }]}>{isKu ? 'کاتی' : 'scheduled'}</Text>
+            </View>
           </View>
 
           <View style={[styles.kpiCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
@@ -291,14 +293,29 @@ export default function BotReportsScreen() {
                 </View>
 
                 <View style={[styles.breakdownStats, { alignItems: isRTL ? 'flex-start' : 'flex-end' }]}>
-                  <Text style={[styles.breakdownVal, { color: textPrimary }]}>
-                    {isKu ? `${item.posts} پۆست` : `${item.posts} posts`}
-                  </Text>
-                  <Text style={[styles.breakdownSub, { color: textSecondary }]}>
-                    {isKu
-                      ? `${item.comments} کۆمێنت • ${item.messages} نامە`
-                      : `${item.comments} comments • ${item.messages} DMs`}
-                  </Text>
+                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4 }}>
+                    <Text style={[styles.breakdownVal, { color: textPrimary }]}>
+                      {item.posts.toLocaleString('en-US')}
+                    </Text>
+                    <Text style={[styles.breakdownVal, { color: textPrimary }]}>
+                      {isKu ? 'پۆست' : 'posts'}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>
+                      {item.comments.toLocaleString('en-US')}
+                    </Text>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>
+                      {isKu ? 'کۆمێنت' : 'comments'}
+                    </Text>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>•</Text>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>
+                      {item.messages.toLocaleString('en-US')}
+                    </Text>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>
+                      {isKu ? 'نامە' : 'DMs'}
+                    </Text>
+                  </View>
                 </View>
               </View>
             );
