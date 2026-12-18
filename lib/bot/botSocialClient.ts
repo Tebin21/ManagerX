@@ -282,3 +282,432 @@ export async function fetchMetaOverview(input: {
     return { ok: false, error: e instanceof Error ? e.message : 'Network error' };
   }
 }
+
+export interface LivePageMetric {
+  pageId: string;
+  pageName: string;
+  pageAvatar?: string;
+  platform: 'instagram' | 'facebook';
+  postsCount: number;
+  likesCount: number;
+  commentsCount: number;
+  messagesCount: number;
+  unreadMessagesCount: number;
+}
+
+export interface LiveCommentItem {
+  id: string;
+  postId: string;
+  postCaption?: string;
+  pageId: string;
+  pageName: string;
+  platform: 'instagram' | 'facebook';
+  username: string;
+  text: string;
+  createdAt: string;
+  accessToken: string;
+}
+
+export interface LiveDmItem {
+  conversationId: string;
+  pageId: string;
+  pageName: string;
+  platform: 'instagram' | 'facebook';
+  participantId?: string;
+  participantName: string;
+  lastMessage: string;
+  unreadCount: number;
+  messageCount: number;
+  updatedAt: string;
+  accessToken: string;
+}
+
+export async function fetchBotLiveReportMetrics(input: {
+  igPages: Array<{
+    id: string;
+    name: string;
+    pictureUrl?: string;
+    accessToken?: string;
+    igAccount?: { id: string; username?: string; name?: string; profilePictureUrl?: string };
+  }>;
+  fbPages: Array<{
+    id: string;
+    name: string;
+    pictureUrl?: string;
+    accessToken?: string;
+  }>;
+  sinceMs?: number;
+  untilMs?: number;
+}): Promise<{
+  ok: boolean;
+  pageMetrics: LivePageMetric[];
+  postsCount: number;
+  likesCount: number;
+  commentsCount: number;
+  messagesCount: number;
+  unreadMessagesCount: number;
+}> {
+  const pageMetrics: LivePageMetric[] = [];
+
+  const withinRange = (iso?: string) => {
+    if (!iso) return true;
+    const t = new Date(iso).getTime();
+    if (input.sinceMs && t < input.sinceMs) return false;
+    if (input.untilMs && t > input.untilMs) return false;
+    return true;
+  };
+
+  await Promise.all([
+    ...input.igPages.map(async (pg) => {
+      const tok = pg.accessToken;
+      if (!tok || !pg.igAccount?.id) return;
+      let postsCount = 0;
+      let likesCount = 0;
+      let commentsCount = 0;
+      let messagesCount = 0;
+      let unreadMessagesCount = 0;
+
+      try {
+        const res = await fetch(
+          `https://graph.facebook.com/v20.0/${pg.igAccount.id}/media?fields=id,timestamp,like_count,comments_count&limit=25&access_token=${encodeURIComponent(tok)}`,
+        );
+        const json = (await res.json()) as {
+          data?: Array<{ timestamp?: string; like_count?: number; comments_count?: number }>;
+        };
+        if (Array.isArray(json.data)) {
+          for (const m of json.data) {
+            if (!withinRange(m.timestamp)) continue;
+            postsCount += 1;
+            likesCount += m.like_count || 0;
+            commentsCount += m.comments_count || 0;
+          }
+        }
+      } catch {}
+
+      try {
+        const dmRes = await fetch(
+          `https://graph.facebook.com/v20.0/${pg.id}/conversations?platform=instagram&fields=id,updated_time,message_count,unread_count&limit=25&access_token=${encodeURIComponent(tok)}`,
+        );
+        const dmJson = (await dmRes.json()) as {
+          data?: Array<{ updated_time?: string; message_count?: number; unread_count?: number }>;
+        };
+        if (Array.isArray(dmJson.data)) {
+          for (const c of dmJson.data) {
+            if (!withinRange(c.updated_time)) continue;
+            messagesCount += c.message_count || 1;
+            unreadMessagesCount += c.unread_count || 0;
+          }
+        }
+      } catch {}
+
+      pageMetrics.push({
+        pageId: pg.id,
+        pageName: pg.igAccount.username ? `@${pg.igAccount.username}` : pg.igAccount.name || pg.name,
+        pageAvatar: pg.igAccount.profilePictureUrl || pg.pictureUrl,
+        platform: 'instagram',
+        postsCount,
+        likesCount,
+        commentsCount,
+        messagesCount,
+        unreadMessagesCount,
+      });
+    }),
+    ...input.fbPages.map(async (pg) => {
+      const tok = pg.accessToken;
+      if (!tok) return;
+      let postsCount = 0;
+      let likesCount = 0;
+      let commentsCount = 0;
+      let messagesCount = 0;
+      let unreadMessagesCount = 0;
+
+      try {
+        const res = await fetch(
+          `https://graph.facebook.com/v20.0/${pg.id}/published_posts?fields=id,created_time,likes.summary(true),comments.summary(true)&limit=25&access_token=${encodeURIComponent(tok)}`,
+        );
+        const json = (await res.json()) as {
+          data?: Array<{
+            created_time?: string;
+            likes?: { summary?: { total_count?: number } };
+            comments?: { summary?: { total_count?: number } };
+          }>;
+        };
+        if (Array.isArray(json.data)) {
+          for (const p of json.data) {
+            if (!withinRange(p.created_time)) continue;
+            postsCount += 1;
+            likesCount += p.likes?.summary?.total_count || 0;
+            commentsCount += p.comments?.summary?.total_count || 0;
+          }
+        }
+      } catch {}
+
+      try {
+        const dmRes = await fetch(
+          `https://graph.facebook.com/v20.0/${pg.id}/conversations?fields=id,updated_time,message_count,unread_count&limit=25&access_token=${encodeURIComponent(tok)}`,
+        );
+        const dmJson = (await dmRes.json()) as {
+          data?: Array<{ updated_time?: string; message_count?: number; unread_count?: number }>;
+        };
+        if (Array.isArray(dmJson.data)) {
+          for (const c of dmJson.data) {
+            if (!withinRange(c.updated_time)) continue;
+            messagesCount += c.message_count || 1;
+            unreadMessagesCount += c.unread_count || 0;
+          }
+        }
+      } catch {}
+
+      pageMetrics.push({
+        pageId: pg.id,
+        pageName: pg.name,
+        pageAvatar: pg.pictureUrl,
+        platform: 'facebook',
+        postsCount,
+        likesCount,
+        commentsCount,
+        messagesCount,
+        unreadMessagesCount,
+      });
+    }),
+  ]);
+
+  return {
+    ok: true,
+    pageMetrics,
+    postsCount: pageMetrics.reduce((s, p) => s + p.postsCount, 0),
+    likesCount: pageMetrics.reduce((s, p) => s + p.likesCount, 0),
+    commentsCount: pageMetrics.reduce((s, p) => s + p.commentsCount, 0),
+    messagesCount: pageMetrics.reduce((s, p) => s + p.messagesCount, 0),
+    unreadMessagesCount: pageMetrics.reduce((s, p) => s + p.unreadMessagesCount, 0),
+  };
+}
+
+export async function fetchLiveCommentsForActivePages(input: {
+  igPages: Array<{
+    id: string;
+    name: string;
+    accessToken?: string;
+    igAccount?: { id: string; username?: string; name?: string };
+  }>;
+  fbPages: Array<{ id: string; name: string; accessToken?: string }>;
+}): Promise<LiveCommentItem[]> {
+  const items: LiveCommentItem[] = [];
+
+  await Promise.all([
+    ...input.igPages.map(async (pg) => {
+      const tok = pg.accessToken;
+      if (!tok || !pg.igAccount?.id) return;
+      try {
+        const res = await fetch(
+          `https://graph.facebook.com/v20.0/${pg.igAccount.id}/media?fields=id,caption,comments.limit(5){id,text,username,timestamp}&limit=5&access_token=${encodeURIComponent(tok)}`,
+        );
+        const json = (await res.json()) as {
+          data?: Array<{
+            id: string;
+            caption?: string;
+            comments?: { data?: Array<{ id: string; text?: string; username?: string; timestamp?: string }> };
+          }>;
+        };
+        const pageName = pg.igAccount.username ? `@${pg.igAccount.username}` : pg.igAccount.name || pg.name;
+        for (const m of json.data || []) {
+          for (const c of m.comments?.data || []) {
+            if (!c.text) continue;
+            items.push({
+              id: c.id,
+              postId: m.id,
+              postCaption: m.caption,
+              pageId: pg.id,
+              pageName,
+              platform: 'instagram',
+              username: c.username || 'Instagram User',
+              text: c.text,
+              createdAt: c.timestamp || new Date().toISOString(),
+              accessToken: tok,
+            });
+          }
+        }
+      } catch {}
+    }),
+    ...input.fbPages.map(async (pg) => {
+      const tok = pg.accessToken;
+      if (!tok) return;
+      try {
+        const res = await fetch(
+          `https://graph.facebook.com/v20.0/${pg.id}/published_posts?fields=id,message,comments.limit(5){id,message,from,created_time}&limit=5&access_token=${encodeURIComponent(tok)}`,
+        );
+        const json = (await res.json()) as {
+          data?: Array<{
+            id: string;
+            message?: string;
+            comments?: {
+              data?: Array<{ id: string; message?: string; from?: { name?: string }; created_time?: string }>;
+            };
+          }>;
+        };
+        for (const p of json.data || []) {
+          for (const c of p.comments?.data || []) {
+            if (!c.message) continue;
+            items.push({
+              id: c.id,
+              postId: p.id,
+              postCaption: p.message,
+              pageId: pg.id,
+              pageName: pg.name,
+              platform: 'facebook',
+              username: c.from?.name || 'Facebook User',
+              text: c.message,
+              createdAt: c.created_time || new Date().toISOString(),
+              accessToken: tok,
+            });
+          }
+        }
+      } catch {}
+    }),
+  ]);
+
+  return items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+}
+
+export async function replyToLiveComment(input: {
+  commentId: string;
+  message: string;
+  platform: 'instagram' | 'facebook';
+  accessToken: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const endpoint =
+      input.platform === 'instagram'
+        ? `https://graph.facebook.com/v20.0/${input.commentId}/replies`
+        : `https://graph.facebook.com/v20.0/${input.commentId}/comments`;
+    const form = new URLSearchParams();
+    form.set('message', input.message);
+    form.set('access_token', input.accessToken);
+    const res = await fetch(endpoint, { method: 'POST', body: form });
+    const data = (await res.json()) as { id?: string; error?: { message?: string } };
+    if (!res.ok || data.error) {
+      return { ok: false, error: data.error?.message || 'Reply failed' };
+    }
+    return { ok: true };
+  } catch (e: unknown) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Network error' };
+  }
+}
+
+export async function fetchLiveConversationsForActivePages(input: {
+  igPages: Array<{
+    id: string;
+    name: string;
+    accessToken?: string;
+    igAccount?: { id: string; username?: string; name?: string };
+  }>;
+  fbPages: Array<{ id: string; name: string; accessToken?: string }>;
+}): Promise<LiveDmItem[]> {
+  const dms: LiveDmItem[] = [];
+
+  await Promise.all([
+    ...input.igPages.map(async (pg) => {
+      const tok = pg.accessToken;
+      if (!tok) return;
+      try {
+        const res = await fetch(
+          `https://graph.facebook.com/v20.0/${pg.id}/conversations?platform=instagram&fields=id,updated_time,message_count,unread_count,participants,messages.limit(1){message,from}&limit=10&access_token=${encodeURIComponent(tok)}`,
+        );
+        const json = (await res.json()) as {
+          data?: Array<{
+            id: string;
+            updated_time?: string;
+            message_count?: number;
+            unread_count?: number;
+            participants?: { data?: Array<{ id: string; username?: string; name?: string }> };
+            messages?: { data?: Array<{ message?: string; from?: { id?: string; username?: string; name?: string } }> };
+          }>;
+        };
+        const pageName = pg.igAccount?.username ? `@${pg.igAccount.username}` : pg.name;
+        for (const conv of json.data || []) {
+          const other = conv.participants?.data?.find((pt) => pt.id !== pg.igAccount?.id && pt.id !== pg.id);
+          const lastMsg = conv.messages?.data?.[0]?.message || '';
+          dms.push({
+            conversationId: conv.id,
+            pageId: pg.id,
+            pageName,
+            platform: 'instagram',
+            participantId: other?.id,
+            participantName: other?.username ? `@${other.username}` : other?.name || 'Instagram User',
+            lastMessage: lastMsg,
+            unreadCount: conv.unread_count || 0,
+            messageCount: conv.message_count || 1,
+            updatedAt: conv.updated_time || new Date().toISOString(),
+            accessToken: tok,
+          });
+        }
+      } catch {}
+    }),
+    ...input.fbPages.map(async (pg) => {
+      const tok = pg.accessToken;
+      if (!tok) return;
+      try {
+        const res = await fetch(
+          `https://graph.facebook.com/v20.0/${pg.id}/conversations?fields=id,updated_time,message_count,unread_count,participants,messages.limit(1){message,from}&limit=10&access_token=${encodeURIComponent(tok)}`,
+        );
+        const json = (await res.json()) as {
+          data?: Array<{
+            id: string;
+            updated_time?: string;
+            message_count?: number;
+            unread_count?: number;
+            participants?: { data?: Array<{ id: string; name?: string }> };
+            messages?: { data?: Array<{ message?: string }> };
+          }>;
+        };
+        for (const conv of json.data || []) {
+          const other = conv.participants?.data?.find((pt) => pt.id !== pg.id);
+          const lastMsg = conv.messages?.data?.[0]?.message || '';
+          dms.push({
+            conversationId: conv.id,
+            pageId: pg.id,
+            pageName: pg.name,
+            platform: 'facebook',
+            participantId: other?.id,
+            participantName: other?.name || 'Facebook User',
+            lastMessage: lastMsg,
+            unreadCount: conv.unread_count || 0,
+            messageCount: conv.message_count || 1,
+            updatedAt: conv.updated_time || new Date().toISOString(),
+            accessToken: tok,
+          });
+        }
+      } catch {}
+    }),
+  ]);
+
+  return dms.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+}
+
+export async function sendLiveDmReply(input: {
+  pageId: string;
+  recipientId: string;
+  message: string;
+  accessToken: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/v20.0/${input.pageId}/messages?access_token=${encodeURIComponent(input.accessToken)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recipient: { id: input.recipientId },
+          message: { text: input.message },
+        }),
+      },
+    );
+    const data = (await res.json()) as { message_id?: string; error?: { message?: string } };
+    if (!res.ok || data.error) {
+      return { ok: false, error: data.error?.message || 'DM send failed' };
+    }
+    return { ok: true };
+  } catch (e: unknown) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Network error' };
+  }
+}

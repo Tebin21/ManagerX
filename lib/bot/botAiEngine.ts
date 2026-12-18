@@ -215,6 +215,8 @@ export async function chatWithBotAiAsync(params: {
   aiApiKey?: string;
   aiModel?: string;
   userEmail?: string;
+  connectedPages?: string[];
+  businessName?: string;
 }): Promise<BotChatTurnResult> {
   const errorFallback: BotChatTurnResult = {
     reply: '',
@@ -241,9 +243,18 @@ export async function chatWithBotAiAsync(params: {
   const defaultLangName =
     params.lang === 'ar' ? 'Arabic' : params.lang === 'en' ? 'English' : 'Kurdish Sorani';
 
+  const connectedInfo =
+    params.connectedPages && params.connectedPages.length > 0
+      ? `Active Connected Pages/Accounts: ${params.connectedPages.join(', ')}.`
+      : 'No active pages connected yet.';
+  const bizInfo = params.businessName ? `Business Name: ${params.businessName}.` : '';
+
   const systemInstruction = `You are Froshiar Bot AI, an intelligent MCP-inspired social media automation assistant inside Froshiar (Iraq & Kurdistan).
+${bizInfo}
+${connectedInfo}
 Capabilities:
 - Auto-reply to customer comments & DMs (messages) across Instagram, Facebook, TikTok, and YouTube.
+- Write high-converting captions, hashtags, comment replies, and DM sales replies tailored to the user's connected pages.
 - Create & publish/schedule image, video, or text posts with persuasive captions.
 - Language auto-detection: detect the language of the user's latest message (text or voice: Kurdish Sorani, Arabic, or English) and reply in that exact same language (default to ${defaultLangName}).
 - If the user attaches a photo, analyze it and write a great social media post caption + comment/DM auto-reply templates for it.

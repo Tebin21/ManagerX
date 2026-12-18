@@ -41,7 +41,16 @@ import {
   type BotChatMessage,
   type BotChatSession,
 } from '@/lib/bot/botAiEngine';
-import { publishToSocialApi } from '@/lib/bot/botSocialClient';
+import { useBusinessStore } from '@/store/businessStore';
+import {
+  fetchLiveCommentsForActivePages,
+  fetchLiveConversationsForActivePages,
+  LiveCommentItem,
+  LiveDmItem,
+  publishToSocialApi,
+  replyToLiveComment,
+  sendLiveDmReply,
+} from '@/lib/bot/botSocialClient';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 
 export default function BotAiAssistantScreen() {
@@ -58,6 +67,31 @@ export default function BotAiAssistantScreen() {
   const user = useAuthStore((s) => s.user);
   const { settings, initForUser } = useSponsorStore();
   const { addPost, updateRules, connections } = useBotStore();
+  const businessName = useBusinessStore((s) => s.name);
+
+  const activeIgPages = useMemo(
+    () => (connections?.instagram?.pages || []).filter((p) => p.active && p.igAccount?.id),
+    [connections?.instagram?.pages],
+  );
+  const activeFbPages = useMemo(
+    () => (connections?.facebook?.pages || []).filter((p) => p.active),
+    [connections?.facebook?.pages],
+  );
+  const activePageNames = useMemo(
+    () => [
+      ...activeIgPages.map((p) => (p.igAccount?.username ? `@${p.igAccount.username}` : p.name)),
+      ...activeFbPages.map((p) => p.name),
+    ],
+    [activeIgPages, activeFbPages],
+  );
+
+  const [inboxOpen, setInboxOpen] = useState<'comments' | 'dms' | null>(null);
+  const [loadingInbox, setLoadingInbox] = useState(false);
+  const [liveComments, setLiveComments] = useState<LiveCommentItem[]>([]);
+  const [liveDms, setLiveDms] = useState<LiveDmItem[]>([]);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [draftingId, setDraftingId] = useState<string | null>(null);
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
   useEffect(() => {
     initForUser(user?.email);
@@ -272,6 +306,8 @@ export default function BotAiAssistantScreen() {
         aiApiKey: settings.aiApiKey,
         aiModel: settings.aiModel,
         userEmail: user?.email || '',
+        connectedPages: activePageNames,
+        businessName: businessName || undefined,
       });
 
       const hasErr = Boolean(turn.hasError || turn.source === 'local');
@@ -480,6 +516,94 @@ export default function BotAiAssistantScreen() {
         },
       ],
     );
+  };
+
+  const openInbox = async (tab: 'comments' | 'dms') => {
+    Haptics.selectionAsync().catch(() => {});
+    setInboxOpen(tab);
+    setLoadingInbox(true);
+    try {
+      if (tab === 'comments') {
+        const list = await fetchLiveCommentsForActivePages({ igPages: activeIgPages, fbPages: activeFbPages });
+        setLiveComments(list);
+      } else {
+        const list = await fetchLiveConversationsForActivePages({ igPages: activeIgPages, fbPages: activeFbPages });
+        setLiveDms(list);
+      }
+    } finally {
+      setLoadingInbox(false);
+    }
+  };
+
+  const handleDraftReplyWithAi = async (id: string, promptText: string) => {
+    setDraftingId(id);
+    try {
+      const turn = await chatWithBotAiAsync({
+        history: [{ id: `draft_${Date.now()}`, role: 'user', text: promptText }],
+        lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
+        aiProvider: settings.aiProvider,
+        aiApiKey: settings.aiApiKey,
+        aiModel: settings.aiModel,
+        userEmail: user?.email || '',
+        connectedPages: activePageNames,
+        businessName: businessName || undefined,
+      });
+      const draft = turn.action?.sampleCommentReply || turn.action?.sampleDmReply || turn.reply;
+      if (draft) {
+        setReplyDrafts((prev) => ({ ...prev, [id]: draft }));
+      }
+    } finally {
+      setDraftingId(null);
+    }
+  };
+
+  const handleSendCommentReply = async (c: LiveCommentItem) => {
+    const msg = (replyDrafts[c.id] || '').trim();
+    if (!msg) return;
+    setSendingId(c.id);
+    try {
+      const res = await replyToLiveComment({
+        commentId: c.id,
+        message: msg,
+        platform: c.platform,
+        accessToken: c.accessToken,
+      });
+      if (res.ok) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        Alert.alert(isKu ? 'نێردرا' : 'Sent', isKu ? 'وەڵامی کۆمێنتەکە بە سەرکەوتوویی نێردرا.' : 'Comment reply posted!');
+        setReplyDrafts((prev) => ({ ...prev, [c.id]: '' }));
+      } else {
+        Alert.alert(isKu ? 'هەڵە' : 'Error', res.error || 'Failed to reply');
+      }
+    } finally {
+      setSendingId(null);
+    }
+  };
+
+  const handleSendDmReply = async (dm: LiveDmItem) => {
+    const msg = (replyDrafts[dm.conversationId] || '').trim();
+    if (!msg || !dm.participantId) {
+      Alert.alert(isKu ? 'ئاگاداری' : 'Notice', isKu ? 'نامەکە بنووسە یان ناسنامەی وەرگر بەردەست نییە' : 'Missing message or recipient');
+      return;
+    }
+    setSendingId(dm.conversationId);
+    try {
+      const res = await sendLiveDmReply({
+        pageId: dm.pageId,
+        recipientId: dm.participantId,
+        message: msg,
+        accessToken: dm.accessToken,
+      });
+      if (res.ok) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        Alert.alert(isKu ? 'نێردرا' : 'Sent', isKu ? 'وەڵامی نامەکە بە سەرکەوتوویی نێردرا.' : 'DM reply sent!');
+        setReplyDrafts((prev) => ({ ...prev, [dm.conversationId]: '' }));
+      } else {
+        Alert.alert(isKu ? 'هەڵە' : 'Error', res.error || 'Failed to send DM');
+      }
+    } finally {
+      setSendingId(null);
+    }
   };
 
   const handleCopyMessage = async (id: string, text: string) => {
@@ -899,6 +1023,75 @@ export default function BotAiAssistantScreen() {
           </View>
         )}
 
+        {/* Quick AI Features Strip */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={[
+            styles.quickToolsBar,
+            {
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderTopColor: isDark ? '#1E293B' : '#E2E8F0',
+            },
+          ]}
+          contentContainerStyle={[
+            styles.quickToolsContent,
+            { flexGrow: 1, flexDirection: isRTL ? 'row-reverse' : 'row' },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={() => openInbox('comments')}
+            style={[styles.quickToolChip, { backgroundColor: '#10B98118', borderColor: '#10B98155' }]}
+          >
+            <Ionicons name="chatbubble-ellipses-outline" size={14} color="#10B981" />
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#10B981' }}>
+              {isKu ? 'وەڵامی کۆمێنتەکان' : 'Reply Comments'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => openInbox('dms')}
+            style={[styles.quickToolChip, { backgroundColor: '#3B82F618', borderColor: '#3B82F655' }]}
+          >
+            <Ionicons name="paper-plane-outline" size={14} color="#3B82F6" />
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#3B82F6' }}>
+              {isKu ? 'وەڵامی نامەکان (DM)' : 'Reply DMs'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() =>
+              sendPayload({
+                text: isKu
+                  ? 'کاپشنێکی سەرنجڕاکێش و هاشتاگی گونجاو بۆ پۆستی داهاتووم بنووسە'
+                  : 'Write an engaging caption and hashtags for my next post',
+              })
+            }
+            style={[styles.quickToolChip, { backgroundColor: `${colors.primary}18`, borderColor: `${colors.primary}55` }]}
+          >
+            <Ionicons name="create-outline" size={14} color={colors.primary} />
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.primary }}>
+              {isKu ? 'کاپشن و هاشتاگ' : 'Caption & Tags'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() =>
+              sendPayload({
+                text: isKu
+                  ? 'پۆستێکی فرۆشتن بۆ پەیجە چالاکەکانم ئامادە بکە و بڵاوی بکەرەوە'
+                  : 'Create a sales post for my active pages ready to publish',
+              })
+            }
+            style={[styles.quickToolChip, { backgroundColor: '#9333EA18', borderColor: '#9333EA55' }]}
+          >
+            <Ionicons name="sparkles-outline" size={14} color="#9333EA" />
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#9333EA' }}>
+              {isKu ? 'پۆستی خێرا بە AI' : 'Quick AI Post'}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+
         <View
           style={[
             styles.inputBar,
@@ -1115,6 +1308,217 @@ export default function BotAiAssistantScreen() {
           </Animated.View>
         </View>
       </Modal>
+
+      {/* Live Comments & DMs AI Auto-Reply Inbox Modal */}
+      <Modal
+        visible={Boolean(inboxOpen)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setInboxOpen(null)}
+      >
+        <View style={styles.inboxOverlay}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} onPress={() => setInboxOpen(null)} />
+          <View
+            style={[
+              styles.inboxCard,
+              {
+                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+            ]}
+          >
+            <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <Text style={[styles.modalTitle, { color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {inboxOpen === 'comments'
+                  ? isKu ? 'وەڵامدانەوەی کۆمێنتەکان بە AI' : 'AI Comment Replies'
+                  : isKu ? 'وەڵامدانەوەی نامەکان (DM) بە AI' : 'AI DM Replies'}
+              </Text>
+              <TouchableOpacity onPress={() => setInboxOpen(null)}>
+                <Ionicons name="close" size={22} color={colors.black} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.inboxTabs, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <TouchableOpacity
+                onPress={() => openInbox('comments')}
+                style={[
+                  styles.inboxTabBtn,
+                  {
+                    backgroundColor: inboxOpen === 'comments' ? colors.primary : isDark ? '#1E293B' : '#F1F5F9',
+                  },
+                ]}
+              >
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: inboxOpen === 'comments' ? '#0F172A' : colors.black }}>
+                  {isKu ? 'کۆمێنتەکان' : 'Comments'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => openInbox('dms')}
+                style={[
+                  styles.inboxTabBtn,
+                  {
+                    backgroundColor: inboxOpen === 'dms' ? colors.primary : isDark ? '#1E293B' : '#F1F5F9',
+                  },
+                ]}
+              >
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: inboxOpen === 'dms' ? '#0F172A' : colors.black }}>
+                  {isKu ? 'نامەکان (DM)' : 'Messages (DM)'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 440 }}>
+              {loadingInbox ? (
+                <View style={{ padding: 30, alignItems: 'center' }}>
+                  <ActivityIndicator size="large" color={colors.primary} />
+                </View>
+              ) : inboxOpen === 'comments' ? (
+                liveComments.length === 0 ? (
+                  <Text style={{ textAlign: 'center', color: colors.gray500, padding: 24, fontSize: 13 }}>
+                    {isKu ? 'هیچ کۆمێنتێک نەدۆزرایەوە لە پەیجە چالاکەکان' : 'No recent comments found on active pages.'}
+                  </Text>
+                ) : (
+                  liveComments.map((c) => (
+                    <View
+                      key={c.id}
+                      style={[
+                        styles.inboxItem,
+                        { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                      ]}
+                    >
+                      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: colors.primary }}>{c.username}</Text>
+                        <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{c.pageName}</Text>
+                      </View>
+                      <Text style={{ fontSize: 13, color: colors.black, textAlign, marginTop: 4 }}>{c.text}</Text>
+                      <TextInput
+                        value={replyDrafts[c.id] || ''}
+                        onChangeText={(val) => setReplyDrafts((prev) => ({ ...prev, [c.id]: val }))}
+                        placeholder={isKu ? 'وەڵام بنووسە یان بە AI دروستی بکە...' : 'Write or generate AI reply...'}
+                        placeholderTextColor={colors.gray400}
+                        multiline
+                        style={[
+                          styles.inboxInput,
+                          {
+                            color: colors.black,
+                            backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                            borderColor: isDark ? '#334155' : '#CBD5E1',
+                            textAlign,
+                          },
+                        ]}
+                      />
+                      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, marginTop: 6 }}>
+                        <TouchableOpacity
+                          onPress={() =>
+                            handleDraftReplyWithAi(
+                              c.id,
+                              `Write a friendly, short customer reply in the customer's language to this ${c.platform} comment on "${c.postCaption || ''}": "${c.text}"`,
+                            )
+                          }
+                          disabled={draftingId === c.id}
+                          style={[styles.inboxActionBtn, { backgroundColor: '#9333EA20' }]}
+                        >
+                          {draftingId === c.id ? (
+                            <ActivityIndicator size="small" color="#9333EA" />
+                          ) : (
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#9333EA' }}>
+                              {isKu ? 'وەڵام بە AI' : 'Draft AI'}
+                            </Text>
+                          )}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => handleSendCommentReply(c)}
+                          disabled={sendingId === c.id}
+                          style={[styles.inboxActionBtn, { backgroundColor: colors.primary }]}
+                        >
+                          {sendingId === c.id ? (
+                            <ActivityIndicator size="small" color="#0F172A" />
+                          ) : (
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
+                              {isKu ? 'ناردنی وەڵام' : 'Send Reply'}
+                            </Text>
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))
+                )
+              ) : liveDms.length === 0 ? (
+                <Text style={{ textAlign: 'center', color: colors.gray500, padding: 24, fontSize: 13 }}>
+                  {isKu ? 'هیچ نامەیەک نەدۆزرایەوە لە پەیجە چالاکەکان' : 'No recent DM conversations found.'}
+                </Text>
+              ) : (
+                liveDms.map((dm) => (
+                  <View
+                    key={dm.conversationId}
+                    style={[
+                      styles.inboxItem,
+                      { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                    ]}
+                  >
+                    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#3B82F6' }}>{dm.participantName}</Text>
+                      <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{dm.pageName}</Text>
+                    </View>
+                    <Text style={{ fontSize: 13, color: colors.black, textAlign, marginTop: 4 }}>
+                      {dm.lastMessage || (isKu ? 'گفتوگۆی چالاک' : 'Active conversation')}
+                    </Text>
+                    <TextInput
+                      value={replyDrafts[dm.conversationId] || ''}
+                      onChangeText={(val) => setReplyDrafts((prev) => ({ ...prev, [dm.conversationId]: val }))}
+                      placeholder={isKu ? 'وەڵامی نامەکە بنووسە یان بە AI دروستی بکە...' : 'Write or generate AI DM reply...'}
+                      placeholderTextColor={colors.gray400}
+                      multiline
+                      style={[
+                        styles.inboxInput,
+                        {
+                          color: colors.black,
+                          backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                          borderColor: isDark ? '#334155' : '#CBD5E1',
+                          textAlign,
+                        },
+                      ]}
+                    />
+                    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, marginTop: 6 }}>
+                      <TouchableOpacity
+                        onPress={() =>
+                          handleDraftReplyWithAi(
+                            dm.conversationId,
+                            `Write a helpful, persuasive customer DM reply in the customer's language to this message from ${dm.participantName} on ${dm.pageName}: "${dm.lastMessage}"`,
+                          )
+                        }
+                        disabled={draftingId === dm.conversationId}
+                        style={[styles.inboxActionBtn, { backgroundColor: '#9333EA20' }]}
+                      >
+                        {draftingId === dm.conversationId ? (
+                          <ActivityIndicator size="small" color="#9333EA" />
+                        ) : (
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: '#9333EA' }}>
+                            {isKu ? 'وەڵام بە AI' : 'Draft AI'}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleSendDmReply(dm)}
+                        disabled={sendingId === dm.conversationId}
+                        style={[styles.inboxActionBtn, { backgroundColor: colors.primary }]}
+                      >
+                        {sendingId === dm.conversationId ? (
+                          <ActivityIndicator size="small" color="#0F172A" />
+                        ) : (
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
+                            {isKu ? 'ناردنی نامە' : 'Send DM'}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1200,4 +1604,14 @@ const styles = StyleSheet.create({
   newChatBtn: { height: 44, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   sessionRow: { padding: 12, borderRadius: 14, borderWidth: 1, marginBottom: 8, alignItems: 'center', gap: 10 },
   clearAllBtn: { marginTop: 10, height: 40, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  quickToolsBar: { maxHeight: 46, borderTopWidth: 1 },
+  quickToolsContent: { paddingHorizontal: 10, paddingVertical: 6, gap: 8, alignItems: 'center' },
+  quickToolChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  inboxOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end', padding: 12 },
+  inboxCard: { borderRadius: 22, borderWidth: 1, padding: 16, gap: 10 },
+  inboxTabs: { gap: 8 },
+  inboxTabBtn: { flex: 1, paddingVertical: 9, borderRadius: 12, alignItems: 'center' },
+  inboxItem: { borderRadius: 14, borderWidth: 1, padding: 12, marginBottom: 10, gap: 4 },
+  inboxInput: { borderRadius: 10, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8, fontSize: 12.5, marginTop: 6, minHeight: 42 },
+  inboxActionBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

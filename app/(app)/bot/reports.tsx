@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
   useWindowDimensions,
+  ActivityIndicator,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -15,6 +17,7 @@ import { useAppTheme } from '@/contexts/ThemeContext';
 import { useLanguageStore } from '@/store/languageStore';
 import { useBotStore } from '@/store/botStore';
 import { BotPlatform } from '@/lib/bot/types';
+import { fetchBotLiveReportMetrics, LivePageMetric } from '@/lib/bot/botSocialClient';
 import { PeriodFilterModal } from '@/components/shared/PeriodFilterModal';
 import type { PeriodKey } from '@/utils/dateRanges';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -46,74 +49,135 @@ export default function BotReportsScreen() {
   const catGap = isTablet ? 12 : 10;
   const catBtnSize = Math.max(44, Math.min(isTablet ? 64 : 56, Math.floor((navMaxWidth - catGap * 4) / 5)));
 
-  const { posts, rules } = useBotStore();
+  const { posts, rules, connections } = useBotStore();
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('all');
   const [period, setPeriod] = useState<PeriodKey>('all');
   const [customFrom, setCustomFrom] = useState<string>('');
   const [customTo, setCustomTo] = useState<string>('');
   const [showPeriodModal, setShowPeriodModal] = useState(false);
 
+  const [loadingLive, setLoadingLive] = useState(false);
+  const [livePageMetrics, setLivePageMetrics] = useState<LivePageMetric[]>([]);
+
   const textPrimary = isDark ? '#F8FAFC' : '#0F172A';
   const textSecondary = isDark ? '#94A3B8' : '#64748B';
 
-  const filteredPosts = useMemo(() => {
+  const activeIgPages = useMemo(
+    () => (connections?.instagram?.pages || []).filter((p) => p.active && p.igAccount?.id),
+    [connections?.instagram?.pages],
+  );
+  const activeFbPages = useMemo(
+    () => (connections?.facebook?.pages || []).filter((p) => p.active),
+    [connections?.facebook?.pages],
+  );
+
+  const periodBounds = useMemo(() => {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const weekAgo = startOfToday - 6 * 86400000;
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const yearStart = new Date(now.getFullYear(), 0, 1).getTime();
 
+    if (period === 'today') return { sinceMs: startOfToday, untilMs: undefined };
+    if (period === 'week') return { sinceMs: weekAgo, untilMs: undefined };
+    if (period === 'month') return { sinceMs: monthStart, untilMs: undefined };
+    if (period === 'year') return { sinceMs: yearStart, untilMs: undefined };
+    if (period === 'custom' && customFrom && customTo) {
+      return {
+        sinceMs: new Date(customFrom).getTime(),
+        untilMs: new Date(customTo).getTime() + 86399999,
+      };
+    }
+    return { sinceMs: undefined, untilMs: undefined };
+  }, [period, customFrom, customTo]);
+
+  const loadLiveMetrics = useCallback(async () => {
+    if (activeIgPages.length === 0 && activeFbPages.length === 0) {
+      setLivePageMetrics([]);
+      return;
+    }
+    setLoadingLive(true);
+    try {
+      const res = await fetchBotLiveReportMetrics({
+        igPages: activeIgPages,
+        fbPages: activeFbPages,
+        sinceMs: periodBounds.sinceMs,
+        untilMs: periodBounds.untilMs,
+      });
+      if (res.ok) {
+        setLivePageMetrics(res.pageMetrics);
+      }
+    } finally {
+      setLoadingLive(false);
+    }
+  }, [activeIgPages, activeFbPages, periodBounds]);
+
+  useEffect(() => {
+    loadLiveMetrics();
+  }, [loadLiveMetrics]);
+
+  const filteredLocalPosts = useMemo(() => {
     return posts.filter((p) => {
       if (platformFilter !== 'all' && p.platform !== platformFilter) return false;
       const t = new Date(p.createdAt).getTime();
-      if (period === 'today') return t >= startOfToday;
-      if (period === 'week') return t >= weekAgo;
-      if (period === 'month') return t >= monthStart;
-      if (period === 'custom' && customFrom && customTo) {
-        const s = new Date(customFrom).getTime();
-        const e = new Date(customTo).getTime() + 86399999;
-        return t >= s && t <= e;
-      }
+      if (periodBounds.sinceMs && t < periodBounds.sinceMs) return false;
+      if (periodBounds.untilMs && t > periodBounds.untilMs) return false;
       return true;
     });
-  }, [posts, platformFilter, period, customFrom, customTo]);
+  }, [posts, platformFilter, periodBounds]);
+
+  const filteredLiveMetrics = useMemo(() => {
+    if (platformFilter === 'all') return livePageMetrics;
+    return livePageMetrics.filter((m) => m.platform === platformFilter);
+  }, [livePageMetrics, platformFilter]);
 
   const metrics = useMemo(() => {
-    const totalPosts = filteredPosts.length;
-    const publishedCount = filteredPosts.filter((p) => p.status === 'published').length;
-    const scheduledCount = filteredPosts.filter((p) => p.status === 'scheduled').length;
-    const totalCommentsReplied = filteredPosts.reduce((s, p) => s + (p.commentsReplied || 0), 0);
-    const totalMessagesReplied = filteredPosts.reduce((s, p) => s + (p.messagesReplied || 0), 0);
-    const totalLikes = filteredPosts.reduce((s, p) => s + (p.likes || 0), 0);
+    const livePosts = filteredLiveMetrics.reduce((s, m) => s + m.postsCount, 0);
+    const liveComments = filteredLiveMetrics.reduce((s, m) => s + m.commentsCount, 0);
+    const liveMessages = filteredLiveMetrics.reduce((s, m) => s + m.messagesCount, 0);
+    const liveUnread = filteredLiveMetrics.reduce((s, m) => s + m.unreadMessagesCount, 0);
+    const liveLikes = filteredLiveMetrics.reduce((s, m) => s + m.likesCount, 0);
+
+    const localPosts = filteredLocalPosts.length;
+    const publishedCount = filteredLocalPosts.filter((p) => p.status === 'published').length + livePosts;
+    const scheduledCount = filteredLocalPosts.filter((p) => p.status === 'scheduled').length;
+    const totalComments = filteredLocalPosts.reduce((s, p) => s + (p.commentsReplied || 0), 0) + liveComments;
+    const totalMessages = filteredLocalPosts.reduce((s, p) => s + (p.messagesReplied || 0), 0) + liveMessages;
+    const totalLikes = filteredLocalPosts.reduce((s, p) => s + (p.likes || 0), 0) + liveLikes;
     const connectedCount = rules.connectedPlatforms.length;
+
     return {
-      totalPosts,
+      totalPosts: localPosts + livePosts,
       publishedCount,
       scheduledCount,
-      totalCommentsReplied,
-      totalMessagesReplied,
+      totalComments,
+      totalMessages,
+      unreadMessages: liveUnread,
       totalLikes,
       connectedCount,
     };
-  }, [filteredPosts, rules.connectedPlatforms.length]);
+  }, [filteredLocalPosts, filteredLiveMetrics, rules.connectedPlatforms.length]);
 
   const platformBreakdown = useMemo(() => {
     const platforms: BotPlatform[] = ['tiktok', 'instagram', 'facebook', 'youtube'];
     return platforms.map((pl) => {
-      const list = filteredPosts.filter((p) => p.platform === pl);
+      const localList = filteredLocalPosts.filter((p) => p.platform === pl);
+      const liveList = filteredLiveMetrics.filter((m) => m.platform === pl);
       return {
         platform: pl,
-        posts: list.length,
-        comments: list.reduce((s, p) => s + (p.commentsReplied || 0), 0),
-        messages: list.reduce((s, p) => s + (p.messagesReplied || 0), 0),
+        posts: localList.length + liveList.reduce((s, m) => s + m.postsCount, 0),
+        comments: localList.reduce((s, p) => s + (p.commentsReplied || 0), 0) + liveList.reduce((s, m) => s + m.commentsCount, 0),
+        messages: localList.reduce((s, p) => s + (p.messagesReplied || 0), 0) + liveList.reduce((s, m) => s + m.messagesCount, 0),
         connected: rules.connectedPlatforms.includes(pl),
       };
     });
-  }, [filteredPosts, rules.connectedPlatforms]);
+  }, [filteredLocalPosts, filteredLiveMetrics, rules.connectedPlatforms]);
 
   const periodLabel = useMemo(() => {
     if (period === 'today') return isKu ? 'ئەمڕۆ' : 'Today';
     if (period === 'week') return isKu ? 'ئەم هەفتەیە' : 'This Week';
     if (period === 'month') return isKu ? 'ئەم مانگە' : 'This Month';
+    if (period === 'year') return isKu ? 'ئەم ساڵە' : 'This Year';
     if (period === 'custom' && customFrom && customTo) {
       return `${customFrom} - ${customTo}`;
     }
@@ -125,7 +189,32 @@ export default function BotReportsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.gray50 }]}>
-      <AppHeader title={isKu ? 'ڕاپۆرت و ئاماری بۆتەکەم' : 'My Bot Reports'} />
+      <AppHeader
+        title={isKu ? 'ڕاپۆرت و ئاماری بۆتەکەم' : 'My Bot Reports'}
+        rightAction={
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              loadLiveMetrics();
+            }}
+            disabled={loadingLive}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              backgroundColor: 'rgba(255,255,255,0.18)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {loadingLive ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Ionicons name="refresh" size={20} color="#FFFFFF" />
+            )}
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView contentContainerStyle={[styles.scrollContent, contentContainerStyle]} showsVerticalScrollIndicator={false}>
         {/* Period Filter + Post Count Row */}
@@ -149,9 +238,14 @@ export default function BotReportsScreen() {
             <Ionicons name="chevron-down" size={14} color={textSecondary} />
           </TouchableOpacity>
 
-          <Text style={[styles.countBadge, { color: textSecondary }]}>
-            {isKu ? `${metrics.totalPosts} پۆست` : `${metrics.totalPosts} Posts`}
-          </Text>
+          <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={[styles.countBadge, { color: textSecondary }]}>
+              {metrics.totalPosts.toLocaleString('en-US')}
+            </Text>
+            <Text style={[styles.countBadge, { color: textSecondary }]}>
+              {isKu ? 'پۆست' : 'Posts'}
+            </Text>
+          </View>
         </View>
 
         {/* 5 Square Platform Icon Filters */}
@@ -199,7 +293,7 @@ export default function BotReportsScreen() {
               <Ionicons name="albums-outline" size={16} color={colors.primary} />
             </View>
             <Text style={[styles.kpiValue, { color: textPrimary, textAlign: isRTL ? 'right' : 'left' }]}>
-              {metrics.totalPosts}
+              {metrics.totalPosts.toLocaleString('en-US')}
             </Text>
             <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
               <Text style={[styles.kpiSub, { color: textSecondary }]}>{metrics.publishedCount.toLocaleString('en-US')}</Text>
@@ -213,12 +307,12 @@ export default function BotReportsScreen() {
           <View style={[styles.kpiCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
             <View style={[styles.kpiTop, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.kpiLabel, { color: textSecondary }]} numberOfLines={1}>
-                {isKu ? 'وەڵامی کۆمێنتەکان' : 'Comments Replied'}
+                {isKu ? 'کۆمێنتەکان' : 'Comments'}
               </Text>
               <Ionicons name="chatbubble-ellipses-outline" size={16} color="#10B981" />
             </View>
             <Text style={[styles.kpiValue, { color: '#10B981', textAlign: isRTL ? 'right' : 'left' }]}>
-              {metrics.totalCommentsReplied.toLocaleString('en-US')}
+              {metrics.totalComments.toLocaleString('en-US')}
             </Text>
             <Text style={[styles.kpiSub, { color: textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
               {rules.autoReplyComments ? (isKu ? 'ئۆتۆماتیکی چالاکە' : 'Auto-reply ON') : (isKu ? 'ناچالاکە' : 'Paused')}
@@ -228,15 +322,25 @@ export default function BotReportsScreen() {
           <View style={[styles.kpiCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
             <View style={[styles.kpiTop, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.kpiLabel, { color: textSecondary }]} numberOfLines={1}>
-                {isKu ? 'وەڵامی نامەکان' : 'DMs Replied'}
+                {isKu ? 'نامە هاتووەکان' : 'Incoming DMs'}
               </Text>
               <Ionicons name="paper-plane-outline" size={16} color="#3B82F6" />
             </View>
             <Text style={[styles.kpiValue, { color: '#3B82F6', textAlign: isRTL ? 'right' : 'left' }]}>
-              {metrics.totalMessagesReplied.toLocaleString('en-US')}
+              {metrics.totalMessages.toLocaleString('en-US')}
             </Text>
             <Text style={[styles.kpiSub, { color: textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
-              {rules.autoReplyMessages ? (isKu ? 'ئۆتۆماتیکی چالاکە' : 'Auto-reply ON') : (isKu ? 'ناچالاکە' : 'Paused')}
+              {metrics.unreadMessages > 0
+                ? isKu
+                  ? `${metrics.unreadMessages} نەخوێندراوە`
+                  : `${metrics.unreadMessages} unread`
+                : rules.autoReplyMessages
+                  ? isKu
+                    ? 'ئۆتۆماتیکی چالاکە'
+                    : 'Auto-reply ON'
+                  : isKu
+                    ? 'ناچالاکە'
+                    : 'Paused'}
             </Text>
           </View>
 
@@ -250,11 +354,70 @@ export default function BotReportsScreen() {
             <Text style={[styles.kpiValue, { color: '#EC4899', textAlign: isRTL ? 'right' : 'left' }]}>
               {metrics.connectedCount} / 4
             </Text>
-            <Text style={[styles.kpiSub, { color: textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
-              {isKu ? `${metrics.totalLikes.toLocaleString('en-US')} لایک` : `${metrics.totalLikes.toLocaleString('en-US')} likes`}
-            </Text>
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={[styles.kpiSub, { color: textSecondary }]}>{metrics.totalLikes.toLocaleString('en-US')}</Text>
+              <Text style={[styles.kpiSub, { color: textSecondary }]}>{isKu ? 'لایک' : 'likes'}</Text>
+            </View>
           </View>
         </View>
+
+        {/* Per-Page Live Breakdown Card (for active Instagram & Facebook pages) */}
+        {filteredLiveMetrics.length > 0 && (
+          <View style={[styles.breakdownCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
+            <Text style={[styles.sectionTitle, { color: textPrimary, textAlign: isRTL ? 'right' : 'left' }]}>
+              {isKu ? 'ئاماری پەیجە چالاکەکان' : 'Active Pages Breakdown'}
+            </Text>
+            {filteredLiveMetrics.map((pg, idx) => (
+              <View
+                key={`${pg.platform}_${pg.pageId}`}
+                style={[
+                  styles.breakdownRow,
+                  {
+                    borderTopWidth: idx === 0 ? 0 : StyleSheet.hairlineWidth,
+                    borderTopColor: borderCol,
+                    flexDirection: isRTL ? 'row-reverse' : 'row',
+                  },
+                ]}
+              >
+                <View style={[styles.breakdownLeft, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                  {pg.pageAvatar ? (
+                    <Image source={{ uri: pg.pageAvatar }} style={styles.pageAvatar} />
+                  ) : (
+                    <View style={[styles.smallPlatformBox, { backgroundColor: isDark ? colors.gray200 : '#F1F5F9' }]}>
+                      <Ionicons
+                        name={pg.platform === 'instagram' ? 'logo-instagram' : 'logo-facebook'}
+                        size={18}
+                        color={pg.platform === 'instagram' ? '#E1306C' : '#1877F2'}
+                      />
+                    </View>
+                  )}
+                  <View style={{ alignItems: isRTL ? 'flex-end' : 'flex-start', flex: 1 }}>
+                    <Text style={[styles.platformName, { color: textPrimary }]} numberOfLines={1}>
+                      {pg.pageName}
+                    </Text>
+                    <Text style={[styles.platformStatus, { color: pg.platform === 'instagram' ? '#E1306C' : '#1877F2' }]}>
+                      {pg.platform.toUpperCase()}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={[styles.breakdownStats, { alignItems: isRTL ? 'flex-start' : 'flex-end' }]}>
+                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4 }}>
+                    <Text style={[styles.breakdownVal, { color: textPrimary }]}>{pg.postsCount.toLocaleString('en-US')}</Text>
+                    <Text style={[styles.breakdownVal, { color: textPrimary }]}>{isKu ? 'پۆست' : 'posts'}</Text>
+                  </View>
+                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>{pg.commentsCount.toLocaleString('en-US')}</Text>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>{isKu ? 'کۆمێنت' : 'comments'}</Text>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>•</Text>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>{pg.messagesCount.toLocaleString('en-US')}</Text>
+                    <Text style={[styles.breakdownSub, { color: textSecondary }]}>{isKu ? 'نامە' : 'DMs'}</Text>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* Platform Breakdown Card */}
         <View style={[styles.breakdownCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
@@ -341,27 +504,6 @@ export default function BotReportsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    gap: 10,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
   scrollContent: {
     padding: 16,
     paddingBottom: 36,
@@ -456,6 +598,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pageAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
   },
   platformName: {
     fontSize: 14,
