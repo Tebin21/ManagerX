@@ -92,6 +92,26 @@ export default function BotAiAssistantScreen() {
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [draftingId, setDraftingId] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [onlyUnreplied, setOnlyUnreplied] = useState(false);
+  const [autoReplyingAll, setAutoReplyingAll] = useState(false);
+  const [autoReplyProgress, setAutoReplyProgress] = useState('');
+
+  const unrepliedCommentsCount = useMemo(
+    () => liveComments.filter((c) => !c.isReplied).length,
+    [liveComments],
+  );
+  const unrepliedDmsCount = useMemo(
+    () => liveDms.filter((d) => d.isUnreplied).length,
+    [liveDms],
+  );
+  const displayedComments = useMemo(
+    () => (onlyUnreplied ? liveComments.filter((c) => !c.isReplied) : liveComments),
+    [liveComments, onlyUnreplied],
+  );
+  const displayedDms = useMemo(
+    () => (onlyUnreplied ? liveDms.filter((d) => d.isUnreplied) : liveDms),
+    [liveDms, onlyUnreplied],
+  );
 
   useEffect(() => {
     initForUser(user?.email);
@@ -570,6 +590,7 @@ export default function BotAiAssistantScreen() {
       });
       if (res.ok) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setLiveComments((prev) => prev.map((x) => (x.id === c.id ? { ...x, isReplied: true } : x)));
         Alert.alert(isKu ? 'نێردرا' : 'Sent', isKu ? 'وەڵامی کۆمێنتەکە بە سەرکەوتوویی نێردرا.' : 'Comment reply posted!');
         setReplyDrafts((prev) => ({ ...prev, [c.id]: '' }));
       } else {
@@ -596,6 +617,9 @@ export default function BotAiAssistantScreen() {
       });
       if (res.ok) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setLiveDms((prev) =>
+          prev.map((x) => (x.conversationId === dm.conversationId ? { ...x, isUnreplied: false, unreadCount: 0 } : x)),
+        );
         Alert.alert(isKu ? 'نێردرا' : 'Sent', isKu ? 'وەڵامی نامەکە بە سەرکەوتوویی نێردرا.' : 'DM reply sent!');
         setReplyDrafts((prev) => ({ ...prev, [dm.conversationId]: '' }));
       } else {
@@ -603,6 +627,107 @@ export default function BotAiAssistantScreen() {
       }
     } finally {
       setSendingId(null);
+    }
+  };
+
+  const handleAutoReplyAllUnreplied = async () => {
+    if (autoReplyingAll) return;
+    if (inboxOpen === 'comments') {
+      const targets = liveComments.filter((c) => !c.isReplied);
+      if (targets.length === 0) return;
+      setAutoReplyingAll(true);
+      let done = 0;
+      let sent = 0;
+      for (const c of targets) {
+        done += 1;
+        setAutoReplyProgress(`${done}/${targets.length}`);
+        try {
+          const turn = await chatWithBotAiAsync({
+            history: [
+              {
+                id: `auto_${c.id}`,
+                role: 'user',
+                text: `Write a friendly, short customer reply in the customer's language to this ${c.platform} comment on "${c.postCaption || ''}": "${c.text}"`,
+              },
+            ],
+            lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
+            aiProvider: settings.aiProvider,
+            aiApiKey: settings.aiApiKey,
+            aiModel: settings.aiModel,
+            userEmail: user?.email || '',
+            connectedPages: activePageNames,
+            businessName: businessName || undefined,
+          });
+          const replyText = (turn.action?.sampleCommentReply || turn.reply || '').trim();
+          if (replyText) {
+            const res = await replyToLiveComment({
+              commentId: c.id,
+              message: replyText,
+              platform: c.platform,
+              accessToken: c.accessToken,
+            });
+            if (res.ok) {
+              sent += 1;
+              setLiveComments((prev) => prev.map((x) => (x.id === c.id ? { ...x, isReplied: true } : x)));
+            }
+          }
+        } catch {}
+      }
+      setAutoReplyingAll(false);
+      setAutoReplyProgress('');
+      Alert.alert(
+        isKu ? 'تەواو بوو' : 'Completed',
+        isKu ? `بە سەرکەوتوویی وەڵامی ${sent} کۆمێنت درایەوە بە AI.` : `Auto-replied to ${sent} comments.`,
+      );
+    } else if (inboxOpen === 'dms') {
+      const targets = liveDms.filter((d) => d.isUnreplied && Boolean(d.participantId));
+      if (targets.length === 0) return;
+      setAutoReplyingAll(true);
+      let done = 0;
+      let sent = 0;
+      for (const dm of targets) {
+        done += 1;
+        setAutoReplyProgress(`${done}/${targets.length}`);
+        try {
+          const turn = await chatWithBotAiAsync({
+            history: [
+              {
+                id: `auto_${dm.conversationId}`,
+                role: 'user',
+                text: `Write a helpful, short customer DM reply in the customer's language to this message from ${dm.participantName} on ${dm.pageName}: "${dm.lastMessage}"`,
+              },
+            ],
+            lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
+            aiProvider: settings.aiProvider,
+            aiApiKey: settings.aiApiKey,
+            aiModel: settings.aiModel,
+            userEmail: user?.email || '',
+            connectedPages: activePageNames,
+            businessName: businessName || undefined,
+          });
+          const replyText = (turn.action?.sampleDmReply || turn.reply || '').trim();
+          if (replyText && dm.participantId) {
+            const res = await sendLiveDmReply({
+              pageId: dm.pageId,
+              recipientId: dm.participantId,
+              message: replyText,
+              accessToken: dm.accessToken,
+            });
+            if (res.ok) {
+              sent += 1;
+              setLiveDms((prev) =>
+                prev.map((x) => (x.conversationId === dm.conversationId ? { ...x, isUnreplied: false, unreadCount: 0 } : x)),
+              );
+            }
+          }
+        } catch {}
+      }
+      setAutoReplyingAll(false);
+      setAutoReplyProgress('');
+      Alert.alert(
+        isKu ? 'تەواو بوو' : 'Completed',
+        isKu ? `بە سەرکەوتوویی وەڵامی ${sent} نامە درایەوە بە AI.` : `Auto-replied to ${sent} messages.`,
+      );
     }
   };
 
@@ -1367,28 +1492,114 @@ export default function BotAiAssistantScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 440 }}>
+            {/* Unreplied Status Banner + Filter + 1-Tap AI Auto-Reply All */}
+            {!loadingInbox && (
+              <View
+                style={[
+                  styles.unrepliedBanner,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#FEF3C7',
+                    borderColor: isDark ? '#334155' : '#FDE68A',
+                  },
+                ]}
+              >
+                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: isDark ? '#FBBF24' : '#92400E', flex: 1, textAlign }}>
+                    {inboxOpen === 'comments'
+                      ? isKu
+                        ? `${unrepliedCommentsCount} کۆمێنتی وەڵام نەدراوە هەیە`
+                        : `${unrepliedCommentsCount} unreplied comments`
+                      : isKu
+                        ? `${unrepliedDmsCount} نامەی وەڵام نەدراوە هەیە`
+                        : `${unrepliedDmsCount} unreplied messages`}
+                  </Text>
+
+                  <TouchableOpacity
+                    onPress={() => setOnlyUnreplied((v) => !v)}
+                    style={[
+                      styles.filterTogglePill,
+                      {
+                        backgroundColor: onlyUnreplied ? colors.primary : isDark ? '#0F172A' : '#FFFFFF',
+                        borderColor: onlyUnreplied ? colors.primary : isDark ? '#475569' : '#CBD5E1',
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: onlyUnreplied ? '#0F172A' : colors.black }}>
+                      {onlyUnreplied ? (isKu ? 'تەنها وەڵام نەدراوەکان' : 'Unreplied Only') : isKu ? 'هەمووی' : 'All'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {((inboxOpen === 'comments' && unrepliedCommentsCount > 0) ||
+                  (inboxOpen === 'dms' && unrepliedDmsCount > 0)) && (
+                  <TouchableOpacity
+                    onPress={handleAutoReplyAllUnreplied}
+                    disabled={autoReplyingAll}
+                    style={[styles.autoReplyAllBtn, { backgroundColor: '#9333EA' }]}
+                  >
+                    {autoReplyingAll ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                        <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
+                          {isKu ? `خەریکی وەڵامدانەوەم... ${autoReplyProgress}` : `Replying... ${autoReplyProgress}`}
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+                        <Ionicons name="sparkles" size={15} color="#FFFFFF" />
+                        <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
+                          {inboxOpen === 'comments'
+                            ? isKu ? 'وەڵامدانەوەی هەموو کۆمێنتە نەدراوەکان بە AI' : 'Auto-Reply All Unreplied Comments'
+                            : isKu ? 'وەڵامدانەوەی هەموو نامە نەدراوەکان بە AI' : 'Auto-Reply All Unreplied DMs'}
+                        </Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 400 }}>
               {loadingInbox ? (
                 <View style={{ padding: 30, alignItems: 'center' }}>
                   <ActivityIndicator size="large" color={colors.primary} />
                 </View>
               ) : inboxOpen === 'comments' ? (
-                liveComments.length === 0 ? (
+                displayedComments.length === 0 ? (
                   <Text style={{ textAlign: 'center', color: colors.gray500, padding: 24, fontSize: 13 }}>
-                    {isKu ? 'هیچ کۆمێنتێک نەدۆزرایەوە لە پەیجە چالاکەکان' : 'No recent comments found on active pages.'}
+                    {onlyUnreplied
+                      ? isKu ? 'هەموو کۆمێنتەکان وەڵامدراونەتەوە!' : 'All comments have been replied to!'
+                      : isKu ? 'هیچ کۆمێنتێک نەدۆزرایەوە لە پەیجە چالاکەکان' : 'No recent comments found on active pages.'}
                   </Text>
                 ) : (
-                  liveComments.map((c) => (
+                  displayedComments.map((c) => (
                     <View
                       key={c.id}
                       style={[
                         styles.inboxItem,
-                        { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: c.isReplied ? (isDark ? '#334155' : '#E2E8F0') : '#F59E0B88',
+                        },
                       ]}
                     >
-                      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                         <Text style={{ fontSize: 12, fontWeight: '800', color: colors.primary }}>{c.username}</Text>
-                        <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{c.pageName}</Text>
+                        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+                          <View
+                            style={{
+                              paddingHorizontal: 7,
+                              paddingVertical: 2,
+                              borderRadius: 6,
+                              backgroundColor: c.isReplied ? '#10B98120' : '#F59E0B22',
+                            }}
+                          >
+                            <Text style={{ fontSize: 10, fontWeight: '800', color: c.isReplied ? '#10B981' : '#F59E0B' }}>
+                              {c.isReplied ? (isKu ? 'وەڵام دراوەتەوە' : 'Replied') : (isKu ? 'وەڵام نەدراوەتەوە' : 'Unreplied')}
+                            </Text>
+                          </View>
+                          <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{c.pageName}</Text>
+                        </View>
                       </View>
                       <Text style={{ fontSize: 13, color: colors.black, textAlign, marginTop: 4 }}>{c.text}</Text>
                       <TextInput
@@ -1443,22 +1654,41 @@ export default function BotAiAssistantScreen() {
                     </View>
                   ))
                 )
-              ) : liveDms.length === 0 ? (
+              ) : displayedDms.length === 0 ? (
                 <Text style={{ textAlign: 'center', color: colors.gray500, padding: 24, fontSize: 13 }}>
-                  {isKu ? 'هیچ نامەیەک نەدۆزرایەوە لە پەیجە چالاکەکان' : 'No recent DM conversations found.'}
+                  {onlyUnreplied
+                    ? isKu ? 'هەموو نامەکان وەڵامدراونەتەوە!' : 'All messages have been replied to!'
+                    : isKu ? 'هیچ نامەیەک نەدۆزرایەوە لە پەیجە چالاکەکان' : 'No recent DM conversations found.'}
                 </Text>
               ) : (
-                liveDms.map((dm) => (
+                displayedDms.map((dm) => (
                   <View
                     key={dm.conversationId}
                     style={[
                       styles.inboxItem,
-                      { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                        borderColor: dm.isUnreplied ? '#F59E0B88' : isDark ? '#334155' : '#E2E8F0',
+                      },
                     ]}
                   >
-                    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                       <Text style={{ fontSize: 12, fontWeight: '800', color: '#3B82F6' }}>{dm.participantName}</Text>
-                      <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{dm.pageName}</Text>
+                      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+                        <View
+                          style={{
+                            paddingHorizontal: 7,
+                            paddingVertical: 2,
+                            borderRadius: 6,
+                            backgroundColor: dm.isUnreplied ? '#F59E0B22' : '#10B98120',
+                          }}
+                        >
+                          <Text style={{ fontSize: 10, fontWeight: '800', color: dm.isUnreplied ? '#F59E0B' : '#10B981' }}>
+                            {dm.isUnreplied ? (isKu ? 'وەڵام نەدراوەتەوە' : 'Unreplied') : (isKu ? 'وەڵام دراوەتەوە' : 'Replied')}
+                          </Text>
+                        </View>
+                        <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{dm.pageName}</Text>
+                      </View>
                     </View>
                     <Text style={{ fontSize: 13, color: colors.black, textAlign, marginTop: 4 }}>
                       {dm.lastMessage || (isKu ? 'گفتوگۆی چالاک' : 'Active conversation')}
@@ -1614,4 +1844,7 @@ const styles = StyleSheet.create({
   inboxItem: { borderRadius: 14, borderWidth: 1, padding: 12, marginBottom: 10, gap: 4 },
   inboxInput: { borderRadius: 10, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8, fontSize: 12.5, marginTop: 6, minHeight: 42 },
   inboxActionBtn: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  unrepliedBanner: { borderRadius: 14, borderWidth: 1, padding: 10, gap: 8 },
+  filterTogglePill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
+  autoReplyAllBtn: { borderRadius: 12, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
 });

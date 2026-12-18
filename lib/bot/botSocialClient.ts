@@ -306,6 +306,7 @@ export interface LiveCommentItem {
   text: string;
   createdAt: string;
   accessToken: string;
+  isReplied: boolean;
 }
 
 export interface LiveDmItem {
@@ -320,6 +321,7 @@ export interface LiveDmItem {
   messageCount: number;
   updatedAt: string;
   accessToken: string;
+  isUnreplied: boolean;
 }
 
 export async function fetchBotLiveReportMetrics(input: {
@@ -500,19 +502,30 @@ export async function fetchLiveCommentsForActivePages(input: {
       if (!tok || !pg.igAccount?.id) return;
       try {
         const res = await fetch(
-          `https://graph.facebook.com/v20.0/${pg.igAccount.id}/media?fields=id,caption,comments.limit(5){id,text,username,timestamp}&limit=5&access_token=${encodeURIComponent(tok)}`,
+          `https://graph.facebook.com/v20.0/${pg.igAccount.id}/media?fields=id,caption,comments.limit(10){id,text,username,timestamp,replies.limit(3){id,username}}&limit=8&access_token=${encodeURIComponent(tok)}`,
         );
         const json = (await res.json()) as {
           data?: Array<{
             id: string;
             caption?: string;
-            comments?: { data?: Array<{ id: string; text?: string; username?: string; timestamp?: string }> };
+            comments?: {
+              data?: Array<{
+                id: string;
+                text?: string;
+                username?: string;
+                timestamp?: string;
+                replies?: { data?: Array<{ id: string; username?: string }> };
+              }>;
+            };
           }>;
         };
+        const ownUser = pg.igAccount.username?.toLowerCase();
         const pageName = pg.igAccount.username ? `@${pg.igAccount.username}` : pg.igAccount.name || pg.name;
         for (const m of json.data || []) {
           for (const c of m.comments?.data || []) {
             if (!c.text) continue;
+            const hasReplies = Array.isArray(c.replies?.data) && c.replies.data.length > 0;
+            const isOwn = Boolean(ownUser && c.username?.toLowerCase() === ownUser);
             items.push({
               id: c.id,
               postId: m.id,
@@ -524,6 +537,7 @@ export async function fetchLiveCommentsForActivePages(input: {
               text: c.text,
               createdAt: c.timestamp || new Date().toISOString(),
               accessToken: tok,
+              isReplied: hasReplies || isOwn,
             });
           }
         }
@@ -534,20 +548,22 @@ export async function fetchLiveCommentsForActivePages(input: {
       if (!tok) return;
       try {
         const res = await fetch(
-          `https://graph.facebook.com/v20.0/${pg.id}/published_posts?fields=id,message,comments.limit(5){id,message,from,created_time}&limit=5&access_token=${encodeURIComponent(tok)}`,
+          `https://graph.facebook.com/v20.0/${pg.id}/published_posts?fields=id,message,comments.limit(10){id,message,from,created_time,comment_count}&limit=8&access_token=${encodeURIComponent(tok)}`,
         );
         const json = (await res.json()) as {
           data?: Array<{
             id: string;
             message?: string;
             comments?: {
-              data?: Array<{ id: string; message?: string; from?: { name?: string }; created_time?: string }>;
+              data?: Array<{ id: string; message?: string; from?: { id?: string; name?: string }; created_time?: string; comment_count?: number }>;
             };
           }>;
         };
         for (const p of json.data || []) {
           for (const c of p.comments?.data || []) {
             if (!c.message) continue;
+            const isOwn = c.from?.id === pg.id;
+            const hasReplies = (c.comment_count || 0) > 0;
             items.push({
               id: c.id,
               postId: p.id,
@@ -559,6 +575,7 @@ export async function fetchLiveCommentsForActivePages(input: {
               text: c.message,
               createdAt: c.created_time || new Date().toISOString(),
               accessToken: tok,
+              isReplied: hasReplies || isOwn,
             });
           }
         }
@@ -627,6 +644,10 @@ export async function fetchLiveConversationsForActivePages(input: {
         for (const conv of json.data || []) {
           const other = conv.participants?.data?.find((pt) => pt.id !== pg.igAccount?.id && pt.id !== pg.id);
           const lastMsg = conv.messages?.data?.[0]?.message || '';
+          const lastFromId = conv.messages?.data?.[0]?.from?.id;
+          const isUnreplied =
+            (conv.unread_count || 0) > 0 ||
+            (Boolean(lastFromId) && lastFromId !== pg.id && lastFromId !== pg.igAccount?.id);
           dms.push({
             conversationId: conv.id,
             pageId: pg.id,
@@ -639,6 +660,7 @@ export async function fetchLiveConversationsForActivePages(input: {
             messageCount: conv.message_count || 1,
             updatedAt: conv.updated_time || new Date().toISOString(),
             accessToken: tok,
+            isUnreplied,
           });
         }
       } catch {}
@@ -657,12 +679,15 @@ export async function fetchLiveConversationsForActivePages(input: {
             message_count?: number;
             unread_count?: number;
             participants?: { data?: Array<{ id: string; name?: string }> };
-            messages?: { data?: Array<{ message?: string }> };
+            messages?: { data?: Array<{ message?: string; from?: { id?: string } }> };
           }>;
         };
         for (const conv of json.data || []) {
           const other = conv.participants?.data?.find((pt) => pt.id !== pg.id);
           const lastMsg = conv.messages?.data?.[0]?.message || '';
+          const lastFromId = conv.messages?.data?.[0]?.from?.id;
+          const isUnreplied =
+            (conv.unread_count || 0) > 0 || (Boolean(lastFromId) && lastFromId !== pg.id);
           dms.push({
             conversationId: conv.id,
             pageId: pg.id,
@@ -675,6 +700,7 @@ export async function fetchLiveConversationsForActivePages(input: {
             messageCount: conv.message_count || 1,
             updatedAt: conv.updated_time || new Date().toISOString(),
             accessToken: tok,
+            isUnreplied,
           });
         }
       } catch {}
