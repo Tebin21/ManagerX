@@ -84,6 +84,33 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Also check Business Portfolio owned_pages / client_pages if business_management is granted
+    try {
+      const bizRes = await fetch(
+        `https://graph.facebook.com/v20.0/me/businesses?fields=id,name,owned_pages{id,name,picture{url},access_token,instagram_business_account{id,username,name,profile_picture_url,followers_count,media_count}},client_pages{id,name,picture{url},access_token,instagram_business_account{id,username,name,profile_picture_url}}&limit=20&access_token=${encodeURIComponent(token)}`,
+      );
+      const bizJson = (await bizRes.json()) as {
+        data?: Array<{
+          owned_pages?: { data?: RawMetaPage[] };
+          client_pages?: { data?: RawMetaPage[] };
+        }>;
+      };
+      if (Array.isArray(bizJson.data)) {
+        const seenIds = new Set(rawPages.map((p) => p.id));
+        for (const biz of bizJson.data) {
+          for (const list of [biz.owned_pages?.data, biz.client_pages?.data]) {
+            if (!Array.isArray(list)) continue;
+            for (const pg of list) {
+              if (!seenIds.has(pg.id)) {
+                seenIds.add(pg.id);
+                rawPages.push(pg);
+              }
+            }
+          }
+        }
+      }
+    } catch {}
+
     const mappedPages = await Promise.all(
       rawPages.map(async (p, idx) => {
         let ig = p.instagram_business_account;
@@ -252,7 +279,7 @@ export async function POST(req: NextRequest) {
         syncedAt: new Date().toISOString(),
       },
       posts: recentPosts,
-      notice: apiError,
+      notice: apiError || (body.platform === 'instagram' && pages.length === 0 ? `Pages found: ${rawPages.length}, IG linked: 0` : undefined),
     });
   } catch (err: unknown) {
     return NextResponse.json(

@@ -95,6 +95,7 @@ export default function BotAccountsScreen() {
   const [connectingPlatform, setConnectingPlatform] = useState<BotPlatform | null>(null);
   const [syncingPlatform, setSyncingPlatform] = useState<BotPlatform | null>(null);
   const [livePostsByPlatform, setLivePostsByPlatform] = useState<Partial<Record<BotPlatform, MetaOverviewPost[]>>>({});
+  const [syncNoticeByPlatform, setSyncNoticeByPlatform] = useState<Partial<Record<BotPlatform, string>>>({});
   const [manualOpenFor, setManualOpenFor] = useState<BotPlatform | null>(null);
   const [manualToken, setManualToken] = useState('');
   const [manualTargetId, setManualTargetId] = useState('');
@@ -127,6 +128,7 @@ export default function BotAccountsScreen() {
           if (res.posts) {
             setLivePostsByPlatform((prev) => ({ ...prev, [platform]: res.posts }));
           }
+          setSyncNoticeByPlatform((prev) => ({ ...prev, [platform]: res.notice || '' }));
           if (res.pages.length === 0 && res.notice) {
             Alert.alert(isKu ? 'زانیاری Meta API' : 'Meta API Notice', res.notice);
           }
@@ -389,15 +391,22 @@ export default function BotAccountsScreen() {
 
                   {/* Pages List with Active/Inactive Switch */}
                   {pages.length === 0 ? (
-                    <Text style={{ fontSize: 12, color: textSecondary, textAlign: isRTL ? 'right' : 'left', lineHeight: 18 }}>
-                      {pl.id === 'instagram'
-                        ? isKu
-                          ? 'هیچ هەژمارێکی Instagram Business نەدۆزرایەوە. دڵنیابە لە Meta Dashboard مۆڵەتی instagram_basic چالاکە و ئەکاونتی ئینستاگرامەکەت بەستراوەتەوە بە پەیجێکی فەیسبووکەوە.'
-                          : 'No Instagram Business account found. Ensure instagram_basic is enabled in Meta Dashboard and your IG is linked to a Facebook Page.'
-                        : isKu
-                          ? 'هیچ پەیجێک نەدۆزرایەوە — پەنجە بنێ بە «نوێکردنەوە».'
-                          : 'No pages loaded yet — tap Sync to fetch your pages.'}
-                    </Text>
+                    <View style={{ gap: 4 }}>
+                      <Text style={{ fontSize: 12, color: textSecondary, textAlign: isRTL ? 'right' : 'left', lineHeight: 18 }}>
+                        {pl.id === 'instagram'
+                          ? isKu
+                            ? 'هیچ هەژمارێکی Instagram Business نەدۆزرایەوە. دڵنیابە لە Meta Dashboard مۆڵەتی instagram_basic چالاکە و ئەکاونتی ئینستاگرامەکەت بەستراوەتەوە بە پەیجێکی فەیسبووکەوە.'
+                            : 'No Instagram Business account found. Ensure instagram_basic is enabled in Meta Dashboard and your IG is linked to a Facebook Page.'
+                          : isKu
+                            ? 'هیچ پەیجێک نەدۆزرایەوە — پەنجە بنێ بە «نوێکردنەوە».'
+                            : 'No pages loaded yet — tap Sync to fetch your pages.'}
+                      </Text>
+                      {!!syncNoticeByPlatform[pl.id] && (
+                        <Text style={{ fontSize: 11, color: '#F59E0B', textAlign: isRTL ? 'right' : 'left' }}>
+                          {syncNoticeByPlatform[pl.id]}
+                        </Text>
+                      )}
+                    </View>
                   ) : (
                     pages.map((pg) => {
                       const displayTitle =
