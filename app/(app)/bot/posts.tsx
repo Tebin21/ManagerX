@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   ScrollView,
@@ -7,6 +7,8 @@ import {
   StyleSheet,
   Modal,
   Image,
+  ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -21,6 +23,7 @@ import { useResponsive } from '@/hooks/useResponsive';
 import { useLanguageStore } from '@/store/languageStore';
 import { useBotStore } from '@/store/botStore';
 import type { BotPlatform, BotPostStatus } from '@/lib/bot/types';
+import { fetchActivePagesPosts, MetaOverviewPost } from '@/lib/bot/botSocialClient';
 import { MODAL_SUPPORTED_ORIENTATIONS } from '@/constants/theme';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 import { fmtIQD } from '@/utils/formatters';
@@ -39,6 +42,23 @@ const PLATFORM_COLORS: Record<BotPlatform, string> = {
   youtube: '#EF4444',
 };
 
+interface CombinedPostItem {
+  id: string;
+  source: 'live' | 'local';
+  platform: BotPlatform;
+  status: BotPostStatus;
+  pageId?: string;
+  pageName?: string;
+  pageAvatar?: string;
+  caption: string;
+  mediaUrl?: string;
+  permalink?: string;
+  likes: number;
+  comments: number;
+  views: number;
+  createdAt: string;
+}
+
 export default function BotPostsScreen() {
   const router = useRouter();
   const { colors, isDark } = useAppTheme();
@@ -47,22 +67,148 @@ export default function BotPostsScreen() {
   const lang = useLanguageStore((s) => s.language);
   const isKu = lang === 'ku';
 
-  const { posts, deletePost } = useBotStore();
+  const { posts, connections, deletePost } = useBotStore();
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | BotPostStatus>('all');
   const [statusPickerOpen, setStatusPickerOpen] = useState(false);
   const [platformFilter, setPlatformFilter] = useState<'all' | BotPlatform>('all');
+  const [selectedPageId, setSelectedPageId] = useState<string>('all');
+  const [livePosts, setLivePosts] = useState<MetaOverviewPost[]>([]);
+  const [loadingLive, setLoadingLive] = useState(false);
+
+  const activeIgPages = useMemo(
+    () => (connections?.instagram?.pages || []).filter((p) => p.active && p.igAccount?.id),
+    [connections?.instagram?.pages],
+  );
+
+  const activeFbPages = useMemo(
+    () => (connections?.facebook?.pages || []).filter((p) => p.active),
+    [connections?.facebook?.pages],
+  );
+
+  const activePageChips = useMemo(() => {
+    const map = new Map<string, { id: string; label: string; platform: 'instagram' | 'facebook'; avatar?: string }>();
+    if (platformFilter === 'all' || platformFilter === 'instagram' || platformFilter === 'facebook_instagram') {
+      for (const pg of activeIgPages) {
+        const key = `ig_${pg.id}`;
+        map.set(key, {
+          id: pg.id,
+          label: pg.igAccount?.username ? `@${pg.igAccount.username}` : pg.name,
+          platform: 'instagram',
+          avatar: pg.igAccount?.profilePictureUrl || pg.pictureUrl,
+        });
+      }
+    }
+    if (platformFilter === 'all' || platformFilter === 'facebook' || platformFilter === 'facebook_instagram') {
+      for (const pg of activeFbPages) {
+        const key = `fb_${pg.id}`;
+        map.set(key, {
+          id: pg.id,
+          label: pg.name,
+          platform: 'facebook',
+          avatar: pg.pictureUrl,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [activeIgPages, activeFbPages, platformFilter]);
+
+  const loadLivePosts = useCallback(async () => {
+    if (activeIgPages.length === 0 && activeFbPages.length === 0) {
+      setLivePosts([]);
+      return;
+    }
+    setLoadingLive(true);
+    try {
+      const results: MetaOverviewPost[] = [];
+      if (activeIgPages.length > 0) {
+        const igRes = await fetchActivePagesPosts({ pages: activeIgPages, platform: 'instagram' });
+        if (igRes.ok && igRes.posts) results.push(...igRes.posts);
+      }
+      if (activeFbPages.length > 0) {
+        const fbRes = await fetchActivePagesPosts({ pages: activeFbPages, platform: 'facebook' });
+        if (fbRes.ok && fbRes.posts) results.push(...fbRes.posts);
+      }
+      setLivePosts(results);
+    } finally {
+      setLoadingLive(false);
+    }
+  }, [activeIgPages, activeFbPages]);
+
+  useEffect(() => {
+    loadLivePosts();
+  }, [loadLivePosts]);
+
+  useEffect(() => {
+    if (selectedPageId !== 'all' && !activePageChips.some((c) => c.id === selectedPageId)) {
+      setSelectedPageId('all');
+    }
+  }, [activePageChips, selectedPageId]);
+
+  const combinedPosts = useMemo<CombinedPostItem[]>(() => {
+    const liveMapped: CombinedPostItem[] = livePosts.map((lp) => ({
+      id: `live_${lp.platform}_${lp.id}`,
+      source: 'live',
+      platform: lp.platform,
+      status: 'published',
+      pageId: lp.pageId,
+      pageName: lp.pageName,
+      pageAvatar: lp.pageAvatar,
+      caption: lp.caption,
+      mediaUrl: lp.mediaUrl,
+      permalink: lp.permalink,
+      likes: lp.likes || 0,
+      comments: lp.comments || 0,
+      views: lp.views || 0,
+      createdAt: lp.createdAt,
+    }));
+
+    const localMapped: CombinedPostItem[] = posts.map((p) => ({
+      id: p.id,
+      source: 'local',
+      platform: p.platform,
+      status: p.status,
+      caption: p.caption,
+      mediaUrl: p.mediaUri,
+      likes: p.likes || 0,
+      comments: p.commentsReplied || 0,
+      views: 0,
+      createdAt: p.createdAt,
+    }));
+
+    return [...liveMapped, ...localMapped].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }, [livePosts, posts]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return posts.filter((p) => {
+    return combinedPosts.filter((p) => {
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
-      if (platformFilter !== 'all' && p.platform !== platformFilter) return false;
-      if (q && !`${p.caption} ${p.platform}`.toLowerCase().includes(q)) return false;
+      if (platformFilter !== 'all' && p.platform !== platformFilter) {
+        if (platformFilter === 'facebook_instagram' && (p.platform === 'facebook' || p.platform === 'instagram')) {
+          // match
+        } else {
+          return false;
+        }
+      }
+      if (selectedPageId !== 'all' && p.pageId !== selectedPageId) return false;
+      if (q && !`${p.caption} ${p.platform} ${p.pageName || ''}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [posts, search, statusFilter, platformFilter]);
+  }, [combinedPosts, search, statusFilter, platformFilter, selectedPageId]);
+
+  const summary = useMemo(() => {
+    return filtered.reduce(
+      (acc, p) => {
+        acc.posts += 1;
+        acc.likes += p.likes;
+        acc.comments += p.comments;
+        acc.views += p.views;
+        return acc;
+      },
+      { posts: 0, likes: 0, comments: 0, views: 0 },
+    );
+  }, [filtered]);
 
   const statusLabel = (st: BotPostStatus) => {
     if (st === 'published') return isKu ? 'بڵاوکراوەتەوە' : 'Published';
@@ -76,6 +222,29 @@ export default function BotPostsScreen() {
         title={isKu ? 'بینینی پۆستەکان' : 'Bot Posts'}
         showBack
         onBack={() => router.back()}
+        rightAction={
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              loadLivePosts();
+            }}
+            disabled={loadingLive}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              backgroundColor: 'rgba(255,255,255,0.18)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {loadingLive ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Ionicons name="refresh" size={20} color="#FFFFFF" />
+            )}
+          </TouchableOpacity>
+        }
       />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}>
@@ -145,12 +314,11 @@ export default function BotPostsScreen() {
               },
             ]}
           >
-            <Ionicons name="search" size={18} color={colors.gray400} />
+            <Ionicons name="search" size={17} color={colors.gray400} />
             <TextInput
-              autoFocus
               value={search}
               onChangeText={setSearch}
-              placeholder={isKu ? 'گەڕان لە پۆستەکان...' : 'Search posts...'}
+              placeholder={isKu ? 'گەڕان بە پۆست یان پەیجدا...' : 'Search posts or pages...'}
               placeholderTextColor={colors.gray400}
               style={[styles.searchInput, { color: colors.black, textAlign }]}
             />
@@ -195,11 +363,97 @@ export default function BotPostsScreen() {
           })}
         </View>
 
-        {filtered.length === 0 ? (
+        {/* Active Pages Filter Bar (Separates posts per selected active Page!) */}
+        {activePageChips.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.pageChipsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setSelectedPageId('all');
+              }}
+              style={[
+                styles.pageChip,
+                {
+                  backgroundColor: selectedPageId === 'all' ? colors.primary : isDark ? '#1E293B' : '#FFFFFF',
+                  borderColor: selectedPageId === 'all' ? colors.primary : isDark ? '#334155' : '#E2E8F0',
+                },
+              ]}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: selectedPageId === 'all' ? '#0F172A' : colors.black }}>
+                {isKu ? `هەموو پەیجە چالاکەکان (${activePageChips.length})` : `All Active (${activePageChips.length})`}
+              </Text>
+            </TouchableOpacity>
+
+            {activePageChips.map((chip) => {
+              const active = selectedPageId === chip.id;
+              return (
+                <TouchableOpacity
+                  key={`${chip.platform}_${chip.id}`}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setSelectedPageId(chip.id);
+                  }}
+                  style={[
+                    styles.pageChip,
+                    {
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                      backgroundColor: active ? colors.primary : isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: active ? colors.primary : isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                >
+                  {chip.avatar ? (
+                    <Image source={{ uri: chip.avatar }} style={styles.chipAvatar} />
+                  ) : null}
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
+                    {chip.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
+
+        {/* Selected Page / Filter Summary Strip */}
+        {(filtered.length > 0 || loadingLive) && (
+          <PremiumCard style={styles.summaryCard}>
+            <View style={[styles.summaryStrip, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={styles.metricCell}>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: colors.black }}>{summary.posts.toLocaleString('en-US')}</Text>
+                <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'پۆست' : 'Posts'}</Text>
+              </View>
+              <View style={styles.metricCell}>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: '#E1306C' }}>{summary.likes.toLocaleString('en-US')}</Text>
+                <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'لایک' : 'Likes'}</Text>
+              </View>
+              <View style={styles.metricCell}>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: '#10B981' }}>{summary.comments.toLocaleString('en-US')}</Text>
+                <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'کۆمێنت' : 'Comments'}</Text>
+              </View>
+              <View style={styles.metricCell}>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: '#3B82F6' }}>{summary.views.toLocaleString('en-US')}</Text>
+                <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'ڤیو' : 'Views'}</Text>
+              </View>
+            </View>
+          </PremiumCard>
+        )}
+
+        {loadingLive && filtered.length === 0 ? (
+          <PremiumCard style={styles.emptyCard}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[{ fontSize: 13.5, fontWeight: '600', color: colors.gray500, marginTop: 10 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+              {isKu ? 'خەریکی هێنانی پۆستەکانم...' : 'Loading posts from active pages...'}
+            </Text>
+          </PremiumCard>
+        ) : filtered.length === 0 ? (
           <PremiumCard style={styles.emptyCard}>
             <Ionicons name="albums-outline" size={38} color={colors.gray400} />
             <Text style={[{ fontSize: 14.5, fontWeight: '700', color: colors.gray500, marginTop: 10 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-              {isKu ? 'هێشتا هیچ پۆستێکی بۆت نییە' : 'No bot posts yet'}
+              {isKu ? 'هیچ پۆستێک نەدۆزرایەوە' : 'No posts found'}
             </Text>
             <TouchableOpacity
               onPress={() => router.push('/(app)/bot/ai-assistant' as never)}
@@ -216,41 +470,58 @@ export default function BotPostsScreen() {
             return (
               <PremiumCard key={p.id} style={styles.itemCard}>
                 <View style={[styles.itemTop, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                  <View style={[styles.platformBadge, { backgroundColor: `${PLATFORM_COLORS[p.platform]}20` }]}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: PLATFORM_COLORS[p.platform] }}>
-                      {p.platform === 'facebook_instagram' ? 'FB & IG' : p.platform.toUpperCase()}
-                    </Text>
+                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    {p.pageAvatar ? (
+                      <Image source={{ uri: p.pageAvatar }} style={styles.postPageAvatar} />
+                    ) : null}
+                    <View style={[styles.platformBadge, { backgroundColor: `${PLATFORM_COLORS[p.platform]}20` }]}>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: PLATFORM_COLORS[p.platform] }}>
+                        {p.pageName || (p.platform === 'facebook_instagram' ? 'FB & IG' : p.platform.toUpperCase())}
+                      </Text>
+                    </View>
                   </View>
+
                   <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
                     <View style={[styles.statusBadge, { backgroundColor: `${stColor}20` }]}>
                       <Text style={{ fontSize: 11, fontWeight: '700', color: stColor }}>{statusLabel(p.status)}</Text>
                     </View>
-                    <TouchableOpacity onPress={() => deletePost(p.id)}>
-                      <Ionicons name="trash-outline" size={17} color="#EF4444" />
-                    </TouchableOpacity>
+                    {p.permalink ? (
+                      <TouchableOpacity onPress={() => Linking.openURL(p.permalink!).catch(() => {})}>
+                        <Ionicons name="open-outline" size={17} color={colors.primary} />
+                      </TouchableOpacity>
+                    ) : null}
+                    {p.source === 'local' ? (
+                      <TouchableOpacity onPress={() => deletePost(p.id)}>
+                        <Ionicons name="trash-outline" size={17} color="#EF4444" />
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
                 </View>
 
-                {p.mediaUri ? (
-                  <Image source={{ uri: p.mediaUri }} style={styles.postThumb} resizeMode="cover" />
+                {p.mediaUrl ? (
+                  <Image source={{ uri: p.mediaUrl }} style={styles.postThumb} resizeMode="cover" />
                 ) : null}
 
-                <Text style={[{ fontSize: 13, color: colors.black, marginTop: 8, textAlign, lineHeight: 19 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                  {p.caption}
-                </Text>
+                {!!p.caption && (
+                  <Text style={[{ fontSize: 13, color: colors.black, marginTop: 8, textAlign, lineHeight: 19 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                    {p.caption}
+                  </Text>
+                )}
 
                 <View style={[styles.metricsStrip, { flexDirection: isRTL ? 'row-reverse' : 'row', borderTopColor: isDark ? '#334155' : '#E2E8F0' }]}>
                   <View style={styles.metricCell}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(p.commentsReplied)}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#E1306C' }}>{fmtIQD(p.likes)}</Text>
+                    <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'لایک' : 'Likes'}</Text>
+                  </View>
+                  <View style={styles.metricCell}>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#10B981' }}>{fmtIQD(p.comments)}</Text>
                     <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'کۆمێنت' : 'Comments'}</Text>
                   </View>
                   <View style={styles.metricCell}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(p.messagesReplied)}</Text>
-                    <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'نامە' : 'DMs'}</Text>
-                  </View>
-                  <View style={styles.metricCell}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(p.likes)}</Text>
-                    <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'لایک' : 'Likes'}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#3B82F6' }}>
+                      {p.views > 0 ? fmtIQD(p.views) : '—'}
+                    </Text>
+                    <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'ڤیو' : 'Views'}</Text>
                   </View>
                 </View>
               </PremiumCard>
@@ -323,13 +594,19 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 14 },
   platformIconsRow: { gap: 8, alignItems: 'center' },
   platformSquareBtn: { flex: 1, height: 46, borderRadius: 14, borderWidth: 1.3, alignItems: 'center', justifyContent: 'center' },
+  pageChipsRow: { gap: 8, paddingVertical: 2 },
+  pageChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, alignItems: 'center', gap: 6 },
+  chipAvatar: { width: 18, height: 18, borderRadius: 9 },
+  summaryCard: { padding: 12 },
+  summaryStrip: { justifyContent: 'space-between', alignItems: 'center' },
   emptyCard: { padding: 34, alignItems: 'center', justifyContent: 'center' },
   createBtn: { marginTop: 14, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12 },
   itemCard: { padding: 14 },
-  itemTop: { justifyContent: 'space-between', alignItems: 'center' },
+  itemTop: { justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  postPageAvatar: { width: 24, height: 24, borderRadius: 12 },
   platformBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  postThumb: { width: '100%', height: 150, borderRadius: 12, marginTop: 10 },
+  postThumb: { width: '100%', height: 180, borderRadius: 12, marginTop: 10 },
   metricsStrip: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, justifyContent: 'space-between' },
   metricCell: { flex: 1, alignItems: 'center' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 18 },

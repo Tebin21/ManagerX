@@ -99,13 +99,45 @@ export async function publishToSocialApi(input: {
 
 export interface MetaOverviewPost {
   id: string;
+  pageId?: string;
+  pageName?: string;
+  pageAvatar?: string;
   caption: string;
   mediaUrl?: string;
+  mediaType?: 'image' | 'video' | 'text';
   permalink?: string;
   likes: number;
   comments: number;
+  views?: number;
   createdAt: string;
   platform: 'instagram' | 'facebook';
+}
+
+export async function fetchActivePagesPosts(input: {
+  pages: Array<{
+    id: string;
+    name: string;
+    pictureUrl?: string;
+    accessToken?: string;
+    igAccount?: {
+      id: string;
+      username?: string;
+      name?: string;
+      profilePictureUrl?: string;
+    };
+  }>;
+  platform: 'instagram' | 'facebook';
+}): Promise<{ ok: boolean; posts?: MetaOverviewPost[]; error?: string }> {
+  try {
+    const res = await fetch(`${BOT_API_BASE}/api/bot/meta/posts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    return await res.json();
+  } catch (e: unknown) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Network error' };
+  }
 }
 
 export async function fetchMetaOverview(input: {
