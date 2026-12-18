@@ -1728,7 +1728,7 @@ export default function BotAiAssistantScreen() {
                           onPress={() =>
                             handleDraftReplyWithAi(
                               c.id,
-                              `Write a friendly, short customer reply in the customer's language to this ${c.platform} comment on "${c.postCaption || ''}": "${c.text}"`,
+                              `Write a tailored, friendly, short reply as the official page in the customer's language to this ${c.platform} comment on post "${c.postCaption || ''}": "${c.text}". If it is praise/emojis, thank them warmly. If it asks any question (price, how-to, details, download, location, etc.), answer briefly based on the post AND end with "بۆ زانیاری زیاتر نامە بنێرە 📩" (if Kurdish), "للمزيد من المعلومات راسلنا على الخاص 📩" (if Arabic), or "Send us a DM for more details 📩" (if English).`,
                             )
                           }
                           disabled={draftingId === c.id}

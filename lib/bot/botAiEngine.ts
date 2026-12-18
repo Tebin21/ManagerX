@@ -492,10 +492,16 @@ export async function generateBatchRepliesAsync(params: {
   }));
 
   const prompt = `You are replying as the official store/page (${params.businessName || 'Froshiar Store'}).
-Write a warm, natural, short reply for EACH ${params.kind === 'comments' ? 'comment' : 'DM'} below.
-- Match the sender's language (if emoji-only or unclear, use ${defaultLang}).
-- Keep replies concise (1 short sentence + optional friendly emoji).
-- Return ONLY a valid JSON object mapping each "id" to its reply string: {"<id>": "<reply>"}.
+Read EACH ${params.kind === 'comments' ? 'comment' : 'DM'} and its postCaption carefully and write a tailored, natural, short reply for EACH item.
+Rules:
+1. Match the sender's exact language (Kurdish Sorani, Arabic, or English). If emoji-only or unclear (or Kurdish written in Latin like "Ak bzhin" / "bzhin" / "shaza"), use ${defaultLang}.
+2. If the ${params.kind === 'comments' ? 'comment' : 'DM'} is praise, a compliment, or emojis (e.g. "🔥", "👏", "بژین", "شازە", "Ak bzhin"), reply with a warm, specific thank-you matching the vibe (1 short sentence + optional emoji).
+3. If the ${params.kind === 'comments' ? 'comment' : 'DM'} asks ANY question or asks about price, details, ordering, download, availability, or location (e.g. "?", "؟", "چەندە", "نرخ", "چۆن", "کوا", "بۆچی", "price", "how", "where", "بكم", "كيف"), give a brief helpful answer based on postCaption AND clearly end the reply with:
+   - Kurdish Sorani: "بۆ زانیاری زیاتر نامە بنێرە 📩"
+   - Arabic: "للمزيد من المعلومات راسلنا على الخاص 📩"
+   - English: "Send us a DM for more details 📩"
+4. Keep replies concise (1-2 short sentences) and do not repeat the exact same generic reply across different questions.
+5. Return ONLY a valid JSON object mapping each "id" to its reply string: {"<id>": "<reply>"}.
 
 Items:
 ${JSON.stringify(compactItems)}`;
