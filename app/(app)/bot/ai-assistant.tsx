@@ -319,6 +319,40 @@ export default function BotAiAssistantScreen() {
     persistCurrentSession(nextHistory);
 
     try {
+      let liveInboxContext: string | undefined;
+      const lower = displayText.toLowerCase();
+      const needsLiveInbox =
+        /کۆمێنت|جواب|وەڵام|نامە|مەسج|پەیج|comment|reply|dm|message|inbox|unreplied|تعليق|رسالة|رد/.test(
+          lower,
+        ) && (activeIgPages.length > 0 || activeFbPages.length > 0);
+
+      if (needsLiveInbox) {
+        try {
+          const [fetchedComments, fetchedDms] = await Promise.all([
+            fetchLiveCommentsForActivePages({ igPages: activeIgPages, fbPages: activeFbPages }),
+            fetchLiveConversationsForActivePages({ igPages: activeIgPages, fbPages: activeFbPages }),
+          ]);
+          setLiveComments(fetchedComments);
+          setLiveDms(fetchedDms);
+          const unrepliedC = fetchedComments.filter((c) => !c.isReplied);
+          const unrepliedD = fetchedDms.filter((d) => d.isUnreplied);
+          const cLines = unrepliedC
+            .slice(0, 15)
+            .map((c, i) => `${i + 1}. [${c.pageName}] @${c.username}: "${c.text}"`)
+            .join('\n');
+          const dLines = unrepliedD
+            .slice(0, 10)
+            .map((d, i) => `${i + 1}. [${d.pageName}] ${d.participantName}: "${d.lastMessage}"`)
+            .join('\n');
+          liveInboxContext = [
+            `Total comments fetched: ${fetchedComments.length}, Unreplied comments: ${unrepliedC.length}`,
+            cLines ? `Unreplied Comments:\n${cLines}` : 'No unreplied comments found.',
+            `Total DMs fetched: ${fetchedDms.length}, Unreplied DMs: ${unrepliedD.length}`,
+            dLines ? `Unreplied DMs:\n${dLines}` : 'No unreplied DMs found.',
+          ].join('\n\n');
+        } catch {}
+      }
+
       const turn = await chatWithBotAiAsync({
         history: nextHistory,
         lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
@@ -328,6 +362,7 @@ export default function BotAiAssistantScreen() {
         userEmail: user?.email || '',
         connectedPages: activePageNames,
         businessName: businessName || undefined,
+        liveInboxContext,
       });
 
       const hasErr = Boolean(turn.hasError || turn.source === 'local');
@@ -1070,33 +1105,56 @@ export default function BotAiAssistantScreen() {
                       </Text>
                     </View>
 
-                    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, marginTop: 12 }}>
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        onPress={() => handleExecuteBotAction(action, 'published')}
-                        style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.primary }]}
-                      >
-                        <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                          <Ionicons name="paper-plane" size={16} color={onPrimaryText} />
-                          <Text style={[styles.primaryBtnText, { color: onPrimaryText }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                            {isKu ? 'پۆستکردن ئێستا' : 'Post Now'}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
+                    {action.type === 'reply_unreplied_comments' || action.type === 'reply_unreplied_dms' ? (
+                      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, marginTop: 12 }}>
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => {
+                            const targetTab = action.type === 'reply_unreplied_dms' ? 'dms' : 'comments';
+                            setInboxOpen(targetTab);
+                            setOnlyUnreplied(true);
+                          }}
+                          style={[styles.primaryBtn, { flex: 1, backgroundColor: '#9333EA' }]}
+                        >
+                          <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                            <Ionicons name="sparkles" size={16} color="#FFFFFF" />
+                            <Text style={[styles.primaryBtnText, { color: '#FFFFFF' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                              {action.type === 'reply_unreplied_dms'
+                                ? isKu ? 'وەڵامدانەوەی نامەکان بە ناوی پەیج' : 'Reply DMs as Page'
+                                : isKu ? 'وەڵامدانەوەی کۆمێنتەکان بە ناوی پەیج' : 'Reply Comments as Page'}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      </View>
+                    ) : (
+                      <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, marginTop: 12 }}>
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => handleExecuteBotAction(action, 'published')}
+                          style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.primary }]}
+                        >
+                          <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                            <Ionicons name="paper-plane" size={16} color={onPrimaryText} />
+                            <Text style={[styles.primaryBtnText, { color: onPrimaryText }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                              {isKu ? 'پۆستکردن ئێستا' : 'Post Now'}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
 
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        onPress={() => handleExecuteBotAction(action, 'scheduled')}
-                        style={[styles.secondaryBtn, { flex: 1, borderColor: colors.primary }]}
-                      >
-                        <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                          <Ionicons name="time-outline" size={16} color={colors.primary} />
-                          <Text style={[styles.secondaryBtnText, { color: colors.primary }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                            {isKu ? 'خشتەی کات' : 'Schedule'}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    </View>
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => handleExecuteBotAction(action, 'scheduled')}
+                          style={[styles.secondaryBtn, { flex: 1, borderColor: colors.primary }]}
+                        >
+                          <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                            <Ionicons name="time-outline" size={16} color={colors.primary} />
+                            <Text style={[styles.secondaryBtnText, { color: colors.primary }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                              {isKu ? 'خشتەی کات' : 'Schedule'}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                 )}
               </View>

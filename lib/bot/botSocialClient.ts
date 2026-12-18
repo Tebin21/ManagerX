@@ -502,7 +502,7 @@ export async function fetchLiveCommentsForActivePages(input: {
       if (!tok || !pg.igAccount?.id) return;
       try {
         const res = await fetch(
-          `https://graph.facebook.com/v20.0/${pg.igAccount.id}/media?fields=id,caption,comments.limit(10){id,text,username,timestamp,replies.limit(3){id,username}}&limit=8&access_token=${encodeURIComponent(tok)}`,
+          `https://graph.facebook.com/v20.0/${pg.igAccount.id}/media?fields=id,caption,comments.limit(20){id,text,username,timestamp,replies.limit(5){id,username}}&limit=15&access_token=${encodeURIComponent(tok)}`,
         );
         const json = (await res.json()) as {
           data?: Array<{
@@ -548,7 +548,7 @@ export async function fetchLiveCommentsForActivePages(input: {
       if (!tok) return;
       try {
         const res = await fetch(
-          `https://graph.facebook.com/v20.0/${pg.id}/published_posts?fields=id,message,comments.limit(10){id,message,from,created_time,comment_count}&limit=8&access_token=${encodeURIComponent(tok)}`,
+          `https://graph.facebook.com/v20.0/${pg.id}/published_posts?fields=id,message,comments.limit(20){id,message,from,created_time,comment_count}&limit=15&access_token=${encodeURIComponent(tok)}`,
         );
         const json = (await res.json()) as {
           data?: Array<{

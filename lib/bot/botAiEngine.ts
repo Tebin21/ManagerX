@@ -3,7 +3,7 @@ import { getFirebaseFirestore, doc, runTransaction } from '@/lib/firebase';
 import type { BotPlatform } from './types';
 
 export interface BotAiAction {
-  type: 'publish_post' | 'auto_reply_setup';
+  type: 'publish_post' | 'auto_reply_setup' | 'reply_unreplied_comments' | 'reply_unreplied_dms';
   platform: BotPlatform;
   caption: string;
   mediaType: 'image' | 'video' | 'text';
@@ -173,8 +173,11 @@ function sanitizeBotAction(raw: any, lang: 'ku' | 'ar' | 'en'): BotAiAction | nu
       ? raw.mediaType
       : 'image';
 
+  const validTypes = ['publish_post', 'auto_reply_setup', 'reply_unreplied_comments', 'reply_unreplied_dms'];
+  const actionType = validTypes.includes(raw.type) ? raw.type : 'publish_post';
+
   return {
-    type: raw.type === 'auto_reply_setup' ? 'auto_reply_setup' : 'publish_post',
+    type: actionType,
     platform,
     caption:
       typeof raw.caption === 'string' && raw.caption.trim()
@@ -217,6 +220,7 @@ export async function chatWithBotAiAsync(params: {
   userEmail?: string;
   connectedPages?: string[];
   businessName?: string;
+  liveInboxContext?: string;
 }): Promise<BotChatTurnResult> {
   const errorFallback: BotChatTurnResult = {
     reply: '',
@@ -248,12 +252,16 @@ export async function chatWithBotAiAsync(params: {
       ? `Active Connected Pages/Accounts: ${params.connectedPages.join(', ')}.`
       : 'No active pages connected yet.';
   const bizInfo = params.businessName ? `Business Name: ${params.businessName}.` : '';
+  const inboxInfo = params.liveInboxContext ? `\nLive Real-Time Inbox Data:\n${params.liveInboxContext}\n` : '';
 
   const systemInstruction = `You are Froshiar Bot AI, an intelligent MCP-inspired social media automation assistant inside Froshiar (Iraq & Kurdistan).
 ${bizInfo}
 ${connectedInfo}
+${inboxInfo}
 Capabilities:
 - Auto-reply to customer comments & DMs (messages) across Instagram, Facebook, TikTok, and YouTube.
+- If the user asks about comments or unreplied comments/DMs, use the Live Real-Time Inbox Data above to list exact counts, usernames, and comment text accurately!
+- If the user asks you to reply to all unreplied comments as the page ("وەڵام بدەرەوە بە ناوی پەیج"), set action.type = "reply_unreplied_comments" (or "reply_unreplied_dms" for DMs) so the user gets a 1-tap button to send all replies directly as the Page!
 - Write high-converting captions, hashtags, comment replies, and DM sales replies tailored to the user's connected pages.
 - Create & publish/schedule image, video, or text posts with persuasive captions.
 - Language auto-detection: detect the language of the user's latest message (text or voice: Kurdish Sorani, Arabic, or English) and reply in that exact same language (default to ${defaultLangName}).
@@ -265,7 +273,7 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
   "reply": string,
   "choices": array of 0-4 short clickable strings,
   "action": null OR {
-    "type": "publish_post" | "auto_reply_setup",
+    "type": "publish_post" | "auto_reply_setup" | "reply_unreplied_comments" | "reply_unreplied_dms",
     "platform": "instagram" | "facebook" | "facebook_instagram" | "tiktok" | "youtube",
     "caption": string (ready-to-post caption in user's language),
     "mediaType": "image" | "video" | "text",
