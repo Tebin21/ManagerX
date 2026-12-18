@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getBotOAuthConfig } from '@/lib/botOAuthServer';
 
 interface OverviewReq {
   userAccessToken?: string;
@@ -111,6 +112,64 @@ export async function POST(req: NextRequest) {
       }
     } catch {}
 
+    // Step 4: Inspect granular_scopes via debug_token (catches Page IDs & IG IDs selected in Facebook Login for Business)
+    const directIgAccounts: Array<NonNullable<RawMetaPage['instagram_business_account']>> = [];
+    try {
+      const cfg = await getBotOAuthConfig();
+      if (cfg.metaAppId && cfg.metaAppSecret) {
+        const dbgRes = await fetch(
+          `https://graph.facebook.com/v20.0/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(`${cfg.metaAppId}|${cfg.metaAppSecret}`)}`,
+        );
+        const dbgJson = (await dbgRes.json()) as {
+          data?: {
+            granular_scopes?: Array<{ scope?: string; target_ids?: string[] }>;
+          };
+        };
+        const scopes = dbgJson.data?.granular_scopes || [];
+        const pageIds = new Set<string>();
+        const igIds = new Set<string>();
+        for (const gs of scopes) {
+          const ids = gs.target_ids || [];
+          if (gs.scope?.startsWith('instagram_')) {
+            ids.forEach((id) => igIds.add(id));
+          } else if (gs.scope?.startsWith('pages_')) {
+            ids.forEach((id) => pageIds.add(id));
+          }
+        }
+
+        const existingPageIds = new Set(rawPages.map((p) => p.id));
+        for (const pid of pageIds) {
+          if (existingPageIds.has(pid)) continue;
+          try {
+            const pRes = await fetch(
+              `https://graph.facebook.com/v20.0/${pid}?fields=id,name,picture{url},access_token,instagram_business_account{id,username,name,profile_picture_url,followers_count,media_count}&access_token=${encodeURIComponent(token)}`,
+            );
+            const pData = (await pRes.json()) as RawMetaPage & { error?: { message?: string } };
+            if (pData.id) {
+              existingPageIds.add(pData.id);
+              rawPages.push(pData);
+            }
+          } catch {}
+        }
+
+        for (const igId of igIds) {
+          try {
+            const igRes = await fetch(
+              `https://graph.facebook.com/v20.0/${igId}?fields=id,username,name,profile_picture_url,followers_count,media_count&access_token=${encodeURIComponent(token)}`,
+            );
+            const igData = (await igRes.json()) as NonNullable<RawMetaPage['instagram_business_account']> & {
+              error?: { message?: string };
+            };
+            if (igData.id) {
+              directIgAccounts.push(igData);
+            } else if (igData.error?.message && !apiError) {
+              apiError = igData.error.message;
+            }
+          } catch {}
+        }
+      }
+    } catch {}
+
     const mappedPages = await Promise.all(
       rawPages.map(async (p, idx) => {
         let ig = p.instagram_business_account;
@@ -151,6 +210,29 @@ export async function POST(req: NextRequest) {
         };
       }),
     );
+
+    // Add any direct IG accounts found via granular_scopes that weren't already attached to a Page
+    const attachedIgIds = new Set(mappedPages.map((p) => p.igAccount?.id).filter(Boolean));
+    for (const ig of directIgAccounts) {
+      if (!attachedIgIds.has(ig.id)) {
+        mappedPages.push({
+          id: ig.id,
+          name: ig.name || (ig.username ? `@${ig.username}` : 'Instagram Account'),
+          pictureUrl: ig.profile_picture_url,
+          accessToken: token,
+          followersCount: ig.followers_count,
+          active: mappedPages.length === 0,
+          igAccount: {
+            id: ig.id,
+            username: ig.username,
+            name: ig.name,
+            profilePictureUrl: ig.profile_picture_url,
+            followersCount: ig.followers_count,
+            mediaCount: ig.media_count,
+          },
+        });
+      }
+    }
 
     // Strict separation: Instagram tab only returns pages that have an Instagram Business account
     const pages =

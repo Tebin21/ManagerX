@@ -132,7 +132,14 @@ export default function BotAccountsScreen() {
           if (res.pages.length === 0 && res.notice) {
             Alert.alert(isKu ? 'زانیاری Meta API' : 'Meta API Notice', res.notice);
           }
+        } else {
+          const errMsg = res.error || res.notice || 'Meta overview request failed';
+          setSyncNoticeByPlatform((prev) => ({ ...prev, [platform]: errMsg }));
+          Alert.alert(isKu ? 'هەڵە' : 'Error', errMsg);
         }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Network error';
+        setSyncNoticeByPlatform((prev) => ({ ...prev, [platform]: msg }));
       } finally {
         setSyncingPlatform(null);
       }
