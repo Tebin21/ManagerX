@@ -445,12 +445,6 @@ export default function BotPostsScreen() {
                 <Text style={{ fontSize: 15, fontWeight: '800', color: '#10B981' }}>{summary.comments.toLocaleString('en-US')}</Text>
                 <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'کۆمێنت' : 'Comments'}</Text>
               </View>
-              <View style={styles.metricCell}>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#3B82F6' }}>
-                  {summary.views > 0 ? summary.views.toLocaleString('en-US') : '—'}
-                </Text>
-                <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'ڤیو' : 'Views'}</Text>
-              </View>
             </View>
           </PremiumCard>
         )}
@@ -527,19 +521,13 @@ export default function BotPostsScreen() {
                   ) : null}
                 </View>
 
-                {/* Bottom Overlay with Likes, Comments, Views */}
+                {/* Bottom Overlay with Likes & Comments */}
                 <View style={styles.tileOverlay}>
                   <View style={styles.tileStatRow}>
                     <Ionicons name="heart" size={10} color="#FB7185" />
                     <Text style={styles.tileStatText}>{fmtIQD(p.likes)}</Text>
                     <Ionicons name="chatbubble" size={10} color="#34D399" style={{ marginLeft: 4 }} />
                     <Text style={styles.tileStatText}>{fmtIQD(p.comments)}</Text>
-                    {p.views > 0 && (
-                      <>
-                        <Ionicons name="eye" size={10} color="#60A5FA" style={{ marginLeft: 4 }} />
-                        <Text style={styles.tileStatText}>{fmtIQD(p.views)}</Text>
-                      </>
-                    )}
                   </View>
                 </View>
               </TouchableOpacity>
@@ -587,12 +575,6 @@ export default function BotPostsScreen() {
                   <View style={styles.metricCell}>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#10B981' }}>{fmtIQD(selectedPost.comments)}</Text>
                     <Text style={{ fontSize: 11, color: colors.gray500 }}>{isKu ? 'کۆمێنت' : 'Comments'}</Text>
-                  </View>
-                  <View style={styles.metricCell}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#3B82F6' }}>
-                      {selectedPost.views > 0 ? fmtIQD(selectedPost.views) : '—'}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: colors.gray500 }}>{isKu ? 'ڤیو' : 'Views'}</Text>
                   </View>
                 </View>
 
