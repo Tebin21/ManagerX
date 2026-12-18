@@ -55,22 +55,36 @@ export async function POST(req: NextRequest) {
     if (Array.isArray(richJson.data)) {
       rawPages = richJson.data;
     } else {
-      // Fallback to minimal fields if extra scopes aren't approved yet
-      const basicRes = await fetch(
-        `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,picture{url},access_token&limit=50&access_token=${encodeURIComponent(token)}`,
+      // Step 2: try IG fields without fan_count/followers_count
+      const igOnlyRes = await fetch(
+        `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,picture{url},access_token,instagram_business_account{id,username,name,profile_picture_url}&limit=50&access_token=${encodeURIComponent(token)}`,
       );
-      const basicJson = (await basicRes.json()) as {
+      const igOnlyJson = (await igOnlyRes.json()) as {
         data?: RawMetaPage[];
         error?: { message?: string };
       };
-      if (Array.isArray(basicJson.data)) {
-        rawPages = basicJson.data;
+      if (Array.isArray(igOnlyJson.data)) {
+        rawPages = igOnlyJson.data;
+        apiError = richJson.error?.message;
       } else {
-        apiError = basicJson.error?.message || richJson.error?.message;
+        // Step 3: minimal Facebook Pages fields
+        const basicRes = await fetch(
+          `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,picture{url},access_token&limit=50&access_token=${encodeURIComponent(token)}`,
+        );
+        const basicJson = (await basicRes.json()) as {
+          data?: RawMetaPage[];
+          error?: { message?: string };
+        };
+        if (Array.isArray(basicJson.data)) {
+          rawPages = basicJson.data;
+          apiError = igOnlyJson.error?.message || richJson.error?.message;
+        } else {
+          apiError = basicJson.error?.message || igOnlyJson.error?.message || richJson.error?.message;
+        }
       }
     }
 
-    const pages = rawPages.map((p, idx) => ({
+    const mappedPages = rawPages.map((p, idx) => ({
       id: p.id,
       name: p.name,
       pictureUrl: p.picture?.data?.url,
@@ -88,6 +102,12 @@ export async function POST(req: NextRequest) {
           }
         : undefined,
     }));
+
+    // Strict separation: Instagram tab only returns pages that have an Instagram Business account
+    const pages =
+      body.platform === 'instagram'
+        ? mappedPages.filter((p) => Boolean(p.igAccount?.id))
+        : mappedPages;
 
     const targetPage = pages.find((p) => p.active) || pages[0];
     let postsCount = targetPage?.igAccount?.mediaCount || 0;

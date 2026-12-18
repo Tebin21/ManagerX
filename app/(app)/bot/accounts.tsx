@@ -280,7 +280,9 @@ export default function BotAccountsScreen() {
           const isMeta = pl.id === 'instagram' || pl.id === 'facebook';
           const iconColor = pl.id === 'tiktok' ? (isDark ? '#F8FAFC' : '#111827') : pl.color;
           const isManualOpen = manualOpenFor === pl.id;
-          const pages = conn?.pages || [];
+          const pages = (conn?.pages || []).filter((pg) =>
+            pl.id === 'instagram' ? Boolean(pg.igAccount?.id) : true,
+          );
           const stats = conn?.stats;
           const livePosts = livePostsByPlatform[pl.id] || [];
 
@@ -347,7 +349,9 @@ export default function BotAccountsScreen() {
                 <View style={[styles.metaDetailsBox, { borderTopColor: borderCol }]}>
                   <View style={[styles.syncRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                     <Text style={[styles.syncTitle, { color: textPrimary }]}>
-                      {isKu ? `پەیجەکان (${pages.length})` : `Pages (${pages.length})`}
+                      {pl.id === 'instagram'
+                        ? isKu ? `هەژمارەکانی ئینستاگرام (${pages.length})` : `Instagram Accounts (${pages.length})`
+                        : isKu ? `پەیجەکانی فەیسبووک (${pages.length})` : `Facebook Pages (${pages.length})`}
                     </Text>
                     <TouchableOpacity
                       onPress={() => syncMetaAccount(pl.id as 'instagram' | 'facebook')}
@@ -385,53 +389,73 @@ export default function BotAccountsScreen() {
 
                   {/* Pages List with Active/Inactive Switch */}
                   {pages.length === 0 ? (
-                    <Text style={{ fontSize: 12, color: textSecondary, textAlign: isRTL ? 'right' : 'left' }}>
-                      {isKu
-                        ? 'هیچ پەیجێک نەدۆزرایەوە یان پێویستی بە نوێکردنەوە هەیە — پەنجە بنێ بە «نوێکردنەوە».'
-                        : 'No pages loaded yet — tap Sync to fetch your pages.'}
+                    <Text style={{ fontSize: 12, color: textSecondary, textAlign: isRTL ? 'right' : 'left', lineHeight: 18 }}>
+                      {pl.id === 'instagram'
+                        ? isKu
+                          ? 'هیچ هەژمارێکی Instagram Business نەدۆزرایەوە. دڵنیابە لە Meta Dashboard مۆڵەتی instagram_basic چالاکە و ئەکاونتی ئینستاگرامەکەت بەستراوەتەوە بە پەیجێکی فەیسبووکەوە.'
+                          : 'No Instagram Business account found. Ensure instagram_basic is enabled in Meta Dashboard and your IG is linked to a Facebook Page.'
+                        : isKu
+                          ? 'هیچ پەیجێک نەدۆزرایەوە — پەنجە بنێ بە «نوێکردنەوە».'
+                          : 'No pages loaded yet — tap Sync to fetch your pages.'}
                     </Text>
                   ) : (
-                    pages.map((pg) => (
-                      <View
-                        key={pg.id}
-                        style={[
-                          styles.pageRow,
-                          {
-                            borderColor: pg.active ? `${colors.primary}66` : borderCol,
-                            backgroundColor: isDark ? colors.gray200 : '#F8FAFC',
-                            flexDirection: isRTL ? 'row-reverse' : 'row',
-                          },
-                        ]}
-                      >
-                        {pg.pictureUrl ? (
-                          <Image source={{ uri: pg.pictureUrl }} style={styles.pageAvatar} />
-                        ) : (
-                          <View style={[styles.pageAvatar, { backgroundColor: `${colors.primary}20`, alignItems: 'center', justifyContent: 'center' }]}>
-                            <Ionicons name="storefront-outline" size={16} color={colors.primary} />
+                    pages.map((pg) => {
+                      const displayTitle =
+                        pl.id === 'instagram'
+                          ? pg.igAccount?.username
+                            ? `@${pg.igAccount.username}`
+                            : pg.igAccount?.name || pg.name
+                          : pg.name;
+                      const displaySub =
+                        pl.id === 'instagram'
+                          ? `${isKu ? 'پەیجی پەیوەستکراو:' : 'Linked Page:'} ${pg.name}`
+                          : pg.igAccount?.username
+                            ? `IG: @${pg.igAccount.username}`
+                            : isKu
+                              ? 'پەیجی فەیسبووک'
+                              : 'Facebook Page';
+                      const avatarUrl =
+                        pl.id === 'instagram'
+                          ? pg.igAccount?.profilePictureUrl || pg.pictureUrl
+                          : pg.pictureUrl;
+                      return (
+                        <View
+                          key={pg.id}
+                          style={[
+                            styles.pageRow,
+                            {
+                              borderColor: pg.active ? `${colors.primary}66` : borderCol,
+                              backgroundColor: isDark ? colors.gray200 : '#F8FAFC',
+                              flexDirection: isRTL ? 'row-reverse' : 'row',
+                            },
+                          ]}
+                        >
+                          {avatarUrl ? (
+                            <Image source={{ uri: avatarUrl }} style={styles.pageAvatar} />
+                          ) : (
+                            <View style={[styles.pageAvatar, { backgroundColor: `${colors.primary}20`, alignItems: 'center', justifyContent: 'center' }]}>
+                              <Ionicons name={pl.id === 'instagram' ? 'logo-instagram' : 'storefront-outline'} size={16} color={colors.primary} />
+                            </View>
+                          )}
+                          <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
+                            <Text style={[styles.pageName, { color: textPrimary }]} numberOfLines={1}>
+                              {displayTitle}
+                            </Text>
+                            <Text style={[styles.pageMeta, { color: textSecondary }]} numberOfLines={1}>
+                              {displaySub}
+                            </Text>
                           </View>
-                        )}
-                        <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
-                          <Text style={[styles.pageName, { color: textPrimary }]} numberOfLines={1}>
-                            {pg.name}
-                          </Text>
-                          <Text style={[styles.pageMeta, { color: textSecondary }]} numberOfLines={1}>
-                            {pg.igAccount?.username
-                              ? `IG: @${pg.igAccount.username}`
-                              : isKu
-                                ? 'ئینیستاگرامی پێوە نەبەستراوە'
-                                : 'No linked IG Business'}
-                          </Text>
+                          <Switch
+                            value={pg.active}
+                            onValueChange={() => {
+                              Haptics.selectionAsync().catch(() => {});
+                              toggleMetaPageActive(pl.id, pg.id);
+                            }}
+                            trackColor={{ false: '#64748B', true: colors.primary }}
+                          />
                         </View>
-                        <Switch
-                          value={pg.active}
-                          onValueChange={() => {
-                            Haptics.selectionAsync().catch(() => {});
-                            toggleMetaPageActive(pl.id, pg.id);
-                          }}
-                          trackColor={{ false: '#64748B', true: colors.primary }}
-                        />
-                      </View>
-                    ))
+                      );
+                    })
                   )}
 
                   {/* Recent Live Posts Preview */}
