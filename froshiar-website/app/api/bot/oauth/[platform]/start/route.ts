@@ -32,8 +32,8 @@ export async function GET(
     }
     const scope =
       typedPlatform === 'instagram'
-        ? 'pages_show_list,public_profile'
-        : 'pages_show_list,public_profile';
+        ? 'instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_messages,pages_show_list,pages_read_engagement,public_profile'
+        : 'pages_show_list,pages_read_engagement,pages_manage_posts,pages_messaging,public_profile';
     const authUrl = new URL('https://www.facebook.com/v20.0/dialog/oauth');
     authUrl.searchParams.set('client_id', cfg.metaAppId);
     authUrl.searchParams.set('redirect_uri', callbackUri);
