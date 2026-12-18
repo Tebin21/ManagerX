@@ -162,17 +162,16 @@ export async function fetchActivePagesPosts(input: {
             json.data.map(async (m) => {
               let views = 0;
               try {
-                const metric = m.media_type === 'VIDEO' ? 'plays,reach' : 'reach';
                 const insRes = await fetch(
-                  `https://graph.facebook.com/v20.0/${m.id}/insights?metric=${metric}&access_token=${encodeURIComponent(tok)}`,
+                  `https://graph.facebook.com/v20.0/${m.id}/insights?metric=views,reach&access_token=${encodeURIComponent(tok)}`,
                 );
                 const insJson = (await insRes.json()) as {
                   data?: Array<{ name?: string; values?: Array<{ value?: number }> }>;
                 };
                 if (Array.isArray(insJson.data)) {
-                  const plays = insJson.data.find((d) => d.name === 'plays')?.values?.[0]?.value;
+                  const v = insJson.data.find((d) => d.name === 'views')?.values?.[0]?.value;
                   const reach = insJson.data.find((d) => d.name === 'reach')?.values?.[0]?.value;
-                  views = Number(plays ?? reach ?? 0) || 0;
+                  views = Number(v ?? reach ?? 0) || 0;
                 }
               } catch {}
 

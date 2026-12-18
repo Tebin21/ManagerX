@@ -9,6 +9,7 @@ import {
   Image,
   ActivityIndicator,
   Linking,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -52,6 +53,7 @@ interface CombinedPostItem {
   pageAvatar?: string;
   caption: string;
   mediaUrl?: string;
+  mediaType?: 'image' | 'video' | 'text';
   permalink?: string;
   likes: number;
   comments: number;
@@ -64,6 +66,7 @@ export default function BotPostsScreen() {
   const { colors, isDark } = useAppTheme();
   const { isRTL, textAlign } = useRTL();
   const { isTablet, contentContainerStyle } = useResponsive();
+  const { width: windowWidth } = useWindowDimensions();
   const lang = useLanguageStore((s) => s.language);
   const isKu = lang === 'ku';
 
@@ -76,6 +79,7 @@ export default function BotPostsScreen() {
   const [selectedPageId, setSelectedPageId] = useState<string>('all');
   const [livePosts, setLivePosts] = useState<MetaOverviewPost[]>([]);
   const [loadingLive, setLoadingLive] = useState(false);
+  const [selectedPost, setSelectedPost] = useState<CombinedPostItem | null>(null);
 
   const activeIgPages = useMemo(
     () => (connections?.instagram?.pages || []).filter((p) => p.active && p.igAccount?.id),
@@ -89,10 +93,9 @@ export default function BotPostsScreen() {
 
   const activePageChips = useMemo(() => {
     const map = new Map<string, { id: string; label: string; platform: 'instagram' | 'facebook'; avatar?: string }>();
-    if (platformFilter === 'all' || platformFilter === 'instagram' || platformFilter === 'facebook_instagram') {
+    if (platformFilter === 'all' || platformFilter === 'instagram') {
       for (const pg of activeIgPages) {
-        const key = `ig_${pg.id}`;
-        map.set(key, {
+        map.set(`ig_${pg.id}`, {
           id: pg.id,
           label: pg.igAccount?.username ? `@${pg.igAccount.username}` : pg.name,
           platform: 'instagram',
@@ -100,10 +103,9 @@ export default function BotPostsScreen() {
         });
       }
     }
-    if (platformFilter === 'all' || platformFilter === 'facebook' || platformFilter === 'facebook_instagram') {
+    if (platformFilter === 'all' || platformFilter === 'facebook') {
       for (const pg of activeFbPages) {
-        const key = `fb_${pg.id}`;
-        map.set(key, {
+        map.set(`fb_${pg.id}`, {
           id: pg.id,
           label: pg.name,
           platform: 'facebook',
@@ -157,6 +159,7 @@ export default function BotPostsScreen() {
       pageAvatar: lp.pageAvatar,
       caption: lp.caption,
       mediaUrl: lp.mediaUrl,
+      mediaType: lp.mediaType,
       permalink: lp.permalink,
       likes: lp.likes || 0,
       comments: lp.comments || 0,
@@ -171,6 +174,7 @@ export default function BotPostsScreen() {
       status: p.status,
       caption: p.caption,
       mediaUrl: p.mediaUri,
+      mediaType: p.mediaType,
       likes: p.likes || 0,
       comments: p.commentsReplied || 0,
       views: 0,
@@ -184,13 +188,7 @@ export default function BotPostsScreen() {
     const q = search.trim().toLowerCase();
     return combinedPosts.filter((p) => {
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
-      if (platformFilter !== 'all' && p.platform !== platformFilter) {
-        if (platformFilter === 'facebook_instagram' && (p.platform === 'facebook' || p.platform === 'instagram')) {
-          // match
-        } else {
-          return false;
-        }
-      }
+      if (platformFilter !== 'all' && p.platform !== platformFilter) return false;
       if (selectedPageId !== 'all' && p.pageId !== selectedPageId) return false;
       if (q && !`${p.caption} ${p.platform} ${p.pageName || ''}`.toLowerCase().includes(q)) return false;
       return true;
@@ -215,6 +213,13 @@ export default function BotPostsScreen() {
     if (st === 'scheduled') return isKu ? 'لە خشتەدایە' : 'Scheduled';
     return isKu ? 'ڕەشنووس' : 'Draft';
   };
+
+  // Responsive 3-column Instagram-style grid calculation
+  const gridCols = isTablet ? 4 : 3;
+  const gridGap = 6;
+  const containerW = isTablet ? Math.min(windowWidth - 32, 680) : windowWidth - 32;
+  const tileWidth = Math.floor((containerW - gridGap * (gridCols - 1)) / gridCols);
+  const tileHeight = Math.round(tileWidth * 1.15);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
@@ -325,9 +330,9 @@ export default function BotPostsScreen() {
           </View>
         )}
 
-        {/* 5 Square Platform Icons */}
+        {/* 4 Platform Icons Only (TikTok, Instagram, Facebook, YouTube) */}
         <View style={[styles.platformIconsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          {(['tiktok', 'instagram', 'facebook_instagram', 'facebook', 'youtube'] as const).map((pf) => {
+          {(['tiktok', 'instagram', 'facebook', 'youtube'] as const).map((pf) => {
             const active = platformFilter === pf;
             const color = PLATFORM_COLORS[pf];
             return (
@@ -346,29 +351,37 @@ export default function BotPostsScreen() {
                   },
                 ]}
               >
-                {pf === 'facebook_instagram' ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                    <Ionicons name="logo-facebook" size={16} color={active ? '#1877F2' : isDark ? '#CBD5E1' : '#334155'} />
-                    <Ionicons name="logo-instagram" size={16} color={active ? '#E1306C' : isDark ? '#CBD5E1' : '#334155'} />
-                  </View>
-                ) : (
-                  <Ionicons
-                    name={pf === 'tiktok' ? 'logo-tiktok' : pf === 'instagram' ? 'logo-instagram' : pf === 'facebook' ? 'logo-facebook' : 'logo-youtube'}
-                    size={21}
-                    color={active ? color : isDark ? '#CBD5E1' : '#334155'}
-                  />
-                )}
+                <Ionicons
+                  name={
+                    pf === 'tiktok'
+                      ? 'logo-tiktok'
+                      : pf === 'instagram'
+                        ? 'logo-instagram'
+                        : pf === 'facebook'
+                          ? 'logo-facebook'
+                          : 'logo-youtube'
+                  }
+                  size={21}
+                  color={active ? color : isDark ? '#CBD5E1' : '#334155'}
+                />
               </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* Active Pages Filter Bar (Separates posts per selected active Page!) */}
+        {/* Active Pages Filter Bar — Anchored on the RIGHT in RTL! */}
         {activePageChips.length > 0 && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[styles.pageChipsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+            contentContainerStyle={[
+              styles.pageChipsRow,
+              {
+                flexGrow: 1,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                justifyContent: 'flex-start',
+              },
+            ]}
           >
             <TouchableOpacity
               onPress={() => {
@@ -406,9 +419,7 @@ export default function BotPostsScreen() {
                     },
                   ]}
                 >
-                  {chip.avatar ? (
-                    <Image source={{ uri: chip.avatar }} style={styles.chipAvatar} />
-                  ) : null}
+                  {chip.avatar ? <Image source={{ uri: chip.avatar }} style={styles.chipAvatar} /> : null}
                   <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#0F172A' : colors.black }}>
                     {chip.label}
                   </Text>
@@ -435,7 +446,9 @@ export default function BotPostsScreen() {
                 <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'کۆمێنت' : 'Comments'}</Text>
               </View>
               <View style={styles.metricCell}>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#3B82F6' }}>{summary.views.toLocaleString('en-US')}</Text>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: '#3B82F6' }}>
+                  {summary.views > 0 ? summary.views.toLocaleString('en-US') : '—'}
+                </Text>
                 <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'ڤیو' : 'Views'}</Text>
               </View>
             </View>
@@ -465,71 +478,162 @@ export default function BotPostsScreen() {
             </TouchableOpacity>
           </PremiumCard>
         ) : (
-          filtered.map((p) => {
-            const stColor = STATUS_COLORS[p.status];
-            return (
-              <PremiumCard key={p.id} style={styles.itemCard}>
-                <View style={[styles.itemTop, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                    {p.pageAvatar ? (
-                      <Image source={{ uri: p.pageAvatar }} style={styles.postPageAvatar} />
-                    ) : null}
-                    <View style={[styles.platformBadge, { backgroundColor: `${PLATFORM_COLORS[p.platform]}20` }]}>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: PLATFORM_COLORS[p.platform] }}>
-                        {p.pageName || (p.platform === 'facebook_instagram' ? 'FB & IG' : p.platform.toUpperCase())}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={[styles.statusBadge, { backgroundColor: `${stColor}20` }]}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: stColor }}>{statusLabel(p.status)}</Text>
-                    </View>
-                    {p.permalink ? (
-                      <TouchableOpacity onPress={() => Linking.openURL(p.permalink!).catch(() => {})}>
-                        <Ionicons name="open-outline" size={17} color={colors.primary} />
-                      </TouchableOpacity>
-                    ) : null}
-                    {p.source === 'local' ? (
-                      <TouchableOpacity onPress={() => deletePost(p.id)}>
-                        <Ionicons name="trash-outline" size={17} color="#EF4444" />
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                </View>
-
+          /* Instagram-style 3-Column Post Grid (Tap tile to view caption & details!) */
+          <View
+            style={[
+              styles.igGrid,
+              {
+                gap: gridGap,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+              },
+            ]}
+          >
+            {filtered.map((p) => (
+              <TouchableOpacity
+                key={p.id}
+                activeOpacity={0.86}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setSelectedPost(p);
+                }}
+                style={[
+                  styles.gridTile,
+                  {
+                    width: tileWidth,
+                    height: tileHeight,
+                    backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                  },
+                ]}
+              >
                 {p.mediaUrl ? (
-                  <Image source={{ uri: p.mediaUrl }} style={styles.postThumb} resizeMode="cover" />
-                ) : null}
-
-                {!!p.caption && (
-                  <Text style={[{ fontSize: 13, color: colors.black, marginTop: 8, textAlign, lineHeight: 19 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                    {p.caption}
-                  </Text>
+                  <Image source={{ uri: p.mediaUrl }} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+                ) : (
+                  <View style={styles.textTilePlaceholder}>
+                    <Ionicons name="document-text-outline" size={24} color={colors.primary} />
+                    <Text numberOfLines={2} style={{ fontSize: 10, color: colors.gray500, textAlign: 'center', marginTop: 4 }}>
+                      {p.caption}
+                    </Text>
+                  </View>
                 )}
 
-                <View style={[styles.metricsStrip, { flexDirection: isRTL ? 'row-reverse' : 'row', borderTopColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                  <View style={styles.metricCell}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#E1306C' }}>{fmtIQD(p.likes)}</Text>
-                    <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'لایک' : 'Likes'}</Text>
-                  </View>
-                  <View style={styles.metricCell}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#10B981' }}>{fmtIQD(p.comments)}</Text>
-                    <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'کۆمێنت' : 'Comments'}</Text>
-                  </View>
-                  <View style={styles.metricCell}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#3B82F6' }}>
-                      {p.views > 0 ? fmtIQD(p.views) : '—'}
-                    </Text>
-                    <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'ڤیو' : 'Views'}</Text>
+                {/* Top-right Video/Page indicator */}
+                <View style={[styles.tileTopRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                  {p.pageAvatar ? <Image source={{ uri: p.pageAvatar }} style={styles.tileMiniAvatar} /> : <View />}
+                  {p.mediaType === 'video' ? (
+                    <View style={styles.videoBadge}>
+                      <Ionicons name="play" size={11} color="#FFFFFF" />
+                    </View>
+                  ) : null}
+                </View>
+
+                {/* Bottom Overlay with Likes, Comments, Views */}
+                <View style={styles.tileOverlay}>
+                  <View style={styles.tileStatRow}>
+                    <Ionicons name="heart" size={10} color="#FB7185" />
+                    <Text style={styles.tileStatText}>{fmtIQD(p.likes)}</Text>
+                    <Ionicons name="chatbubble" size={10} color="#34D399" style={{ marginLeft: 4 }} />
+                    <Text style={styles.tileStatText}>{fmtIQD(p.comments)}</Text>
+                    {p.views > 0 && (
+                      <>
+                        <Ionicons name="eye" size={10} color="#60A5FA" style={{ marginLeft: 4 }} />
+                        <Text style={styles.tileStatText}>{fmtIQD(p.views)}</Text>
+                      </>
+                    )}
                   </View>
                 </View>
-              </PremiumCard>
-            );
-          })
+              </TouchableOpacity>
+            ))}
+          </View>
         )}
       </ScrollView>
 
+      {/* Post Detail Modal (shows Caption + Metrics + Open Link on Tap!) */}
+      <Modal
+        visible={Boolean(selectedPost)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedPost(null)}
+        supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
+      >
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} onPress={() => setSelectedPost(null)} />
+          {selectedPost && (
+            <View style={[styles.postModalCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+              <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                  {selectedPost.pageAvatar ? (
+                    <Image source={{ uri: selectedPost.pageAvatar }} style={styles.postPageAvatar} />
+                  ) : null}
+                  <Text style={[{ fontSize: 14, fontWeight: '800', color: colors.black }]} numberOfLines={1}>
+                    {selectedPost.pageName || selectedPost.platform.toUpperCase()}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setSelectedPost(null)}>
+                  <Ionicons name="close" size={22} color={colors.black} />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 460 }}>
+                {selectedPost.mediaUrl ? (
+                  <Image source={{ uri: selectedPost.mediaUrl }} style={styles.modalPostImage} resizeMode="cover" />
+                ) : null}
+
+                <View style={[styles.modalMetricsRow, { flexDirection: isRTL ? 'row-reverse' : 'row', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                  <View style={styles.metricCell}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#E1306C' }}>{fmtIQD(selectedPost.likes)}</Text>
+                    <Text style={{ fontSize: 11, color: colors.gray500 }}>{isKu ? 'لایک' : 'Likes'}</Text>
+                  </View>
+                  <View style={styles.metricCell}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#10B981' }}>{fmtIQD(selectedPost.comments)}</Text>
+                    <Text style={{ fontSize: 11, color: colors.gray500 }}>{isKu ? 'کۆمێنت' : 'Comments'}</Text>
+                  </View>
+                  <View style={styles.metricCell}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#3B82F6' }}>
+                      {selectedPost.views > 0 ? fmtIQD(selectedPost.views) : '—'}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: colors.gray500 }}>{isKu ? 'ڤیو' : 'Views'}</Text>
+                  </View>
+                </View>
+
+                <Text style={[{ fontSize: 13.5, color: colors.black, lineHeight: 21, textAlign, marginTop: 10 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                  {selectedPost.caption || (isKu ? 'پۆست بەبێ کاپشن' : 'No caption')}
+                </Text>
+              </ScrollView>
+
+              <View style={[styles.modalActionsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                {selectedPost.permalink ? (
+                  <TouchableOpacity
+                    onPress={() => Linking.openURL(selectedPost.permalink!).catch(() => {})}
+                    style={[styles.modalActionBtn, { backgroundColor: colors.primary }]}
+                  >
+                    <Ionicons name="open-outline" size={16} color="#0F172A" />
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
+                      {isKu ? 'کردنەوەی پۆست' : 'Open Post'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+                {selectedPost.source === 'local' ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      deletePost(selectedPost.id);
+                      setSelectedPost(null);
+                    }}
+                    style={[styles.modalActionBtn, { backgroundColor: '#EF444420' }]}
+                  >
+                    <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#EF4444' }}>
+                      {isKu ? 'سڕینەوە' : 'Delete'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </View>
+          )}
+        </View>
+      </Modal>
+
+      {/* Status Picker Modal */}
       <Modal
         visible={statusPickerOpen}
         transparent
@@ -601,16 +705,24 @@ const styles = StyleSheet.create({
   summaryStrip: { justifyContent: 'space-between', alignItems: 'center' },
   emptyCard: { padding: 34, alignItems: 'center', justifyContent: 'center' },
   createBtn: { marginTop: 14, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12 },
-  itemCard: { padding: 14 },
-  itemTop: { justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  postPageAvatar: { width: 24, height: 24, borderRadius: 12 },
-  platformBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  postThumb: { width: '100%', height: 180, borderRadius: 12, marginTop: 10 },
-  metricsStrip: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, justifyContent: 'space-between' },
+  igGrid: { flexWrap: 'wrap' },
+  gridTile: { borderRadius: 12, borderWidth: 1, overflow: 'hidden', justifyContent: 'space-between' },
+  textTilePlaceholder: { flex: 1, padding: 8, alignItems: 'center', justifyContent: 'center' },
+  tileTopRow: { padding: 5, justifyContent: 'space-between', alignItems: 'center' },
+  tileMiniAvatar: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: '#FFFFFF' },
+  videoBadge: { backgroundColor: 'rgba(0,0,0,0.6)', width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  tileOverlay: { backgroundColor: 'rgba(15, 23, 42, 0.72)', paddingHorizontal: 6, paddingVertical: 4 },
+  tileStatRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  tileStatText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
+  postPageAvatar: { width: 26, height: 26, borderRadius: 13 },
   metricCell: { flex: 1, alignItems: 'center' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 18 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 18 },
   modalCard: { width: '100%', maxWidth: 440, borderRadius: 22, borderWidth: 1, padding: 18, gap: 10 },
+  postModalCard: { width: '100%', maxWidth: 460, borderRadius: 22, borderWidth: 1, padding: 16, gap: 12 },
   modalHeader: { justifyContent: 'space-between', alignItems: 'center' },
+  modalPostImage: { width: '100%', height: 240, borderRadius: 14 },
+  modalMetricsRow: { marginTop: 10, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1 },
+  modalActionsRow: { gap: 10, marginTop: 4 },
+  modalActionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: 12 },
   statusOptionRow: { paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'space-between' },
 });

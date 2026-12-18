@@ -32,7 +32,7 @@ export async function GET(
     }
     const scope =
       typedPlatform === 'instagram'
-        ? 'instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_messages,pages_show_list,pages_read_engagement,business_management,public_profile'
+        ? 'instagram_basic,instagram_content_publish,instagram_manage_comments,instagram_manage_messages,instagram_manage_insights,pages_show_list,pages_read_engagement,business_management,public_profile'
         : 'pages_show_list,pages_read_engagement,pages_manage_posts,pages_messaging,business_management,public_profile';
     const authUrl = new URL('https://www.facebook.com/v20.0/dialog/oauth');
     authUrl.searchParams.set('client_id', cfg.metaAppId);
