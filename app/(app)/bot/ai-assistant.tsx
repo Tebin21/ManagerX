@@ -48,6 +48,7 @@ import {
   fetchLiveConversationsForActivePages,
   LiveCommentItem,
   LiveDmItem,
+  publishDirectToMetaPages,
   publishToSocialApi,
   replyToLiveComment,
   sendLiveDmReply,
@@ -173,6 +174,8 @@ export default function BotAiAssistantScreen() {
 
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [copiedCaptionId, setCopiedCaptionId] = useState<string | null>(null);
+  const [publishingAction, setPublishingAction] = useState<string | null>(null);
+  const [editedCaptions, setEditedCaptions] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -475,8 +478,13 @@ export default function BotAiAssistantScreen() {
     }
   };
 
-  const handleExecuteBotAction = async (action: BotAiAction, status: 'published' | 'scheduled') => {
+  const handleExecuteBotAction = async (
+    action: BotAiAction,
+    status: 'published' | 'scheduled',
+    msgId?: string,
+  ) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    const finalCaption = (msgId && editedCaptions[msgId] !== undefined ? editedCaptions[msgId] : action.caption).trim() || action.caption;
     updateRules({
       autoReplyComments: action.autoReplyComments,
       autoReplyMessages: action.autoReplyMessages,
@@ -487,11 +495,16 @@ export default function BotAiAssistantScreen() {
 
     const targetKey = action.platform === 'facebook_instagram' ? 'facebook' : action.platform;
     const conn = connections?.[targetKey] || connections?.[action.platform];
+    const hasActiveMeta = activeIgPages.length > 0 || activeFbPages.length > 0;
+    const isMetaPlatform =
+      action.platform === 'instagram' ||
+      action.platform === 'facebook' ||
+      action.platform === 'facebook_instagram';
 
-    if (!conn?.connected || !conn?.accessToken) {
+    if ((!conn?.connected || !conn?.accessToken) && !(isMetaPlatform && hasActiveMeta)) {
       addPost({
         platform: action.platform,
-        caption: action.caption,
+        caption: finalCaption,
         mediaType: action.mediaType,
         mediaUri: lastImageUri,
         status: 'draft',
@@ -515,19 +528,42 @@ export default function BotAiAssistantScreen() {
       return;
     }
 
-    const res = await publishToSocialApi({
-      platform: action.platform,
-      caption: action.caption,
-      mediaUrl: lastImageUri?.startsWith('http') ? lastImageUri : undefined,
-      mediaType: action.mediaType,
-      scheduledAt,
-      connection: conn,
-    });
+    if (msgId) setPublishingAction(msgId);
+    let res: { ok: boolean; externalPostId?: string; publishedUrl?: string; error?: string };
+    try {
+      if (isMetaPlatform && status === 'published') {
+        res = await publishDirectToMetaPages({
+          platform: action.platform,
+          caption: finalCaption,
+          localMediaUri: lastImageUri,
+          mediaType: action.mediaType,
+          igPages: activeIgPages,
+          fbPages: activeFbPages,
+          fallbackConn: conn,
+        });
+      } else if (conn) {
+        res = await publishToSocialApi({
+          platform: action.platform,
+          caption: finalCaption,
+          mediaUrl: lastImageUri?.startsWith('http') ? lastImageUri : undefined,
+          mediaType: action.mediaType,
+          scheduledAt,
+          connection: conn,
+        });
+      } else {
+        res = {
+          ok: false,
+          error: isKu ? 'ئەکاونتەکە نەبەستراوەتەوە' : 'Account not connected',
+        };
+      }
+    } finally {
+      if (msgId) setPublishingAction(null);
+    }
 
     if (!res.ok) {
       addPost({
         platform: action.platform,
-        caption: action.caption,
+        caption: finalCaption,
         mediaType: action.mediaType,
         mediaUri: lastImageUri,
         status: 'draft',
@@ -544,7 +580,7 @@ export default function BotAiAssistantScreen() {
 
     addPost({
       platform: action.platform,
-      caption: action.caption,
+      caption: finalCaption,
       mediaType: action.mediaType,
       mediaUri: lastImageUri,
       status,
@@ -1084,6 +1120,19 @@ export default function BotAiAssistantScreen() {
                     </View>
 
                     {/* Caption Box */}
+                    {lastImageUri && action.type === 'publish_post' && (
+                      <Image
+                        source={{ uri: lastImageUri }}
+                        style={{
+                          width: '100%',
+                          height: 150,
+                          borderRadius: 10,
+                          marginTop: 10,
+                          backgroundColor: isDark ? '#0F172A' : '#E2E8F0',
+                        }}
+                        resizeMode="cover"
+                      />
+                    )}
                     <View
                       style={[
                         styles.copyBox,
@@ -1095,10 +1144,15 @@ export default function BotAiAssistantScreen() {
                     >
                       <View style={[styles.copyHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                         <Text style={[styles.copyTitle, { color: colors.primary }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                          {isKu ? 'دەقی پۆست (Caption):' : 'Post Caption:'}
+                          {isKu ? 'دەقی پۆست (Caption - دەتوانی دەستکاری بکەیت):' : 'Post Caption (Editable):'}
                         </Text>
                         <TouchableOpacity
-                          onPress={() => handleCopyCaption(msg.id, action.caption)}
+                          onPress={() =>
+                            handleCopyCaption(
+                              msg.id,
+                              editedCaptions[msg.id] !== undefined ? editedCaptions[msg.id] : action.caption,
+                            )
+                          }
                           style={styles.copyBtn}
                         >
                           <Ionicons
@@ -1111,9 +1165,21 @@ export default function BotAiAssistantScreen() {
                           </Text>
                         </TouchableOpacity>
                       </View>
-                      <Text style={[styles.copyText, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                        {action.caption}
-                      </Text>
+                      <TextInput
+                        value={editedCaptions[msg.id] !== undefined ? editedCaptions[msg.id] : action.caption}
+                        onChangeText={(txt) => setEditedCaptions((prev) => ({ ...prev, [msg.id]: txt }))}
+                        multiline
+                        style={[
+                          styles.copyText,
+                          {
+                            color: colors.black,
+                            textAlign,
+                            minHeight: 54,
+                            paddingVertical: 4,
+                          },
+                          isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                        ]}
+                      />
                     </View>
 
                     {/* Sample Auto-Replies */}
@@ -1157,20 +1223,35 @@ export default function BotAiAssistantScreen() {
                       <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8, marginTop: 12 }}>
                         <TouchableOpacity
                           activeOpacity={0.85}
-                          onPress={() => handleExecuteBotAction(action, 'published')}
-                          style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.primary }]}
+                          disabled={publishingAction === msg.id}
+                          onPress={() => handleExecuteBotAction(action, 'published', msg.id)}
+                          style={[
+                            styles.primaryBtn,
+                            { flex: 1, backgroundColor: colors.primary, opacity: publishingAction === msg.id ? 0.7 : 1 },
+                          ]}
                         >
                           <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                            <Ionicons name="paper-plane" size={16} color={onPrimaryText} />
+                            {publishingAction === msg.id ? (
+                              <ActivityIndicator size="small" color={onPrimaryText} />
+                            ) : (
+                              <Ionicons name="paper-plane" size={16} color={onPrimaryText} />
+                            )}
                             <Text style={[styles.primaryBtnText, { color: onPrimaryText }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                              {isKu ? 'پۆستکردن ئێستا' : 'Post Now'}
+                              {publishingAction === msg.id
+                                ? isKu
+                                  ? 'بڵاودەکرێتەوە...'
+                                  : 'Publishing...'
+                                : isKu
+                                ? 'پۆستکردن ئێستا'
+                                : 'Post Now'}
                             </Text>
                           </View>
                         </TouchableOpacity>
 
                         <TouchableOpacity
                           activeOpacity={0.85}
-                          onPress={() => handleExecuteBotAction(action, 'scheduled')}
+                          disabled={publishingAction === msg.id}
+                          onPress={() => handleExecuteBotAction(action, 'scheduled', msg.id)}
                           style={[styles.secondaryBtn, { flex: 1, borderColor: colors.primary }]}
                         >
                           <View style={[styles.btnRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
@@ -1232,75 +1313,6 @@ export default function BotAiAssistantScreen() {
             </TouchableOpacity>
           </View>
         )}
-
-        {/* Quick AI Features Strip */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={[
-            styles.quickToolsBar,
-            {
-              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-              borderTopColor: isDark ? '#1E293B' : '#E2E8F0',
-            },
-          ]}
-          contentContainerStyle={[
-            styles.quickToolsContent,
-            { flexGrow: 1, flexDirection: isRTL ? 'row-reverse' : 'row' },
-          ]}
-        >
-          <TouchableOpacity
-            onPress={() => openInbox('comments')}
-            style={[styles.quickToolChip, { backgroundColor: '#10B98118', borderColor: '#10B98155' }]}
-          >
-            <Ionicons name="chatbubble-ellipses-outline" size={14} color="#10B981" />
-            <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#10B981' }}>
-              {isKu ? 'وەڵامی کۆمێنتەکان' : 'Reply Comments'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => openInbox('dms')}
-            style={[styles.quickToolChip, { backgroundColor: '#3B82F618', borderColor: '#3B82F655' }]}
-          >
-            <Ionicons name="paper-plane-outline" size={14} color="#3B82F6" />
-            <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#3B82F6' }}>
-              {isKu ? 'وەڵامی نامەکان (DM)' : 'Reply DMs'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() =>
-              sendPayload({
-                text: isKu
-                  ? 'کاپشنێکی سەرنجڕاکێش و هاشتاگی گونجاو بۆ پۆستی داهاتووم بنووسە'
-                  : 'Write an engaging caption and hashtags for my next post',
-              })
-            }
-            style={[styles.quickToolChip, { backgroundColor: `${colors.primary}18`, borderColor: `${colors.primary}55` }]}
-          >
-            <Ionicons name="create-outline" size={14} color={colors.primary} />
-            <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.primary }}>
-              {isKu ? 'کاپشن و هاشتاگ' : 'Caption & Tags'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() =>
-              sendPayload({
-                text: isKu
-                  ? 'پۆستێکی فرۆشتن بۆ پەیجە چالاکەکانم ئامادە بکە و بڵاوی بکەرەوە'
-                  : 'Create a sales post for my active pages ready to publish',
-              })
-            }
-            style={[styles.quickToolChip, { backgroundColor: '#9333EA18', borderColor: '#9333EA55' }]}
-          >
-            <Ionicons name="sparkles-outline" size={14} color="#9333EA" />
-            <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#9333EA' }}>
-              {isKu ? 'پۆستی خێرا بە AI' : 'Quick AI Post'}
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
 
         <View
           style={[

@@ -265,8 +265,8 @@ Capabilities:
 - Write high-converting captions, hashtags, comment replies, and DM sales replies tailored to the user's connected pages.
 - Create & publish/schedule image, video, or text posts with persuasive captions.
 - Language auto-detection: detect the language of the user's latest message (text or voice: Kurdish Sorani, Arabic, or English) and reply in that exact same language (default to ${defaultLangName}).
-- If the user attaches a photo, analyze it and write a great social media post caption + comment/DM auto-reply templates for it.
-- Ask 1 concise follow-up question with 2-4 clickable "choices" when details are missing, OR set "action" when ready to publish or activate auto-replies.
+- If the user attaches a photo, analyze what is in the photo carefully and IMMEDIATELY suggest an engaging caption with relevant hashtags + comment/DM auto-reply templates AND return "action" with type="publish_post" and mediaType="image" (choosing "facebook_instagram" if both IG and FB pages are active, or "instagram"/"facebook" based on connected pages) so the user can review/edit and publish in 1 tap!
+- Ask 1 concise follow-up question with 2-4 clickable "choices" only when details are missing for a text-only request, OR set "action" when ready to publish or activate auto-replies.
 
 Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
 {

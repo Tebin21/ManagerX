@@ -1,5 +1,5 @@
 import { Linking } from 'react-native';
-import type { BotAccountConnection, BotPlatform } from './types';
+import type { BotAccountConnection, BotMetaPage, BotPlatform } from './types';
 
 export const BOT_API_BASE = 'https://www.froshiar.store';
 export const BOT_OAUTH_REDIRECT = 'froshiar://bot/oauth-callback';
@@ -95,6 +95,212 @@ export async function publishToSocialApi(input: {
       error: e instanceof Error ? e.message : 'Network error',
     };
   }
+}
+
+async function uploadLocalImageToFbTemp(
+  pageId: string,
+  accessToken: string,
+  localUri: string,
+): Promise<{ publicUrl?: string; error?: string }> {
+  try {
+    const form = new FormData();
+    form.append('source', {
+      uri: localUri,
+      name: 'froshiar_post.jpg',
+      type: 'image/jpeg',
+    } as unknown as Blob);
+    form.append('published', 'false');
+    form.append('access_token', accessToken);
+
+    const upRes = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(pageId)}/photos`, {
+      method: 'POST',
+      body: form,
+    });
+    const upData = (await upRes.json()) as { id?: string; error?: { message?: string } };
+    if (!upRes.ok || !upData.id) {
+      return { error: upData.error?.message || `FB photo upload HTTP ${upRes.status}` };
+    }
+
+    const infoRes = await fetch(
+      `https://graph.facebook.com/v20.0/${encodeURIComponent(upData.id)}?fields=images&access_token=${encodeURIComponent(accessToken)}`,
+    );
+    const infoData = (await infoRes.json()) as {
+      images?: Array<{ source?: string }>;
+      error?: { message?: string };
+    };
+    const src = infoData.images?.[0]?.source;
+    if (!src) {
+      return { error: infoData.error?.message || 'Could not resolve public image URL from Facebook' };
+    }
+    return { publicUrl: src };
+  } catch (e: unknown) {
+    return { error: e instanceof Error ? e.message : 'Photo upload failed' };
+  }
+}
+
+export async function publishDirectToMetaPages(input: {
+  platform: BotPlatform;
+  caption: string;
+  localMediaUri?: string;
+  mediaType?: 'image' | 'video' | 'text';
+  igPages: BotMetaPage[];
+  fbPages: BotMetaPage[];
+  fallbackConn?: BotAccountConnection;
+}): Promise<{ ok: boolean; externalPostId?: string; publishedUrl?: string; publishedCount?: number; error?: string }> {
+  const wantIg = input.platform === 'instagram' || input.platform === 'facebook_instagram';
+  const wantFb = input.platform === 'facebook' || input.platform === 'facebook_instagram';
+
+  const targetIg = wantIg ? input.igPages.filter((p) => p.igAccount?.id && (p.accessToken || input.fallbackConn?.accessToken)) : [];
+  const targetFb = wantFb ? input.fbPages.filter((p) => p.id && (p.accessToken || input.fallbackConn?.accessToken)) : [];
+
+  if (targetIg.length === 0 && targetFb.length === 0) {
+    if (!input.fallbackConn?.connected || !input.fallbackConn?.accessToken) {
+      return { ok: false, error: 'هیچ پەیجێکی چالاک نەبەستراوەتەوە.' };
+    }
+  }
+
+  let publicImageUrl = input.localMediaUri?.startsWith('http') ? input.localMediaUri : undefined;
+  const isLocalFile = Boolean(input.localMediaUri && !input.localMediaUri.startsWith('http'));
+
+  if (wantIg && targetIg.length > 0 && !publicImageUrl) {
+    if (!isLocalFile || !input.localMediaUri) {
+      return { ok: false, error: 'بۆ پۆستکردن لە ئینستاگرام پێویستە وێنەیەک هەڵبژێریت.' };
+    }
+    const helperPage = targetIg[0] || targetFb[0];
+    const helperToken = helperPage?.accessToken || input.fallbackConn?.accessToken || '';
+    if (!helperPage?.id || !helperToken) {
+      return { ok: false, error: 'تۆکنی پەیجی فەیسبووک بۆ ناردنی وێنە بەردەست نییە.' };
+    }
+    const uploaded = await uploadLocalImageToFbTemp(helperPage.id, helperToken, input.localMediaUri);
+    if (!uploaded.publicUrl) {
+      return { ok: false, error: uploaded.error || 'نەتوانرا وێنەکە باربکرێت.' };
+    }
+    publicImageUrl = uploaded.publicUrl;
+  }
+
+  let successCount = 0;
+  let lastId: string | undefined;
+  let lastUrl: string | undefined;
+  let lastErr: string | undefined;
+
+  // Publish to Instagram Business accounts
+  for (const pg of targetIg) {
+    const tok = pg.accessToken || input.fallbackConn?.accessToken || '';
+    const igId = pg.igAccount?.id;
+    if (!tok || !igId || !publicImageUrl) continue;
+    try {
+      const containerRes = await fetch(
+        `https://graph.facebook.com/v20.0/${encodeURIComponent(igId)}/media?access_token=${encodeURIComponent(tok)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image_url: publicImageUrl,
+            caption: input.caption,
+          }),
+        },
+      );
+      const containerData = (await containerRes.json()) as { id?: string; error?: { message?: string } };
+      if (!containerRes.ok || !containerData.id) {
+        lastErr = containerData.error?.message || `IG media HTTP ${containerRes.status}`;
+        continue;
+      }
+
+      const pubRes = await fetch(
+        `https://graph.facebook.com/v20.0/${encodeURIComponent(igId)}/media_publish?access_token=${encodeURIComponent(tok)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ creation_id: containerData.id }),
+        },
+      );
+      const pubData = (await pubRes.json()) as { id?: string; error?: { message?: string } };
+      if (!pubRes.ok || !pubData.id) {
+        lastErr = pubData.error?.message || `IG publish HTTP ${pubRes.status}`;
+        continue;
+      }
+      successCount += 1;
+      lastId = pubData.id;
+      lastUrl = pg.igAccount?.username ? `https://www.instagram.com/${pg.igAccount.username}` : undefined;
+    } catch (e: unknown) {
+      lastErr = e instanceof Error ? e.message : 'Instagram publish failed';
+    }
+  }
+
+  // Publish to Facebook Pages
+  for (const pg of targetFb) {
+    const tok = pg.accessToken || input.fallbackConn?.accessToken || '';
+    if (!tok) continue;
+    try {
+      if (isLocalFile && input.localMediaUri) {
+        const form = new FormData();
+        form.append('source', {
+          uri: input.localMediaUri,
+          name: 'froshiar_post.jpg',
+          type: 'image/jpeg',
+        } as unknown as Blob);
+        form.append('caption', input.caption);
+        form.append('published', 'true');
+        form.append('access_token', tok);
+        const fbRes = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(pg.id)}/photos`, {
+          method: 'POST',
+          body: form,
+        });
+        const fbData = (await fbRes.json()) as { id?: string; post_id?: string; error?: { message?: string } };
+        if (!fbRes.ok || !fbData.id) {
+          lastErr = fbData.error?.message || `FB photo HTTP ${fbRes.status}`;
+          continue;
+        }
+        successCount += 1;
+        lastId = fbData.post_id || fbData.id;
+        lastUrl = `https://www.facebook.com/${pg.id}`;
+      } else if (publicImageUrl) {
+        const fbRes = await fetch(
+          `https://graph.facebook.com/v20.0/${encodeURIComponent(pg.id)}/photos?access_token=${encodeURIComponent(tok)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: publicImageUrl, caption: input.caption, published: true }),
+          },
+        );
+        const fbData = (await fbRes.json()) as { id?: string; post_id?: string; error?: { message?: string } };
+        if (!fbRes.ok || !fbData.id) {
+          lastErr = fbData.error?.message || `FB photo URL HTTP ${fbRes.status}`;
+          continue;
+        }
+        successCount += 1;
+        lastId = fbData.post_id || fbData.id;
+        lastUrl = `https://www.facebook.com/${pg.id}`;
+      } else {
+        const fbRes = await fetch(
+          `https://graph.facebook.com/v20.0/${encodeURIComponent(pg.id)}/feed?access_token=${encodeURIComponent(tok)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: input.caption }),
+          },
+        );
+        const fbData = (await fbRes.json()) as { id?: string; error?: { message?: string } };
+        if (!fbRes.ok || !fbData.id) {
+          lastErr = fbData.error?.message || `FB feed HTTP ${fbRes.status}`;
+          continue;
+        }
+        successCount += 1;
+        lastId = fbData.id;
+        lastUrl = `https://www.facebook.com/${pg.id}`;
+      }
+    } catch (e: unknown) {
+      lastErr = e instanceof Error ? e.message : 'Facebook publish failed';
+    }
+  }
+
+  return {
+    ok: successCount > 0,
+    externalPostId: lastId,
+    publishedUrl: lastUrl,
+    publishedCount: successCount,
+    error: successCount > 0 ? undefined : lastErr || 'نەتوانرا پۆستەکە بڵاوبکرێتەوە.',
+  };
 }
 
 export interface MetaOverviewPost {
