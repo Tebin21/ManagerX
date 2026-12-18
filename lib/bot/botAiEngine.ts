@@ -296,17 +296,19 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
 
     if (provider === 'openai') {
       const model = modelUsed;
-      const openAiMessages = params.history.map((m) => {
+      const openAiMessages = params.history.map((m, idx) => {
+        const isLast = idx === params.history.length - 1;
+        const extraCtx = isLast && params.liveInboxContext ? `\n\n[LIVE INBOX DATA]\n${params.liveInboxContext}` : '';
         if (m.role === 'user' && m.imageBase64) {
           return {
             role: 'user',
             content: [
-              { type: 'text', text: m.text || 'Create a social post and auto-reply for this photo.' },
+              { type: 'text', text: (m.text || 'Create a social post and auto-reply for this photo.') + extraCtx },
               { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${m.imageBase64}` } },
             ],
           };
         }
-        return { role: m.role, content: m.text };
+        return { role: m.role, content: `${m.text}${extraCtx}` };
       });
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
@@ -354,9 +356,11 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
 
       const geminiContents = [
         { role: 'user', parts: [{ text: systemInstruction }] },
-        ...params.history.map((m) => {
+        ...params.history.map((m, idx) => {
+          const isLast = idx === params.history.length - 1;
+          const extraCtx = isLast && params.liveInboxContext ? `\n\n[LIVE INBOX DATA]\n${params.liveInboxContext}` : '';
           const parts: any[] = [];
-          if (m.text?.trim()) parts.push({ text: m.text });
+          if (m.text?.trim() || extraCtx) parts.push({ text: `${m.text || ''}${extraCtx}` });
           if (m.imageBase64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: m.imageBase64 } });
           if (m.audioBase64) {
             parts.push({ inlineData: { mimeType: 'audio/mp4', data: m.audioBase64 } });
@@ -451,4 +455,96 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
     });
     return errorFallback;
   }
+}
+
+export async function generateBatchRepliesAsync(params: {
+  items: Array<{ id: string; sender: string; text: string; context?: string; pageName?: string }>;
+  kind: 'comments' | 'dms';
+  lang: 'ku' | 'ar' | 'en';
+  aiProvider?: 'gemini' | 'openai';
+  aiApiKey?: string;
+  aiModel?: string;
+  businessName?: string;
+}): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (params.items.length === 0) return out;
+
+  let apiKey = params.aiApiKey?.trim();
+  let cfgProvider = params.aiProvider;
+  let cfgModel = params.aiModel;
+  if (!apiKey) {
+    const live = await fetchLiveAiConfigFallback();
+    apiKey = live.aiApiKey;
+    if (!cfgProvider) cfgProvider = live.aiProvider;
+    if (!cfgModel) cfgModel = live.aiModel;
+  }
+  if (!apiKey) return out;
+
+  const provider = cfgProvider || (apiKey.startsWith('sk-') ? 'openai' : 'gemini');
+  const defaultLang = params.lang === 'ar' ? 'Arabic' : params.lang === 'en' ? 'English' : 'Kurdish Sorani';
+
+  const compactItems = params.items.slice(0, 25).map((it) => ({
+    id: it.id,
+    sender: it.sender,
+    text: it.text,
+    post: (it.context || '').slice(0, 80),
+    page: it.pageName || '',
+  }));
+
+  const prompt = `You are replying as the official store/page (${params.businessName || 'Froshiar Store'}).
+Write a warm, natural, short reply for EACH ${params.kind === 'comments' ? 'comment' : 'DM'} below.
+- Match the sender's language (if emoji-only or unclear, use ${defaultLang}).
+- Keep replies concise (1 short sentence + optional friendly emoji).
+- Return ONLY a valid JSON object mapping each "id" to its reply string: {"<id>": "<reply>"}.
+
+Items:
+${JSON.stringify(compactItems)}`;
+
+  try {
+    let rawText = '';
+    if (provider === 'openai') {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model: cfgModel?.trim() || 'gpt-4o-mini',
+          temperature: 0.5,
+          response_format: { type: 'json_object' },
+          messages: [{ role: 'user', content: prompt }],
+        }),
+      });
+      if (res.ok) {
+        const j = await res.json();
+        rawText = j?.choices?.[0]?.message?.content || '';
+      }
+    } else {
+      const model = cfgModel?.trim() || 'gemini-3.5-flash-lite';
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.5, responseMimeType: 'application/json' },
+          }),
+        },
+      );
+      if (res.ok) {
+        const j = await res.json();
+        rawText = j?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+    }
+
+    const clean = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+    const parsed = JSON.parse(clean);
+    if (parsed && typeof parsed === 'object') {
+      for (const it of params.items) {
+        if (typeof parsed[it.id] === 'string' && parsed[it.id].trim()) {
+          out[it.id] = parsed[it.id].trim();
+        }
+      }
+    }
+  } catch {}
+  return out;
 }

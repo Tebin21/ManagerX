@@ -35,6 +35,7 @@ import { useBotStore } from '@/store/botStore';
 import {
   chatWithBotAiAsync,
   clearUserBotChats,
+  generateBatchRepliesAsync,
   loadUserBotChats,
   saveUserBotChats,
   type BotAiAction,
@@ -338,7 +339,7 @@ export default function BotAiAssistantScreen() {
           const unrepliedD = fetchedDms.filter((d) => d.isUnreplied);
           const cLines = unrepliedC
             .slice(0, 15)
-            .map((c, i) => `${i + 1}. [${c.pageName}] @${c.username}: "${c.text}"`)
+            .map((c, i) => `${i + 1}. [${c.pageName}] @${c.username} on post "${(c.postCaption || 'Media').slice(0, 35)}": "${c.text}"`)
             .join('\n');
           const dLines = unrepliedD
             .slice(0, 10)
@@ -668,100 +669,126 @@ export default function BotAiAssistantScreen() {
   const handleAutoReplyAllUnreplied = async () => {
     if (autoReplyingAll) return;
     if (inboxOpen === 'comments') {
-      const targets = liveComments.filter((c) => !c.isReplied);
+      const targets = liveComments.filter((c) => !c.isReplied).slice(0, 25);
       if (targets.length === 0) return;
       setAutoReplyingAll(true);
-      let done = 0;
+      setAutoReplyProgress(isKu ? 'AI...' : 'AI...');
       let sent = 0;
-      for (const c of targets) {
-        done += 1;
-        setAutoReplyProgress(`${done}/${targets.length}`);
-        try {
-          const turn = await chatWithBotAiAsync({
-            history: [
-              {
-                id: `auto_${c.id}`,
-                role: 'user',
-                text: `Write a friendly, short customer reply in the customer's language to this ${c.platform} comment on "${c.postCaption || ''}": "${c.text}"`,
-              },
-            ],
-            lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
-            aiProvider: settings.aiProvider,
-            aiApiKey: settings.aiApiKey,
-            aiModel: settings.aiModel,
-            userEmail: user?.email || '',
-            connectedPages: activePageNames,
-            businessName: businessName || undefined,
-          });
-          const replyText = (turn.action?.sampleCommentReply || turn.reply || '').trim();
-          if (replyText) {
-            const res = await replyToLiveComment({
-              commentId: c.id,
-              message: replyText,
-              platform: c.platform,
-              accessToken: c.accessToken,
-            });
-            if (res.ok) {
-              sent += 1;
-              setLiveComments((prev) => prev.map((x) => (x.id === c.id ? { ...x, isReplied: true } : x)));
-            }
-          }
-        } catch {}
+      let lastErr = '';
+      try {
+        const drafts = await generateBatchRepliesAsync({
+          items: targets.map((c) => ({
+            id: c.id,
+            sender: c.username,
+            text: c.text,
+            context: c.postCaption,
+            pageName: c.pageName,
+          })),
+          kind: 'comments',
+          lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
+          aiProvider: settings.aiProvider,
+          aiApiKey: settings.aiApiKey,
+          aiModel: settings.aiModel,
+          businessName: businessName || undefined,
+        });
+
+        const chunkSize = 5;
+        for (let i = 0; i < targets.length; i += chunkSize) {
+          const chunk = targets.slice(i, i + chunkSize);
+          setAutoReplyProgress(`${Math.min(i + chunk.length, targets.length)}/${targets.length}`);
+          await Promise.all(
+            chunk.map(async (c) => {
+              const replyText =
+                drafts[c.id] ||
+                (isKu ? 'سوپاس بۆ کۆمێنتە جوانەکەت! 🌸' : 'Thank you for your comment! 🌸');
+              const res = await replyToLiveComment({
+                commentId: c.id,
+                message: replyText,
+                platform: c.platform,
+                accessToken: c.accessToken,
+              });
+              if (res.ok) {
+                sent += 1;
+                setLiveComments((prev) => prev.map((x) => (x.id === c.id ? { ...x, isReplied: true } : x)));
+              } else if (res.error) {
+                lastErr = res.error;
+              }
+            }),
+          );
+        }
+      } finally {
+        setAutoReplyingAll(false);
+        setAutoReplyProgress('');
       }
-      setAutoReplyingAll(false);
-      setAutoReplyProgress('');
       Alert.alert(
-        isKu ? 'تەواو بوو' : 'Completed',
-        isKu ? `بە سەرکەوتوویی وەڵامی ${sent} کۆمێنت درایەوە بە AI.` : `Auto-replied to ${sent} comments.`,
+        isKu ? 'ئەنجامی وەڵامدانەوە' : 'Reply Result',
+        sent > 0
+          ? isKu
+            ? `بە سەرکەوتوویی وەڵامی ${sent} لە ${targets.length} کۆمێنت درایەوە.${lastErr ? `\n(${lastErr})` : ''}`
+            : `Replied to ${sent}/${targets.length} comments.${lastErr ? ` (${lastErr})` : ''}`
+          : lastErr || (isKu ? 'نەتوانرا وەڵامەکان بنێردرێن' : 'Could not post replies'),
       );
     } else if (inboxOpen === 'dms') {
-      const targets = liveDms.filter((d) => d.isUnreplied && Boolean(d.participantId));
+      const targets = liveDms.filter((d) => d.isUnreplied && Boolean(d.participantId)).slice(0, 20);
       if (targets.length === 0) return;
       setAutoReplyingAll(true);
-      let done = 0;
+      setAutoReplyProgress(isKu ? 'AI...' : 'AI...');
       let sent = 0;
-      for (const dm of targets) {
-        done += 1;
-        setAutoReplyProgress(`${done}/${targets.length}`);
-        try {
-          const turn = await chatWithBotAiAsync({
-            history: [
-              {
-                id: `auto_${dm.conversationId}`,
-                role: 'user',
-                text: `Write a helpful, short customer DM reply in the customer's language to this message from ${dm.participantName} on ${dm.pageName}: "${dm.lastMessage}"`,
-              },
-            ],
-            lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
-            aiProvider: settings.aiProvider,
-            aiApiKey: settings.aiApiKey,
-            aiModel: settings.aiModel,
-            userEmail: user?.email || '',
-            connectedPages: activePageNames,
-            businessName: businessName || undefined,
-          });
-          const replyText = (turn.action?.sampleDmReply || turn.reply || '').trim();
-          if (replyText && dm.participantId) {
-            const res = await sendLiveDmReply({
-              pageId: dm.pageId,
-              recipientId: dm.participantId,
-              message: replyText,
-              accessToken: dm.accessToken,
-            });
-            if (res.ok) {
-              sent += 1;
-              setLiveDms((prev) =>
-                prev.map((x) => (x.conversationId === dm.conversationId ? { ...x, isUnreplied: false, unreadCount: 0 } : x)),
-              );
-            }
-          }
-        } catch {}
+      let lastErr = '';
+      try {
+        const drafts = await generateBatchRepliesAsync({
+          items: targets.map((d) => ({
+            id: d.conversationId,
+            sender: d.participantName,
+            text: d.lastMessage,
+            pageName: d.pageName,
+          })),
+          kind: 'dms',
+          lang: lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'ku',
+          aiProvider: settings.aiProvider,
+          aiApiKey: settings.aiApiKey,
+          aiModel: settings.aiModel,
+          businessName: businessName || undefined,
+        });
+
+        const chunkSize = 5;
+        for (let i = 0; i < targets.length; i += chunkSize) {
+          const chunk = targets.slice(i, i + chunkSize);
+          setAutoReplyProgress(`${Math.min(i + chunk.length, targets.length)}/${targets.length}`);
+          await Promise.all(
+            chunk.map(async (dm) => {
+              const replyText =
+                drafts[dm.conversationId] ||
+                (isKu ? 'بەخێربێیت! چۆن دەتوانین یارمەتیت بدەین؟ 🌸' : 'Welcome! How can we help you? 🌸');
+              if (!dm.participantId) return;
+              const res = await sendLiveDmReply({
+                pageId: dm.pageId,
+                recipientId: dm.participantId,
+                message: replyText,
+                accessToken: dm.accessToken,
+              });
+              if (res.ok) {
+                sent += 1;
+                setLiveDms((prev) =>
+                  prev.map((x) => (x.conversationId === dm.conversationId ? { ...x, isUnreplied: false, unreadCount: 0 } : x)),
+                );
+              } else if (res.error) {
+                lastErr = res.error;
+              }
+            }),
+          );
+        }
+      } finally {
+        setAutoReplyingAll(false);
+        setAutoReplyProgress('');
       }
-      setAutoReplyingAll(false);
-      setAutoReplyProgress('');
       Alert.alert(
-        isKu ? 'تەواو بوو' : 'Completed',
-        isKu ? `بە سەرکەوتوویی وەڵامی ${sent} نامە درایەوە بە AI.` : `Auto-replied to ${sent} messages.`,
+        isKu ? 'ئەنجامی وەڵامدانەوە' : 'DM Result',
+        sent > 0
+          ? isKu
+            ? `بە سەرکەوتوویی وەڵامی ${sent} لە ${targets.length} نامە درایەوە.${lastErr ? `\n(${lastErr})` : ''}`
+            : `Replied to ${sent}/${targets.length} DMs.${lastErr ? ` (${lastErr})` : ''}`
+          : lastErr || (isKu ? 'نەتوانرا نامەکان بنێردرێن' : 'Could not send DMs'),
       );
     }
   };
@@ -1659,6 +1686,26 @@ export default function BotAiAssistantScreen() {
                           <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{c.pageName}</Text>
                         </View>
                       </View>
+                      {(c.postImageUrl || c.postCaption) && (
+                        <View
+                          style={{
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: 6,
+                            borderRadius: 10,
+                            backgroundColor: isDark ? '#0F172A' : '#E2E8F055',
+                            marginTop: 4,
+                          }}
+                        >
+                          {c.postImageUrl ? (
+                            <Image source={{ uri: c.postImageUrl }} style={{ width: 34, height: 34, borderRadius: 7 }} />
+                          ) : null}
+                          <Text style={{ flex: 1, fontSize: 11, color: colors.gray500, textAlign }} numberOfLines={2}>
+                            {c.postCaption || (isKu ? 'پۆستی وێنە/ڤیدیۆ' : 'Media post')}
+                          </Text>
+                        </View>
+                      )}
                       <Text style={{ fontSize: 13, color: colors.black, textAlign, marginTop: 4 }}>{c.text}</Text>
                       <TextInput
                         value={replyDrafts[c.id] || ''}

@@ -299,6 +299,7 @@ export interface LiveCommentItem {
   id: string;
   postId: string;
   postCaption?: string;
+  postImageUrl?: string;
   pageId: string;
   pageName: string;
   platform: 'instagram' | 'facebook';
@@ -502,12 +503,14 @@ export async function fetchLiveCommentsForActivePages(input: {
       if (!tok || !pg.igAccount?.id) return;
       try {
         const res = await fetch(
-          `https://graph.facebook.com/v20.0/${pg.igAccount.id}/media?fields=id,caption,comments.limit(20){id,text,username,timestamp,replies.limit(5){id,username}}&limit=15&access_token=${encodeURIComponent(tok)}`,
+          `https://graph.facebook.com/v20.0/${pg.igAccount.id}/media?fields=id,caption,media_url,thumbnail_url,comments.limit(20){id,text,username,timestamp,replies.limit(5){id,username}}&limit=15&access_token=${encodeURIComponent(tok)}`,
         );
         const json = (await res.json()) as {
           data?: Array<{
             id: string;
             caption?: string;
+            media_url?: string;
+            thumbnail_url?: string;
             comments?: {
               data?: Array<{
                 id: string;
@@ -530,6 +533,7 @@ export async function fetchLiveCommentsForActivePages(input: {
               id: c.id,
               postId: m.id,
               postCaption: m.caption,
+              postImageUrl: m.thumbnail_url || m.media_url,
               pageId: pg.id,
               pageName,
               platform: 'instagram',
@@ -548,12 +552,13 @@ export async function fetchLiveCommentsForActivePages(input: {
       if (!tok) return;
       try {
         const res = await fetch(
-          `https://graph.facebook.com/v20.0/${pg.id}/published_posts?fields=id,message,comments.limit(20){id,message,from,created_time,comment_count}&limit=15&access_token=${encodeURIComponent(tok)}`,
+          `https://graph.facebook.com/v20.0/${pg.id}/published_posts?fields=id,message,full_picture,comments.limit(20){id,message,from,created_time,comment_count}&limit=15&access_token=${encodeURIComponent(tok)}`,
         );
         const json = (await res.json()) as {
           data?: Array<{
             id: string;
             message?: string;
+            full_picture?: string;
             comments?: {
               data?: Array<{ id: string; message?: string; from?: { id?: string; name?: string }; created_time?: string; comment_count?: number }>;
             };
@@ -568,6 +573,7 @@ export async function fetchLiveCommentsForActivePages(input: {
               id: c.id,
               postId: p.id,
               postCaption: p.message,
+              postImageUrl: p.full_picture,
               pageId: pg.id,
               pageName: pg.name,
               platform: 'facebook',
