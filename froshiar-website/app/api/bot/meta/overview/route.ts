@@ -84,24 +84,46 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const mappedPages = rawPages.map((p, idx) => ({
-      id: p.id,
-      name: p.name,
-      pictureUrl: p.picture?.data?.url,
-      accessToken: p.access_token || token,
-      followersCount: p.followers_count ?? p.fan_count,
-      active: body.activePageId ? p.id === body.activePageId : idx === 0,
-      igAccount: p.instagram_business_account
-        ? {
-            id: p.instagram_business_account.id,
-            username: p.instagram_business_account.username,
-            name: p.instagram_business_account.name,
-            profilePictureUrl: p.instagram_business_account.profile_picture_url,
-            followersCount: p.instagram_business_account.followers_count,
-            mediaCount: p.instagram_business_account.media_count,
-          }
-        : undefined,
-    }));
+    const mappedPages = await Promise.all(
+      rawPages.map(async (p, idx) => {
+        let ig = p.instagram_business_account;
+        if (!ig && p.access_token) {
+          try {
+            const pgRes = await fetch(
+              `https://graph.facebook.com/v20.0/${p.id}?fields=instagram_business_account{id,username,name,profile_picture_url,followers_count,media_count},connected_instagram_account{id,username,name,profile_picture_url}&access_token=${encodeURIComponent(p.access_token)}`,
+            );
+            const pgJson = (await pgRes.json()) as {
+              instagram_business_account?: RawMetaPage['instagram_business_account'];
+              connected_instagram_account?: RawMetaPage['instagram_business_account'];
+              error?: { message?: string };
+            };
+            ig = pgJson.instagram_business_account || pgJson.connected_instagram_account;
+            if (!ig && pgJson.error?.message && !apiError) {
+              apiError = pgJson.error.message;
+            }
+          } catch {}
+        }
+
+        return {
+          id: p.id,
+          name: p.name,
+          pictureUrl: p.picture?.data?.url,
+          accessToken: p.access_token || token,
+          followersCount: p.followers_count ?? p.fan_count,
+          active: body.activePageId ? p.id === body.activePageId : idx === 0,
+          igAccount: ig
+            ? {
+                id: ig.id,
+                username: ig.username,
+                name: ig.name,
+                profilePictureUrl: ig.profile_picture_url,
+                followersCount: ig.followers_count,
+                mediaCount: ig.media_count,
+              }
+            : undefined,
+        };
+      }),
+    );
 
     // Strict separation: Instagram tab only returns pages that have an Instagram Business account
     const pages =

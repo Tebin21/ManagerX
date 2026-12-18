@@ -128,7 +128,7 @@ export default function BotAccountsScreen() {
             setLivePostsByPlatform((prev) => ({ ...prev, [platform]: res.posts }));
           }
           if (res.pages.length === 0 && res.notice) {
-            Alert.alert(isKu ? 'ئاگاداری' : 'Notice', res.notice);
+            Alert.alert(isKu ? 'زانیاری Meta API' : 'Meta API Notice', res.notice);
           }
         }
       } finally {
