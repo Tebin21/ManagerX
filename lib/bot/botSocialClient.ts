@@ -1,7 +1,7 @@
 import { Linking } from 'react-native';
 import type { BotAccountConnection, BotPlatform } from './types';
 
-export const BOT_API_BASE = 'https://froshiar.store';
+export const BOT_API_BASE = 'https://www.froshiar.store';
 export const BOT_OAUTH_REDIRECT = 'froshiar://bot/oauth-callback';
 
 export interface OAuthCallbackResult {

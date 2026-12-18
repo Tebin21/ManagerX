@@ -64,6 +64,6 @@ export function decodeOAuthState(raw: string | null): {
 }
 
 export function getCallbackUrl(platform: SupportedOAuthPlatform, origin?: string): string {
-  const base = origin && origin.startsWith('http') ? origin.replace(/\/$/, '') : 'https://froshiar.store';
+  const base = origin && origin.startsWith('http') ? origin.replace(/\/$/, '') : 'https://www.froshiar.store';
   return `${base}/api/bot/oauth/${platform}/callback`;
 }

@@ -1618,8 +1618,8 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
 
             <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/40 text-xs font-mono space-y-1">
               <div className="text-slate-400">Redirect URIs:</div>
-              <div className="text-amber-400 select-all">https://froshiar.store/api/bot/oauth/instagram/callback</div>
-              <div className="text-amber-400 select-all">https://froshiar.store/api/bot/oauth/facebook/callback</div>
+              <div className="text-amber-400 select-all">https://www.froshiar.store/api/bot/oauth/instagram/callback</div>
+              <div className="text-amber-400 select-all">https://www.froshiar.store/api/bot/oauth/facebook/callback</div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1675,7 +1675,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
 
             <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/40 text-xs font-mono space-y-1">
               <div className="text-slate-400">Redirect URI:</div>
-              <div className="text-amber-400 select-all">https://froshiar.store/api/bot/oauth/tiktok/callback</div>
+              <div className="text-amber-400 select-all">https://www.froshiar.store/api/bot/oauth/tiktok/callback</div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1731,7 +1731,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
 
             <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/40 text-xs font-mono space-y-1">
               <div className="text-slate-400">Redirect URI:</div>
-              <div className="text-amber-400 select-all">https://froshiar.store/api/bot/oauth/youtube/callback</div>
+              <div className="text-amber-400 select-all">https://www.froshiar.store/api/bot/oauth/youtube/callback</div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
