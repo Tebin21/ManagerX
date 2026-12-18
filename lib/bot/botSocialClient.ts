@@ -601,12 +601,13 @@ export async function replyToLiveComment(input: {
   try {
     const endpoint =
       input.platform === 'instagram'
-        ? `https://graph.facebook.com/v20.0/${input.commentId}/replies`
-        : `https://graph.facebook.com/v20.0/${input.commentId}/comments`;
-    const form = new URLSearchParams();
-    form.set('message', input.message);
-    form.set('access_token', input.accessToken);
-    const res = await fetch(endpoint, { method: 'POST', body: form });
+        ? `https://graph.facebook.com/v20.0/${input.commentId}/replies?access_token=${encodeURIComponent(input.accessToken)}`
+        : `https://graph.facebook.com/v20.0/${input.commentId}/comments?access_token=${encodeURIComponent(input.accessToken)}`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: input.message }),
+    });
     const data = (await res.json()) as { id?: string; error?: { message?: string } };
     if (!res.ok || data.error) {
       return { ok: false, error: data.error?.message || 'Reply failed' };
