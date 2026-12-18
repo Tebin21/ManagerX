@@ -4,15 +4,10 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  Alert,
-  ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 
 import { Text } from '@/components/ui/AppText';
 import { AppHeader } from '@/components/common/AppHeader';
@@ -41,7 +36,6 @@ const PLATFORM_FILTERS: {
 ];
 
 export default function BotReportsScreen() {
-  const router = useRouter();
   const { isDark, colors } = useAppTheme();
   const { isRTL, language } = useLanguageStore();
   const { width: windowWidth } = useWindowDimensions();
@@ -58,7 +52,6 @@ export default function BotReportsScreen() {
   const [customFrom, setCustomFrom] = useState<string>('');
   const [customTo, setCustomTo] = useState<string>('');
   const [showPeriodModal, setShowPeriodModal] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
 
   const textPrimary = isDark ? '#F8FAFC' : '#0F172A';
   const textSecondary = isDark ? '#94A3B8' : '#64748B';
@@ -127,117 +120,12 @@ export default function BotReportsScreen() {
     return isKu ? 'هەموو کاتەکان' : 'All Time';
   }, [period, customFrom, customTo, isKu]);
 
-  const handleExportPdf = async () => {
-    if (exportingPdf) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setExportingPdf(true);
-    try {
-      const rowsHtml = platformBreakdown
-        .map(
-          (row) => `
-          <tr>
-            <td style="text-transform:uppercase;font-weight:700;">${row.platform}</td>
-            <td>${row.connected ? (isKu ? 'گرێدراوە' : 'Connected') : (isKu ? 'نەبەستراوە' : 'Offline')}</td>
-            <td>${row.posts}</td>
-            <td>${row.comments.toLocaleString()}</td>
-            <td>${row.messages.toLocaleString()}</td>
-          </tr>`,
-        )
-        .join('');
-
-      const html = `
-        <!DOCTYPE html>
-        <html dir="${isRTL ? 'rtl' : 'ltr'}">
-        <head>
-          <meta charset="utf-8" />
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 28px; color: #0F172A; }
-            h1 { margin: 0 0 6px 0; font-size: 22px; color: #0F172A; }
-            .sub { color: #64748B; font-size: 13px; margin-bottom: 20px; }
-            .grid { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
-            .card { flex: 1 1 42%; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px; background: #F8FAFC; }
-            .card-label { font-size: 12px; color: #64748B; margin-bottom: 6px; }
-            .card-val { font-size: 20px; font-weight: 800; color: #0F172A; }
-            table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-            th, td { border-bottom: 1px solid #E2E8F0; padding: 10px 8px; text-align: ${isRTL ? 'right' : 'left'}; font-size: 13px; }
-            th { background: #F1F5F9; font-weight: 700; }
-          </style>
-        </head>
-        <body>
-          <h1>${isKu ? 'ڕاپۆرتی بۆتەکەم — فرۆشیار' : 'My Bot Report — Froshiar'}</h1>
-          <div class="sub">${isKu ? 'ماوە:' : 'Period:'} ${periodLabel}</div>
-          <div class="grid">
-            <div class="card">
-              <div class="card-label">${isKu ? 'کۆی پۆستەکان' : 'Total Posts'}</div>
-              <div class="card-val">${metrics.totalPosts}</div>
-            </div>
-            <div class="card">
-              <div class="card-label">${isKu ? 'وەڵامی کۆمێنتەکان' : 'Comments Replied'}</div>
-              <div class="card-val">${metrics.totalCommentsReplied.toLocaleString()}</div>
-            </div>
-            <div class="card">
-              <div class="card-label">${isKu ? 'وەڵامی نامەکان (DM)' : 'DMs Replied'}</div>
-              <div class="card-val">${metrics.totalMessagesReplied.toLocaleString()}</div>
-            </div>
-            <div class="card">
-              <div class="card-label">${isKu ? 'هەژمارە گرێدراوەکان' : 'Connected Accounts'}</div>
-              <div class="card-val">${metrics.connectedCount} / 4</div>
-            </div>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>${isKu ? 'پلاتفۆرم' : 'Platform'}</th>
-                <th>${isKu ? 'دۆخ' : 'Status'}</th>
-                <th>${isKu ? 'پۆست' : 'Posts'}</th>
-                <th>${isKu ? 'کۆمێنت' : 'Comments'}</th>
-                <th>${isKu ? 'نامە' : 'DMs'}</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
-        </body>
-        </html>
-      `;
-      const { uri } = await Print.printToFileAsync({ html });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf' });
-      }
-    } catch {
-      Alert.alert(isKu ? 'هەڵە' : 'Error', isKu ? 'دروستکردنی PDF سەرکەوتوو نەبوو' : 'Failed to export PDF');
-    } finally {
-      setExportingPdf(false);
-    }
-  };
-
   const cardBg = isDark ? colors.gray100 : '#FFFFFF';
   const borderCol = isDark ? colors.gray200 : '#E2E8F0';
 
   return (
     <View style={[styles.root, { backgroundColor: colors.gray50 }]}>
-      <AppHeader
-        title={isKu ? 'ڕاپۆرت و ئاماری بۆتەکەم' : 'My Bot Reports'}
-        rightAction={
-          <TouchableOpacity
-            onPress={handleExportPdf}
-            disabled={exportingPdf}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 12,
-              backgroundColor: 'rgba(255,255,255,0.18)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {exportingPdf ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Ionicons name="document-text-outline" size={20} color="#FFFFFF" />
-            )}
-          </TouchableOpacity>
-        }
-      />
+      <AppHeader title={isKu ? 'ڕاپۆرت و ئاماری بۆتەکەم' : 'My Bot Reports'} />
 
       <ScrollView contentContainerStyle={[styles.scrollContent, contentContainerStyle]} showsVerticalScrollIndicator={false}>
         {/* Period Filter + Post Count Row */}
@@ -429,8 +317,6 @@ export default function BotReportsScreen() {
           if (to) setCustomTo(to);
           setShowPeriodModal(false);
         }}
-        onExportPdf={handleExportPdf}
-        isExportingPdf={exportingPdf}
       />
     </View>
   );
