@@ -41,6 +41,7 @@ import {
   type BotChatMessage,
   type BotChatSession,
 } from '@/lib/bot/botAiEngine';
+import { publishToSocialApi } from '@/lib/bot/botSocialClient';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 
 export default function BotAiAssistantScreen() {
@@ -56,7 +57,7 @@ export default function BotAiAssistantScreen() {
 
   const user = useAuthStore((s) => s.user);
   const { settings, initForUser } = useSponsorStore();
-  const { addPost, updateRules } = useBotStore();
+  const { addPost, updateRules, connections } = useBotStore();
 
   useEffect(() => {
     initForUser(user?.email);
@@ -382,40 +383,102 @@ export default function BotAiAssistantScreen() {
     }
   };
 
-  const handleExecuteBotAction = (action: BotAiAction, status: 'published' | 'scheduled') => {
+  const handleExecuteBotAction = async (action: BotAiAction, status: 'published' | 'scheduled') => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     updateRules({
       autoReplyComments: action.autoReplyComments,
       autoReplyMessages: action.autoReplyMessages,
     });
+
+    const scheduledAt =
+      status === 'scheduled' ? new Date(Date.now() + 3600 * 1000).toISOString() : undefined;
+
+    const targetKey = action.platform === 'facebook_instagram' ? 'facebook' : action.platform;
+    const conn = connections?.[targetKey] || connections?.[action.platform];
+
+    if (!conn?.connected || !conn?.accessToken) {
+      addPost({
+        platform: action.platform,
+        caption: action.caption,
+        mediaType: action.mediaType,
+        mediaUri: lastImageUri,
+        status: 'draft',
+        scheduledAt,
+        autoReplyComments: action.autoReplyComments,
+        autoReplyMessages: action.autoReplyMessages,
+      });
+      Alert.alert(
+        isKu ? 'ئەکاونت نەبەستراوەتەوە' : 'Account Not Connected',
+        isKu
+          ? 'پۆستەکە وەک ڕەشنووس پاشەکەوت کرا. بۆ بڵاوکردنەوەی ڕاستەقینە سەرەتا ئەکاونتەکەت لە «بەستنەوەی ئەکاونتەکان» ببەستەرەوە.'
+          : 'Saved as draft. Connect your social account via OAuth first to publish directly.',
+        [
+          { text: isKu ? 'باشە' : 'OK' },
+          {
+            text: isKu ? 'بەستنەوەی ئەکاونت' : 'Connect Account',
+            onPress: () => router.push('/(app)/bot/accounts' as never),
+          },
+        ],
+      );
+      return;
+    }
+
+    const res = await publishToSocialApi({
+      platform: action.platform,
+      caption: action.caption,
+      mediaUrl: lastImageUri?.startsWith('http') ? lastImageUri : undefined,
+      mediaType: action.mediaType,
+      scheduledAt,
+      connection: conn,
+    });
+
+    if (!res.ok) {
+      addPost({
+        platform: action.platform,
+        caption: action.caption,
+        mediaType: action.mediaType,
+        mediaUri: lastImageUri,
+        status: 'draft',
+        scheduledAt,
+        autoReplyComments: action.autoReplyComments,
+        autoReplyMessages: action.autoReplyMessages,
+      });
+      Alert.alert(
+        isKu ? 'بڵاوکردنەوە سەرکەوتوو نەبوو' : 'Publish Failed',
+        res.error || (isKu ? 'هەڵەیەک لە ناردن بۆ پلاتفۆرمەکە ڕوویدا' : 'Platform API error'),
+      );
+      return;
+    }
+
     addPost({
       platform: action.platform,
       caption: action.caption,
       mediaType: action.mediaType,
       mediaUri: lastImageUri,
       status,
-      scheduledAt:
-        status === 'scheduled' ? new Date(Date.now() + 3600 * 1000).toISOString() : undefined,
+      scheduledAt,
+      externalPostId: res.externalPostId,
+      publishedUrl: res.publishedUrl,
       autoReplyComments: action.autoReplyComments,
       autoReplyMessages: action.autoReplyMessages,
     });
 
     Alert.alert(
-      isKu ? 'سەرکەوتوو بوو' : 'Done',
+      isKu ? 'بە ڕاستی بڵاوکرایەوە' : 'Published!',
       status === 'published'
         ? isKu
-          ? 'پۆستەکە و وەڵامدانەوەی ئۆتۆماتیک لە بەشی «بینینی پۆستەکان» تۆمارکران.'
-          : 'Post & auto-reply saved to View Posts.'
+          ? 'پۆستەکە بە سەرکەوتوویی لەسەر ئەکاونتەکەت بڵاوکرایەوە.'
+          : 'Post published directly to your connected account.'
         : isKu
-        ? 'پۆستەکە خرایە خشتەی بڵاوکردنەوە لە بەشی «بینینی پۆستەکان».'
-        : 'Post scheduled in View Posts.',
+        ? 'پۆستەکە بە سەرکەوتوویی خشتەدانرا.'
+        : 'Post scheduled on your connected account.',
       [
         { text: isKu ? 'باشە' : 'OK' },
         {
           text: isKu ? 'بینینی پۆستەکان' : 'View Posts',
           onPress: () => router.push('/(app)/bot/posts' as never),
         },
-      ]
+      ],
     );
   };
 

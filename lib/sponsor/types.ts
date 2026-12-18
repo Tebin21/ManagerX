@@ -49,6 +49,15 @@ export interface SponsorTutorialItem {
   createdAt: string;
 }
 
+export interface BotOAuthConfig {
+  metaAppId?: string;
+  metaAppSecret?: string;
+  tiktokClientKey?: string;
+  tiktokClientSecret?: string;
+  youtubeClientId?: string;
+  youtubeClientSecret?: string;
+}
+
 export interface SponsorSettings {
   enabledIOS: boolean;
   enabledAndroid: boolean;
@@ -64,6 +73,7 @@ export interface SponsorSettings {
   tutorials: SponsorTutorialItem[];
   botTutorials?: SponsorTutorialItem[];
   botTutorialPlatforms?: Partial<Record<SponsorPlatform | 'general', boolean>>;
+  botOAuthConfig?: BotOAuthConfig;
   updatedAt?: string;
 }
 

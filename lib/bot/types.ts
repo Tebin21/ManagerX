@@ -10,12 +10,27 @@ export interface BotPostItem {
   mediaUri?: string;
   status: BotPostStatus;
   scheduledAt?: string;
+  externalPostId?: string;
+  publishedUrl?: string;
   autoReplyComments: boolean;
   autoReplyMessages: boolean;
   commentsReplied: number;
   messagesReplied: number;
   likes: number;
   createdAt: string;
+}
+
+export interface BotAccountConnection {
+  platform: BotPlatform;
+  connected: boolean;
+  accountName?: string;
+  accountId?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  pageId?: string;
+  igUserId?: string;
+  connectedAt?: string;
+  mode?: 'oauth' | 'manual_token';
 }
 
 export interface BotAutomationRules {

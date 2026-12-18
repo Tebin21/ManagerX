@@ -16,6 +16,7 @@ import {
   Eye,
   EyeOff,
   Bot,
+  KeyRound,
   Loader2,
   X,
   Sparkles,
@@ -79,6 +80,14 @@ interface SponsorSettings {
   tutorials: TutorialItem[];
   botTutorials?: TutorialItem[];
   botTutorialPlatforms?: Partial<Record<TutorialItem['platform'], boolean>>;
+  botOAuthConfig?: {
+    metaAppId?: string;
+    metaAppSecret?: string;
+    tiktokClientKey?: string;
+    tiktokClientSecret?: string;
+    youtubeClientId?: string;
+    youtubeClientSecret?: string;
+  };
   updatedAt?: string;
 }
 
@@ -192,6 +201,14 @@ const DEFAULT_SETTINGS: SponsorSettings = {
     facebook: true,
     youtube: true,
   },
+  botOAuthConfig: {
+    metaAppId: '',
+    metaAppSecret: '',
+    tiktokClientKey: '',
+    tiktokClientSecret: '',
+    youtubeClientId: '',
+    youtubeClientSecret: '',
+  },
 };
 
 function cleanEmailDocId(email: string) {
@@ -238,7 +255,7 @@ const EMPTY_AI_STATS: AiStatsDoc = {
 
 export default function SponsorManagement({ isDarkMode, language }: { isDarkMode: boolean; language: 'ku' | 'en' }) {
   const isKu = language === 'ku';
-  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'tutorials' | 'bot_tutorials' | 'ai'>('topups');
+  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'tutorials' | 'bot_tutorials' | 'bot_oauth' | 'ai'>('topups');
   const [aiStats, setAiStats] = useState<AiStatsDoc>(EMPTY_AI_STATS);
   const [testingAi, setTestingAi] = useState(false);
   const [aiTestResult, setAiTestResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -283,6 +300,10 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
           botTutorialPlatforms: {
             ...DEFAULT_SETTINGS.botTutorialPlatforms,
             ...(d.botTutorialPlatforms || {}),
+          },
+          botOAuthConfig: {
+            ...DEFAULT_SETTINGS.botOAuthConfig,
+            ...(d.botOAuthConfig || {}),
           },
         });
       }
@@ -629,6 +650,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
             { id: 'payments' as const, label: isKu ? 'پەیمێنت و کۆمیشن' : 'Payments & Commission', icon: <CreditCard className="w-4 h-4" /> },
             { id: 'tutorials' as const, label: isKu ? 'فێرکاری سپۆنسەر' : 'Sponsor Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
             { id: 'bot_tutorials' as const, label: isKu ? 'فێرکاری بۆتەکەم' : 'Bot Tutorials', icon: <Bot className="w-4 h-4" /> },
+            { id: 'bot_oauth' as const, label: isKu ? 'ڕەبتی پلاتفۆرمەکان (OAuth)' : 'Social OAuth API', icon: <KeyRound className="w-4 h-4" /> },
             { id: 'ai' as const, label: isKu ? 'زیرەکی دەستکرد (AI)' : 'AI Monitor & API', icon: <Sparkles className="w-4 h-4" /> },
           ].map((t) => (
             <button
@@ -1571,6 +1593,189 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* TAB 6: SOCIAL OAUTH & API KEYS */}
+      {subTab === 'bot_oauth' && (
+        <div className="space-y-4">
+          {/* Meta (Instagram & Facebook) */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-sm">Instagram & Facebook (Meta Graph API)</h3>
+              <span
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                  settings.botOAuthConfig?.metaAppId && settings.botOAuthConfig?.metaAppSecret
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-slate-700/40 text-slate-400'
+                }`}
+              >
+                {settings.botOAuthConfig?.metaAppId && settings.botOAuthConfig?.metaAppSecret
+                  ? isKu ? 'کلیل دانراوە' : 'Configured'
+                  : isKu ? 'کلیل دانەنراوە' : 'Not Configured'}
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/40 text-xs font-mono space-y-1">
+              <div className="text-slate-400">Redirect URIs:</div>
+              <div className="text-amber-400 select-all">https://froshiar.store/api/bot/oauth/instagram/callback</div>
+              <div className="text-amber-400 select-all">https://froshiar.store/api/bot/oauth/facebook/callback</div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Meta App ID</label>
+                <input
+                  type="text"
+                  placeholder="123456789012345"
+                  value={settings.botOAuthConfig?.metaAppId || ''}
+                  onChange={(e) =>
+                    setSettings((p) => ({
+                      ...p,
+                      botOAuthConfig: { ...(p.botOAuthConfig || {}), metaAppId: e.target.value },
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Meta App Secret</label>
+                <input
+                  type="password"
+                  placeholder="••••••••••••"
+                  value={settings.botOAuthConfig?.metaAppSecret || ''}
+                  onChange={(e) =>
+                    setSettings((p) => ({
+                      ...p,
+                      botOAuthConfig: { ...(p.botOAuthConfig || {}), metaAppSecret: e.target.value },
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* TikTok */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-sm">TikTok (Content Posting API)</h3>
+              <span
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                  settings.botOAuthConfig?.tiktokClientKey && settings.botOAuthConfig?.tiktokClientSecret
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-slate-700/40 text-slate-400'
+                }`}
+              >
+                {settings.botOAuthConfig?.tiktokClientKey && settings.botOAuthConfig?.tiktokClientSecret
+                  ? isKu ? 'کلیل دانراوە' : 'Configured'
+                  : isKu ? 'کلیل دانەنراوە' : 'Not Configured'}
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/40 text-xs font-mono space-y-1">
+              <div className="text-slate-400">Redirect URI:</div>
+              <div className="text-amber-400 select-all">https://froshiar.store/api/bot/oauth/tiktok/callback</div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">TikTok Client Key</label>
+                <input
+                  type="text"
+                  placeholder="aw..."
+                  value={settings.botOAuthConfig?.tiktokClientKey || ''}
+                  onChange={(e) =>
+                    setSettings((p) => ({
+                      ...p,
+                      botOAuthConfig: { ...(p.botOAuthConfig || {}), tiktokClientKey: e.target.value },
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">TikTok Client Secret</label>
+                <input
+                  type="password"
+                  placeholder="••••••••••••"
+                  value={settings.botOAuthConfig?.tiktokClientSecret || ''}
+                  onChange={(e) =>
+                    setSettings((p) => ({
+                      ...p,
+                      botOAuthConfig: { ...(p.botOAuthConfig || {}), tiktokClientSecret: e.target.value },
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* YouTube */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-sm">YouTube (Google OAuth 2.0 / Data API v3)</h3>
+              <span
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                  settings.botOAuthConfig?.youtubeClientId && settings.botOAuthConfig?.youtubeClientSecret
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-slate-700/40 text-slate-400'
+                }`}
+              >
+                {settings.botOAuthConfig?.youtubeClientId && settings.botOAuthConfig?.youtubeClientSecret
+                  ? isKu ? 'کلیل دانراوە' : 'Configured'
+                  : isKu ? 'کلیل دانەنراوە' : 'Not Configured'}
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-700/40 text-xs font-mono space-y-1">
+              <div className="text-slate-400">Redirect URI:</div>
+              <div className="text-amber-400 select-all">https://froshiar.store/api/bot/oauth/youtube/callback</div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Google Client ID</label>
+                <input
+                  type="text"
+                  placeholder="...apps.googleusercontent.com"
+                  value={settings.botOAuthConfig?.youtubeClientId || ''}
+                  onChange={(e) =>
+                    setSettings((p) => ({
+                      ...p,
+                      botOAuthConfig: { ...(p.botOAuthConfig || {}), youtubeClientId: e.target.value },
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 mb-1 block">Google Client Secret</label>
+                <input
+                  type="password"
+                  placeholder="••••••••••••"
+                  value={settings.botOAuthConfig?.youtubeClientSecret || ''}
+                  onChange={(e) =>
+                    setSettings((p) => ({
+                      ...p,
+                      botOAuthConfig: { ...(p.botOAuthConfig || {}), youtubeClientSecret: e.target.value },
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          <button
+            onClick={() => saveSettingsToFirestore(settings)}
+            disabled={savingSettings}
+            className="px-5 py-2.5 rounded-2xl bg-amber-500 text-slate-950 font-bold text-sm flex items-center gap-2 cursor-pointer"
+          >
+            {savingSettings ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            <span>{isKu ? 'پاشەکەوتکردنی کلیلەکان' : 'Save OAuth Keys'}</span>
+          </button>
         </div>
       )}
 
