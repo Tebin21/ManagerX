@@ -28,6 +28,10 @@ export const useBotStore = create<BotState>()(
         replyTone: 'friendly',
         includeProductPrices: true,
         connectedPlatforms: [],
+        dmGreetingTemplate: 'سڵاو {name} گیان 🌸\nسوپاس بۆ پەیامەکەت!',
+        dmBusinessInfo: '',
+        dmAutoReplyMode: 'ai_plus_greeting',
+        dmIncludeSenderName: true,
       },
       addPost: (input) => {
         const item: BotPostItem = {

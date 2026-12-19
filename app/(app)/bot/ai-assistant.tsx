@@ -68,7 +68,7 @@ export default function BotAiAssistantScreen() {
 
   const user = useAuthStore((s) => s.user);
   const { settings, initForUser } = useSponsorStore();
-  const { addPost, updateRules, connections } = useBotStore();
+  const { addPost, updateRules, connections, rules } = useBotStore();
   const businessName = useBusinessStore((s) => s.name);
 
   const activeIgPages = useMemo(
@@ -726,6 +726,9 @@ export default function BotAiAssistantScreen() {
           aiApiKey: settings.aiApiKey,
           aiModel: settings.aiModel,
           businessName: businessName || undefined,
+          dmGreetingTemplate: rules.dmGreetingTemplate,
+          dmBusinessInfo: rules.dmBusinessInfo,
+          dmIncludeSenderName: rules.dmIncludeSenderName,
         });
 
         const chunkSize = 5;
@@ -785,6 +788,9 @@ export default function BotAiAssistantScreen() {
           aiApiKey: settings.aiApiKey,
           aiModel: settings.aiModel,
           businessName: businessName || undefined,
+          dmGreetingTemplate: rules.dmGreetingTemplate,
+          dmBusinessInfo: rules.dmBusinessInfo,
+          dmIncludeSenderName: rules.dmIncludeSenderName,
         });
 
         const chunkSize = 5;

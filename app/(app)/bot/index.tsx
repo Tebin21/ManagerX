@@ -54,6 +54,16 @@ export default function BotHubScreen() {
       onPress: () => router.push('/(app)/bot/ai-assistant' as never),
     },
     {
+      id: 'auto-reply',
+      icon: 'chatbubbles-outline' as const,
+      color: '#0EA5E9',
+      circleBg: '#F0F9FF',
+      circleBorder: '#BAE6FD',
+      title: isAr ? 'الرد التلقائي للرسائل' : isKu ? 'وەڵامدانەوەی نامەکان' : 'Auto-Reply DMs',
+      sub: isAr ? 'ترحيب ومعلومات مخصصة' : isKu ? 'وەڵامی ئۆتۆماتیکی و زانیاری' : 'Auto-reply & custom info',
+      onPress: () => router.push('/(app)/bot/auto-reply' as never),
+    },
+    {
       id: 'accounts',
       icon: 'link-outline' as const,
       color: '#EC4899',

@@ -457,6 +457,20 @@ Return ONLY valid JSON (no markdown, no code fences) with this exact shape:
   }
 }
 
+export function applyDmTemplateVariables(
+  template: string,
+  senderName?: string,
+  pageName?: string,
+): string {
+  const cleanName = (senderName || '').trim() || 'هاوڕێ';
+  const firstName = cleanName.split(/\s+/)[0] || cleanName;
+  const cleanPage = (pageName || '').trim() || 'Froshiar';
+  return template
+    .replace(/\{name\}|\{ناو\}/gi, firstName)
+    .replace(/\{full_name\}/gi, cleanName)
+    .replace(/\{page\}|\{پەیج\}/gi, cleanPage);
+}
+
 export async function generateBatchRepliesAsync(params: {
   items: Array<{ id: string; sender: string; text: string; context?: string; pageName?: string }>;
   kind: 'comments' | 'dms';
@@ -465,6 +479,9 @@ export async function generateBatchRepliesAsync(params: {
   aiApiKey?: string;
   aiModel?: string;
   businessName?: string;
+  dmGreetingTemplate?: string;
+  dmBusinessInfo?: string;
+  dmIncludeSenderName?: boolean;
 }): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   if (params.items.length === 0) return out;
@@ -489,18 +506,34 @@ export async function generateBatchRepliesAsync(params: {
     text: it.text,
     post: (it.context || '').slice(0, 80),
     page: it.pageName || '',
+    personalizedGreeting:
+      params.kind === 'dms' && params.dmGreetingTemplate?.trim()
+        ? applyDmTemplateVariables(params.dmGreetingTemplate, it.sender, it.pageName || params.businessName || '')
+        : undefined,
   }));
+
+  const dmCustomBlock =
+    params.kind === 'dms'
+      ? `
+DM Auto-Reply Customization:
+${params.dmIncludeSenderName !== false ? '- Address the sender by their first/display name naturally at the start of the reply.' : ''}
+${params.dmGreetingTemplate?.trim() ? `- Start each DM reply using the item's "personalizedGreeting" (adapted naturally to the sender's language if needed).` : ''}
+${params.dmBusinessInfo?.trim() ? `- Use ONLY this verified store/business info provided by the owner when answering questions (prices, location, delivery, phone, details):\n"""\n${params.dmBusinessInfo.trim()}\n"""` : ''}`
+      : '';
 
   const prompt = `You are replying as the official store/page (${params.businessName || 'Froshiar Store'}).
 Read EACH ${params.kind === 'comments' ? 'comment' : 'DM'} and its postCaption carefully and write a tailored, natural, short reply for EACH item.
+${dmCustomBlock}
 Rules:
 1. Match the sender's exact language (Kurdish Sorani, Arabic, or English). If emoji-only or unclear (or Kurdish written in Latin like "Ak bzhin" / "bzhin" / "shaza"), use ${defaultLang}.
 2. If the ${params.kind === 'comments' ? 'comment' : 'DM'} is praise, a compliment, or emojis (e.g. "🔥", "👏", "بژین", "شازە", "Ak bzhin"), reply with a warm, specific thank-you matching the vibe (1 short sentence + optional emoji).
-3. If the ${params.kind === 'comments' ? 'comment' : 'DM'} asks ANY question or asks about price, details, ordering, download, availability, or location (e.g. "?", "؟", "چەندە", "نرخ", "چۆن", "کوا", "بۆچی", "price", "how", "where", "بكم", "كيف"), give a brief helpful answer based on postCaption AND clearly end the reply with:
+3. ${params.kind === 'comments'
+    ? `If the comment asks ANY question or asks about price, details, ordering, download, availability, or location (e.g. "?", "؟", "چەندە", "نرخ", "چۆن", "کوا", "بۆچی", "price", "how", "where", "بكم", "كيف"), give a brief helpful answer based on postCaption AND clearly end the reply with:
    - Kurdish Sorani: "بۆ زانیاری زیاتر نامە بنێرە 📩"
    - Arabic: "للمزيد من المعلومات راسلنا على الخاص 📩"
-   - English: "Send us a DM for more details 📩"
-4. Keep replies concise (1-2 short sentences) and do not repeat the exact same generic reply across different questions.
+   - English: "Send us a DM for more details 📩"`
+    : `If the DM asks a question, answer helpfully and clearly using the store/business info above (if provided) and invite them to reply if they need anything else.`}
+4. Keep replies concise and natural, and do not repeat the exact same generic reply across different questions.
 5. Return ONLY a valid JSON object mapping each "id" to its reply string: {"<id>": "<reply>"}.
 
 Items:

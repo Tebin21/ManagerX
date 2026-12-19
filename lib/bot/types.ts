@@ -70,4 +70,8 @@ export interface BotAutomationRules {
   replyTone: 'friendly' | 'formal' | 'sales';
   includeProductPrices: boolean;
   connectedPlatforms: BotPlatform[];
+  dmGreetingTemplate?: string;
+  dmBusinessInfo?: string;
+  dmAutoReplyMode?: 'ai_plus_greeting' | 'greeting_only';
+  dmIncludeSenderName?: boolean;
 }
