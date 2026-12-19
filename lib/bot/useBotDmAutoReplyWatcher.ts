@@ -8,7 +8,7 @@ import { useBusinessStore } from '@/store/businessStore';
 import { applyDmTemplateVariables, generateBatchRepliesAsync } from './botAiEngine';
 import { fetchLiveConversationsForActivePages, sendLiveDmReply } from './botSocialClient';
 
-const POLL_INTERVAL_MS = 45_000;
+const POLL_INTERVAL_MS = 12_000;
 
 export function useBotDmAutoReplyWatcher() {
   const rules = useBotStore((s) => s.rules);
@@ -33,7 +33,15 @@ export function useBotDmAutoReplyWatcher() {
       if (cancelled || busyRef.current) return;
       busyRef.current = true;
       try {
-        const dms = await fetchLiveConversationsForActivePages({ igPages, fbPages });
+        const errs: string[] = [];
+        const dms = await fetchLiveConversationsForActivePages({
+          igPages,
+          fbPages,
+          onError: (e) => errs.push(e),
+        });
+        if (errs.length > 0) {
+          console.log('[BotAutoReplyDM] fetch errors:', errs.join(' | '));
+        }
         if (cancelled) return;
 
         const targets = dms.filter((d) => {
@@ -42,6 +50,7 @@ export function useBotDmAutoReplyWatcher() {
           return !repliedKeysRef.current.has(dedupeKey);
         }).slice(0, 10);
 
+        console.log(`[BotAutoReplyDM] fetched=${dms.length} unrepliedTargets=${targets.length}`);
         if (targets.length === 0) return;
 
         const greetingTpl =
@@ -91,6 +100,7 @@ export function useBotDmAutoReplyWatcher() {
             accessToken: dm.accessToken,
             platform: dm.platform,
           });
+          console.log('[BotAutoReplyDM] sent to', dm.participantName, 'ok=', res.ok, res.error || '');
           if (res.ok) {
             repliedKeysRef.current.add(dedupeKey);
           }
@@ -102,7 +112,7 @@ export function useBotDmAutoReplyWatcher() {
       }
     };
 
-    const initialTimer = setTimeout(runCycle, 4000);
+    const initialTimer = setTimeout(runCycle, 1500);
     const interval = setInterval(runCycle, POLL_INTERVAL_MS);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') runCycle();

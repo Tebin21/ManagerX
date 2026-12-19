@@ -874,24 +874,40 @@ export async function fetchLiveConversationsForActivePages(input: {
           }>;
         };
         if (json.error?.message) {
+          console.log('[BotDMs] IG error:', pg.name, json.error.message);
           input.onError?.(`IG (${pg.name}): ${json.error.message}`);
           return;
         }
         const pageName = pg.igAccount?.username ? `@${pg.igAccount.username}` : pg.name;
         for (const conv of json.data || []) {
-          const other = conv.participants?.data?.find((pt) => pt.id !== pg.igAccount?.id && pt.id !== pg.id);
+          const other = conv.participants?.data?.find(
+            (pt) =>
+              pt.id !== pg.igAccount?.id &&
+              pt.id !== pg.id &&
+              (!pg.igAccount?.username || pt.username !== pg.igAccount.username),
+          );
           const lastMsgObj = conv.messages?.data?.[0];
           const lastMsg = lastMsgObj?.message || '';
           const lastFromId = lastMsgObj?.from?.id;
+          const isFromPageByUsername =
+            Boolean(pg.igAccount?.username) &&
+            lastMsgObj?.from?.username === pg.igAccount?.username;
           const isUnreplied =
-            Boolean(lastFromId) && lastFromId !== pg.id && lastFromId !== pg.igAccount?.id;
+            Boolean(lastFromId) &&
+            lastFromId !== pg.id &&
+            lastFromId !== pg.igAccount?.id &&
+            !isFromPageByUsername;
+          const resolvedParticipantId = other?.id || (isUnreplied ? lastFromId : undefined);
           dms.push({
             conversationId: conv.id,
             pageId: pg.id,
             pageName,
             platform: 'instagram',
-            participantId: other?.id,
-            participantName: other?.username ? `@${other.username}` : other?.name || 'Instagram User',
+            participantId: resolvedParticipantId,
+            participantName:
+              other?.username
+                ? `@${other.username}`
+                : other?.name || lastMsgObj?.from?.username || lastMsgObj?.from?.name || 'Instagram User',
             lastMessage: lastMsg,
             lastMessageId: lastMsgObj?.id,
             unreadCount: isUnreplied ? 1 : 0,

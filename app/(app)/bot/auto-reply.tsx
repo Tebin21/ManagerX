@@ -175,9 +175,13 @@ export default function BotAutoReplyMessagesScreen() {
         }
         Alert.alert(
           isKu ? 'هەموو نامەکان وەڵام دراونەتەوە' : 'All Caught Up',
-          isKu
-            ? 'لە ئێستادا هیچ نامەیەکی وەڵامنەدراوەی نوێ نییە.'
-            : 'No unreplied DMs found right now.',
+          dms.length > 0
+            ? isKu
+              ? `${dms.length} گفتوگۆ پشکنرا، هەموویان پێشتر وەڵام دراونەتەوە.`
+              : `Checked ${dms.length} conversations; all are already replied.`
+            : isKu
+            ? 'لە ئێستادا هیچ نامەیەکی نوێ لە ئینستاگرام/فەیسبووک نەدۆزرایەوە.'
+            : 'No conversations found on Instagram/Facebook right now.',
         );
         return;
       }
