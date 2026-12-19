@@ -146,7 +146,15 @@ export async function publishDirectToMetaPages(input: {
   igPages: BotMetaPage[];
   fbPages: BotMetaPage[];
   fallbackConn?: BotAccountConnection;
-}): Promise<{ ok: boolean; externalPostId?: string; publishedUrl?: string; publishedCount?: number; error?: string }> {
+}): Promise<{
+  ok: boolean;
+  externalPostId?: string;
+  publishedUrl?: string;
+  publishedCount?: number;
+  skippedIgNoImage?: boolean;
+  needsImage?: boolean;
+  error?: string;
+}> {
   const wantIg = input.platform === 'instagram' || input.platform === 'facebook_instagram';
   const wantFb = input.platform === 'facebook' || input.platform === 'facebook_instagram';
 
@@ -161,21 +169,31 @@ export async function publishDirectToMetaPages(input: {
 
   let publicImageUrl = input.localMediaUri?.startsWith('http') ? input.localMediaUri : undefined;
   const isLocalFile = Boolean(input.localMediaUri && !input.localMediaUri.startsWith('http'));
+  let skippedIgNoImage = false;
 
   if (wantIg && targetIg.length > 0 && !publicImageUrl) {
     if (!isLocalFile || !input.localMediaUri) {
-      return { ok: false, error: 'بۆ پۆستکردن لە ئینستاگرام پێویستە وێنەیەک هەڵبژێریت.' };
+      if (wantFb && targetFb.length > 0) {
+        skippedIgNoImage = true;
+      } else {
+        return {
+          ok: false,
+          needsImage: true,
+          error: 'بۆ پۆستکردن لە ئینستاگرام پێویستە وێنەیەک هەڵبژێریت.',
+        };
+      }
+    } else {
+      const helperPage = targetIg[0] || targetFb[0];
+      const helperToken = helperPage?.accessToken || input.fallbackConn?.accessToken || '';
+      if (!helperPage?.id || !helperToken) {
+        return { ok: false, error: 'تۆکنی پەیجی فەیسبووک بۆ ناردنی وێنە بەردەست نییە.' };
+      }
+      const uploaded = await uploadLocalImageToFbTemp(helperPage.id, helperToken, input.localMediaUri);
+      if (!uploaded.publicUrl) {
+        return { ok: false, error: uploaded.error || 'نەتوانرا وێنەکە باربکرێت.' };
+      }
+      publicImageUrl = uploaded.publicUrl;
     }
-    const helperPage = targetIg[0] || targetFb[0];
-    const helperToken = helperPage?.accessToken || input.fallbackConn?.accessToken || '';
-    if (!helperPage?.id || !helperToken) {
-      return { ok: false, error: 'تۆکنی پەیجی فەیسبووک بۆ ناردنی وێنە بەردەست نییە.' };
-    }
-    const uploaded = await uploadLocalImageToFbTemp(helperPage.id, helperToken, input.localMediaUri);
-    if (!uploaded.publicUrl) {
-      return { ok: false, error: uploaded.error || 'نەتوانرا وێنەکە باربکرێت.' };
-    }
-    publicImageUrl = uploaded.publicUrl;
   }
 
   let successCount = 0;
@@ -299,6 +317,7 @@ export async function publishDirectToMetaPages(input: {
     externalPostId: lastId,
     publishedUrl: lastUrl,
     publishedCount: successCount,
+    skippedIgNoImage,
     error: successCount > 0 ? undefined : lastErr || 'نەتوانرا پۆستەکە بڵاوبکرێتەوە.',
   };
 }

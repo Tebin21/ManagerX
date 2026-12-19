@@ -429,6 +429,30 @@ export default function BotAiAssistantScreen() {
     }
   };
 
+  const handlePickActionImage = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          isKu ? 'مۆڵەت پێویستە' : 'Permission Needed',
+          isKu ? 'تکایە ڕێگە بە بینینی وێنەکان بدە.' : 'Please allow photo library access.',
+        );
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.75,
+      });
+      if (!res.canceled && res.assets[0]?.uri) {
+        setLastImageUri(res.assets[0].uri);
+        Haptics.selectionAsync().catch(() => {});
+      }
+    } catch {
+      Alert.alert(isKu ? 'هەڵە' : 'Error', isKu ? 'نەتوانرا وێنە هەڵبژێردرێت.' : 'Could not pick image.');
+    }
+  };
+
   const handleToggleVoice = async () => {
     if (isRecording && recordingRef) {
       try {
@@ -529,7 +553,14 @@ export default function BotAiAssistantScreen() {
     }
 
     if (msgId) setPublishingAction(msgId);
-    let res: { ok: boolean; externalPostId?: string; publishedUrl?: string; error?: string };
+    let res: {
+      ok: boolean;
+      externalPostId?: string;
+      publishedUrl?: string;
+      skippedIgNoImage?: boolean;
+      needsImage?: boolean;
+      error?: string;
+    };
     try {
       if (isMetaPlatform && status === 'published') {
         res = await publishDirectToMetaPages({
@@ -571,10 +602,24 @@ export default function BotAiAssistantScreen() {
         autoReplyComments: action.autoReplyComments,
         autoReplyMessages: action.autoReplyMessages,
       });
-      Alert.alert(
-        isKu ? 'بڵاوکردنەوە سەرکەوتوو نەبوو' : 'Publish Failed',
-        res.error || (isKu ? 'هەڵەیەک لە ناردن بۆ پلاتفۆرمەکە ڕوویدا' : 'Platform API error'),
-      );
+      if (res.needsImage) {
+        Alert.alert(
+          isKu ? 'وێنە پێویستە بۆ ئینستاگرام' : 'Image Required for Instagram',
+          res.error || (isKu ? 'بۆ پۆستکردن لە ئینستاگرام پێویستە وێنەیەک هەڵبژێریت.' : 'Please attach a photo to publish on Instagram.'),
+          [
+            { text: isKu ? 'باشە' : 'OK' },
+            {
+              text: isKu ? 'هەڵبژاردنی وێنە' : 'Pick Photo',
+              onPress: () => handlePickActionImage(),
+            },
+          ],
+        );
+      } else {
+        Alert.alert(
+          isKu ? 'بڵاوکردنەوە سەرکەوتوو نەبوو' : 'Publish Failed',
+          res.error || (isKu ? 'هەڵەیەک لە ناردن بۆ پلاتفۆرمەکە ڕوویدا' : 'Platform API error'),
+        );
+      }
       return;
     }
 
@@ -594,7 +639,11 @@ export default function BotAiAssistantScreen() {
     Alert.alert(
       isKu ? 'بە ڕاستی بڵاوکرایەوە' : 'Published!',
       status === 'published'
-        ? isKu
+        ? res.skippedIgNoImage
+          ? isKu
+            ? 'پۆستەکە لە فەیسبووک بڵاوکرایەوە! (تێبینی: بۆ ئینستاگرام پێویستە وێنەیەک هەڵبژێریت)'
+            : 'Published on Facebook! (Note: Instagram requires an image to post.)'
+          : isKu
           ? 'پۆستەکە بە سەرکەوتوویی لەسەر ئەکاونتەکەت بڵاوکرایەوە.'
           : 'Post published directly to your connected account.'
         : isKu
@@ -1125,19 +1174,45 @@ export default function BotAiAssistantScreen() {
                       </View>
                     </View>
 
-                    {/* Caption Box */}
-                    {lastImageUri && action.type === 'publish_post' && (
-                      <Image
-                        source={{ uri: lastImageUri }}
-                        style={{
-                          width: '100%',
-                          height: 150,
-                          borderRadius: 10,
-                          marginTop: 10,
-                          backgroundColor: isDark ? '#0F172A' : '#E2E8F0',
-                        }}
-                        resizeMode="cover"
-                      />
+                    {/* Attach / Change Photo for Post */}
+                    {action.type === 'publish_post' && (
+                      <View style={{ marginTop: 10, gap: 8 }}>
+                        {lastImageUri && (
+                          <Image
+                            source={{ uri: lastImageUri }}
+                            style={{
+                              width: '100%',
+                              height: 150,
+                              borderRadius: 10,
+                              backgroundColor: isDark ? '#0F172A' : '#E2E8F0',
+                            }}
+                            resizeMode="cover"
+                          />
+                        )}
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={handlePickActionImage}
+                          style={{
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            paddingVertical: 8,
+                            paddingHorizontal: 12,
+                            borderRadius: 10,
+                            borderWidth: 1,
+                            borderColor: `${colors.primary}55`,
+                            backgroundColor: `${colors.primary}12`,
+                          }}
+                        >
+                          <Ionicons name="image-outline" size={16} color={colors.primary} />
+                          <Text style={[{ fontSize: 12.5, fontWeight: '700', color: colors.primary }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                            {lastImageUri
+                              ? isKu ? 'گۆڕینی وێنەی پۆست' : 'Change Post Photo'
+                              : isKu ? 'هەڵبژاردنی وێنە بۆ پۆست (پێویستە بۆ ئینستاگرام)' : 'Attach Photo (Required for Instagram)'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
                     )}
                     <View
                       style={[
