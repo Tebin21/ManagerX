@@ -109,6 +109,20 @@ export default function BotAutoReplyMessagesScreen() {
     loadIncomingDms();
   }, [totalActivePages]);
 
+  const formatDmTime = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const diffMin = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60000));
+    const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const dateStr = d.toLocaleDateString([], { month: '2-digit', day: '2-digit' });
+    if (diffMin < 1) return isKu ? `ئێستا (${timeStr})` : `Just now (${timeStr})`;
+    if (diffMin < 60) return isKu ? `${diffMin} خولەک پێش ئێستا (${timeStr})` : `${diffMin}m ago (${timeStr})`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return isKu ? `${diffHr} کاتژمێر پێش ئێستا (${timeStr})` : `${diffHr}h ago (${timeStr})`;
+    return `${dateStr} • ${timeStr}`;
+  };
+
   const handleReplySingleDm = async (dm: LiveDmItem) => {
     if (!dm.participantId) return;
     setReplyingId(dm.conversationId);
@@ -158,11 +172,17 @@ export default function BotAutoReplyMessagesScreen() {
           isKu ? `وەڵام بۆ ${dm.participantName} نێردرا.` : `Reply sent to ${dm.participantName}.`,
         );
       } else {
-        const is24h = Boolean(res.error && /outside of allowed window|\(#10\)/i.test(res.error));
+        const is24hErr = Boolean(res.error && /outside of allowed window|\(#10\)/i.test(res.error));
+        const isActuallyRecent =
+          Boolean(dm.updatedAt) && Date.now() - new Date(dm.updatedAt).getTime() < 24 * 3600 * 1000;
         Alert.alert(
           isKu ? 'نەنێردرا' : 'Failed',
-          is24h
-            ? isKu
+          is24hErr
+            ? isActuallyRecent
+              ? isKu
+                ? 'نامەکە نوێیە، بەڵام Meta ڕێگەی پێنەدا (کۆد #10).\n\nلە ئینستاگرامی پەیجەکەت بڕۆ بۆ:\nSettings → Messages and story replies → Message controls → Connected tools\nو «Allow access to messages» چالاک بکە، و دڵنیابە نامەکە لە Message Requests قبوڵ کراوە.'
+                : 'Message is recent, but Meta blocked sending (#10). Enable "Allow access to messages" under Instagram Connected Tools and accept any pending Message Request.'
+              : isKu
               ? 'ئەم نامەیە زیاتر لە ٢٤ کاتژمێری بەسەردا تێپەڕیوە. بە پێی یاسای Meta تەنها نامە نوێیەکانی ٢٤ کاتژمێری ڕابردوو دەتوانرێت وەڵام بدرێنەوە.'
               : res.error
             : res.error || (isKu ? 'نەتوانرا بنێردرێت' : 'Could not send reply'),
@@ -867,6 +887,7 @@ export default function BotAutoReplyMessagesScreen() {
                           </Text>
                           <Text style={{ fontSize: 11, color: colors.gray500 }}>
                             {dm.platform === 'instagram' ? 'Instagram' : 'Facebook'} • {dm.pageName}
+                            {dm.updatedAt ? ` • ${formatDmTime(dm.updatedAt)}` : ''}
                           </Text>
                         </View>
                         <View
