@@ -99,6 +99,7 @@ export function useBotDmAutoReplyWatcher() {
 
           const res = await sendLiveDmReply({
             pageId: dm.pageId,
+            igUserId: dm.igUserId,
             recipientId: dm.participantId,
             message: replyText,
             accessToken: dm.accessToken,

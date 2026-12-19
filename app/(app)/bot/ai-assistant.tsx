@@ -854,9 +854,11 @@ export default function BotAiAssistantScreen() {
               if (!dm.participantId) return;
               const res = await sendLiveDmReply({
                 pageId: dm.pageId,
+                igUserId: dm.igUserId,
                 recipientId: dm.participantId,
                 message: replyText,
                 accessToken: dm.accessToken,
+                platform: dm.platform,
               });
               if (res.ok) {
                 sent += 1;

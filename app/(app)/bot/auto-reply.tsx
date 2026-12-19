@@ -140,6 +140,7 @@ export default function BotAutoReplyMessagesScreen() {
       }
       const res = await sendLiveDmReply({
         pageId: dm.pageId,
+        igUserId: dm.igUserId,
         recipientId: dm.participantId,
         message: replyText,
         accessToken: dm.accessToken,
@@ -322,6 +323,7 @@ export default function BotAutoReplyMessagesScreen() {
         if (!dm.participantId) continue;
         const res = await sendLiveDmReply({
           pageId: dm.pageId,
+          igUserId: dm.igUserId,
           recipientId: dm.participantId,
           message: replyText,
           accessToken: dm.accessToken,

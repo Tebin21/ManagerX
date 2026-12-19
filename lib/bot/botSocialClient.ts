@@ -538,6 +538,7 @@ export interface LiveCommentItem {
 export interface LiveDmItem {
   conversationId: string;
   pageId: string;
+  igUserId?: string;
   pageName: string;
   platform: 'instagram' | 'facebook';
   participantId?: string;
@@ -918,6 +919,7 @@ export async function fetchLiveConversationsForActivePages(input: {
             dms.push({
               conversationId: conv.id,
               pageId: pg.id,
+              igUserId: pg.igAccount?.id,
               pageName,
               platform: 'instagram',
               participantId: resolvedParticipantId,
@@ -994,32 +996,59 @@ export async function fetchLiveConversationsForActivePages(input: {
 
 export async function sendLiveDmReply(input: {
   pageId: string;
+  igUserId?: string;
   recipientId: string;
   message: string;
   accessToken: string;
   platform?: 'instagram' | 'facebook';
 }): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const payload: Record<string, unknown> = {
-      recipient: { id: input.recipientId },
-      message: { text: input.message },
-    };
-    if (input.platform === 'facebook') {
-      payload.messaging_type = 'RESPONSE';
-    }
+  const payload: Record<string, unknown> = {
+    recipient: { id: input.recipientId },
+    message: { text: input.message },
+    messaging_type: 'RESPONSE',
+  };
+
+  const trySend = async (nodeId: string) => {
     const res = await fetch(
-      `https://graph.facebook.com/v20.0/${input.pageId}/messages?access_token=${encodeURIComponent(input.accessToken)}`,
+      `https://graph.facebook.com/v20.0/${nodeId}/messages?access_token=${encodeURIComponent(input.accessToken)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       },
     );
-    const data = (await res.json()) as { message_id?: string; error?: { message?: string } };
-    if (!res.ok || data.error) {
-      return { ok: false, error: data.error?.message || 'DM send failed' };
+    const data = (await res.json()) as {
+      message_id?: string;
+      error?: { message?: string; code?: number; error_subcode?: number };
+    };
+    return { ok: res.ok && !data.error, data };
+  };
+
+  try {
+    const first = await trySend(input.pageId);
+    if (first.ok) return { ok: true };
+
+    console.log(
+      '[BotDMs] send fail on pageId',
+      input.pageId,
+      JSON.stringify(first.data?.error || {}),
+    );
+
+    if (input.platform === 'instagram' && input.igUserId && input.igUserId !== input.pageId) {
+      const second = await trySend(input.igUserId);
+      if (second.ok) return { ok: true };
+      console.log(
+        '[BotDMs] send fail on igUserId',
+        input.igUserId,
+        JSON.stringify(second.data?.error || {}),
+      );
+      return {
+        ok: false,
+        error: second.data?.error?.message || first.data?.error?.message || 'DM send failed',
+      };
     }
-    return { ok: true };
+
+    return { ok: false, error: first.data?.error?.message || 'DM send failed' };
   } catch (e: unknown) {
     return { ok: false, error: e instanceof Error ? e.message : 'Network error' };
   }
