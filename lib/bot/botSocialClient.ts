@@ -1,4 +1,5 @@
 import { Linking } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
 import type { BotAccountConnection, BotMetaPage, BotPlatform } from './types';
 
 export const BOT_API_BASE = 'https://www.froshiar.store';
@@ -103,21 +104,21 @@ async function uploadLocalImageToFbTemp(
   localUri: string,
 ): Promise<{ publicUrl?: string; error?: string }> {
   try {
-    const form = new FormData();
-    form.append('source', {
-      uri: localUri,
-      name: 'froshiar_post.jpg',
-      type: 'image/jpeg',
-    } as unknown as Blob);
-    form.append('published', 'false');
-    form.append('access_token', accessToken);
-
-    const upRes = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(pageId)}/photos`, {
-      method: 'POST',
-      body: form,
-    });
-    const upData = (await upRes.json()) as { id?: string; error?: { message?: string } };
-    if (!upRes.ok || !upData.id) {
+    const upRes = await FileSystem.uploadAsync(
+      `https://graph.facebook.com/v20.0/${encodeURIComponent(pageId)}/photos`,
+      localUri,
+      {
+        httpMethod: 'POST',
+        uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+        fieldName: 'source',
+        parameters: {
+          published: 'false',
+          access_token: accessToken,
+        },
+      },
+    );
+    const upData = JSON.parse(upRes.body || '{}') as { id?: string; error?: { message?: string } };
+    if (upRes.status < 200 || upRes.status >= 300 || !upData.id) {
       return { error: upData.error?.message || `FB photo upload HTTP ${upRes.status}` };
     }
 
@@ -251,21 +252,22 @@ export async function publishDirectToMetaPages(input: {
     if (!tok) continue;
     try {
       if (isLocalFile && input.localMediaUri) {
-        const form = new FormData();
-        form.append('source', {
-          uri: input.localMediaUri,
-          name: 'froshiar_post.jpg',
-          type: 'image/jpeg',
-        } as unknown as Blob);
-        form.append('caption', input.caption);
-        form.append('published', 'true');
-        form.append('access_token', tok);
-        const fbRes = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(pg.id)}/photos`, {
-          method: 'POST',
-          body: form,
-        });
-        const fbData = (await fbRes.json()) as { id?: string; post_id?: string; error?: { message?: string } };
-        if (!fbRes.ok || !fbData.id) {
+        const fbRes = await FileSystem.uploadAsync(
+          `https://graph.facebook.com/v20.0/${encodeURIComponent(pg.id)}/photos`,
+          input.localMediaUri,
+          {
+            httpMethod: 'POST',
+            uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+            fieldName: 'source',
+            parameters: {
+              caption: input.caption,
+              published: 'true',
+              access_token: tok,
+            },
+          },
+        );
+        const fbData = JSON.parse(fbRes.body || '{}') as { id?: string; post_id?: string; error?: { message?: string } };
+        if (fbRes.status < 200 || fbRes.status >= 300 || !fbData.id) {
           lastErr = fbData.error?.message || `FB photo HTTP ${fbRes.status}`;
           continue;
         }
