@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { useRTL } from '@/lib/rtl';
 import { useAuthStore } from '@/store/authStore';
+import { useBotDmAutoReplyWatcher } from '@/lib/bot/useBotDmAutoReplyWatcher';
 import { useHasHydrated } from '@/lib/useHasHydrated';
 import { useOnlineStoreStore } from '@/store/onlineStoreStore';
 import { startAutoSync } from '@/lib/onlineStore/syncEngine';
@@ -13,6 +14,7 @@ import { useBusinessStore } from '@/store/businessStore';
 import { useManagementStore } from '@/store/managementStore';
 
 export default function AppLayout() {
+  useBotDmAutoReplyWatcher();
   const { isRTL } = useRTL();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);

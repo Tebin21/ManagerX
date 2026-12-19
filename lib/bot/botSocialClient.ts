@@ -543,6 +543,7 @@ export interface LiveDmItem {
   participantId?: string;
   participantName: string;
   lastMessage: string;
+  lastMessageId?: string;
   unreadCount: number;
   messageCount: number;
   updatedAt: string;
@@ -851,6 +852,7 @@ export async function fetchLiveConversationsForActivePages(input: {
     igAccount?: { id: string; username?: string; name?: string };
   }>;
   fbPages: Array<{ id: string; name: string; accessToken?: string }>;
+  onError?: (err: string) => void;
 }): Promise<LiveDmItem[]> {
   const dms: LiveDmItem[] = [];
 
@@ -860,26 +862,29 @@ export async function fetchLiveConversationsForActivePages(input: {
       if (!tok) return;
       try {
         const res = await fetch(
-          `https://graph.facebook.com/v20.0/${pg.id}/conversations?platform=instagram&fields=id,updated_time,message_count,unread_count,participants,messages.limit(1){message,from}&limit=10&access_token=${encodeURIComponent(tok)}`,
+          `https://graph.facebook.com/v20.0/${pg.id}/conversations?platform=instagram&fields=id,updated_time,participants,messages.limit(1){id,message,from,created_time}&limit=15&access_token=${encodeURIComponent(tok)}`,
         );
         const json = (await res.json()) as {
+          error?: { message?: string };
           data?: Array<{
             id: string;
             updated_time?: string;
-            message_count?: number;
-            unread_count?: number;
             participants?: { data?: Array<{ id: string; username?: string; name?: string }> };
-            messages?: { data?: Array<{ message?: string; from?: { id?: string; username?: string; name?: string } }> };
+            messages?: { data?: Array<{ id?: string; message?: string; from?: { id?: string; username?: string; name?: string } }> };
           }>;
         };
+        if (json.error?.message) {
+          input.onError?.(`IG (${pg.name}): ${json.error.message}`);
+          return;
+        }
         const pageName = pg.igAccount?.username ? `@${pg.igAccount.username}` : pg.name;
         for (const conv of json.data || []) {
           const other = conv.participants?.data?.find((pt) => pt.id !== pg.igAccount?.id && pt.id !== pg.id);
-          const lastMsg = conv.messages?.data?.[0]?.message || '';
-          const lastFromId = conv.messages?.data?.[0]?.from?.id;
+          const lastMsgObj = conv.messages?.data?.[0];
+          const lastMsg = lastMsgObj?.message || '';
+          const lastFromId = lastMsgObj?.from?.id;
           const isUnreplied =
-            (conv.unread_count || 0) > 0 ||
-            (Boolean(lastFromId) && lastFromId !== pg.id && lastFromId !== pg.igAccount?.id);
+            Boolean(lastFromId) && lastFromId !== pg.id && lastFromId !== pg.igAccount?.id;
           dms.push({
             conversationId: conv.id,
             pageId: pg.id,
@@ -888,38 +893,44 @@ export async function fetchLiveConversationsForActivePages(input: {
             participantId: other?.id,
             participantName: other?.username ? `@${other.username}` : other?.name || 'Instagram User',
             lastMessage: lastMsg,
-            unreadCount: conv.unread_count || 0,
-            messageCount: conv.message_count || 1,
+            lastMessageId: lastMsgObj?.id,
+            unreadCount: isUnreplied ? 1 : 0,
+            messageCount: conv.messages?.data?.length || 1,
             updatedAt: conv.updated_time || new Date().toISOString(),
             accessToken: tok,
             isUnreplied,
           });
         }
-      } catch {}
+      } catch (e: unknown) {
+        input.onError?.(e instanceof Error ? e.message : 'IG conversations fetch failed');
+      }
     }),
     ...input.fbPages.map(async (pg) => {
       const tok = pg.accessToken;
       if (!tok) return;
       try {
         const res = await fetch(
-          `https://graph.facebook.com/v20.0/${pg.id}/conversations?fields=id,updated_time,message_count,unread_count,participants,messages.limit(1){message,from}&limit=10&access_token=${encodeURIComponent(tok)}`,
+          `https://graph.facebook.com/v20.0/${pg.id}/conversations?fields=id,updated_time,participants,messages.limit(1){id,message,from,created_time}&limit=15&access_token=${encodeURIComponent(tok)}`,
         );
         const json = (await res.json()) as {
+          error?: { message?: string };
           data?: Array<{
             id: string;
             updated_time?: string;
-            message_count?: number;
-            unread_count?: number;
             participants?: { data?: Array<{ id: string; name?: string }> };
-            messages?: { data?: Array<{ message?: string; from?: { id?: string } }> };
+            messages?: { data?: Array<{ id?: string; message?: string; from?: { id?: string } }> };
           }>;
         };
+        if (json.error?.message) {
+          input.onError?.(`FB (${pg.name}): ${json.error.message}`);
+          return;
+        }
         for (const conv of json.data || []) {
           const other = conv.participants?.data?.find((pt) => pt.id !== pg.id);
-          const lastMsg = conv.messages?.data?.[0]?.message || '';
-          const lastFromId = conv.messages?.data?.[0]?.from?.id;
-          const isUnreplied =
-            (conv.unread_count || 0) > 0 || (Boolean(lastFromId) && lastFromId !== pg.id);
+          const lastMsgObj = conv.messages?.data?.[0];
+          const lastMsg = lastMsgObj?.message || '';
+          const lastFromId = lastMsgObj?.from?.id;
+          const isUnreplied = Boolean(lastFromId) && lastFromId !== pg.id;
           dms.push({
             conversationId: conv.id,
             pageId: pg.id,
@@ -928,14 +939,17 @@ export async function fetchLiveConversationsForActivePages(input: {
             participantId: other?.id,
             participantName: other?.name || 'Facebook User',
             lastMessage: lastMsg,
-            unreadCount: conv.unread_count || 0,
-            messageCount: conv.message_count || 1,
+            lastMessageId: lastMsgObj?.id,
+            unreadCount: isUnreplied ? 1 : 0,
+            messageCount: conv.messages?.data?.length || 1,
             updatedAt: conv.updated_time || new Date().toISOString(),
             accessToken: tok,
             isUnreplied,
           });
         }
-      } catch {}
+      } catch (e: unknown) {
+        input.onError?.(e instanceof Error ? e.message : 'FB conversations fetch failed');
+      }
     }),
   ]);
 
@@ -947,17 +961,22 @@ export async function sendLiveDmReply(input: {
   recipientId: string;
   message: string;
   accessToken: string;
+  platform?: 'instagram' | 'facebook';
 }): Promise<{ ok: boolean; error?: string }> {
   try {
+    const payload: Record<string, unknown> = {
+      recipient: { id: input.recipientId },
+      message: { text: input.message },
+    };
+    if (input.platform === 'facebook') {
+      payload.messaging_type = 'RESPONSE';
+    }
     const res = await fetch(
       `https://graph.facebook.com/v20.0/${input.pageId}/messages?access_token=${encodeURIComponent(input.accessToken)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          recipient: { id: input.recipientId },
-          message: { text: input.message },
-        }),
+        body: JSON.stringify(payload),
       },
     );
     const data = (await res.json()) as { message_id?: string; error?: { message?: string } };

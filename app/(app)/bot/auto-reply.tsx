@@ -158,12 +158,21 @@ export default function BotAutoReplyMessagesScreen() {
     setRunningNow(true);
     setRunStatus(isKu ? 'هێنانی نامە نوێیەکان...' : 'Fetching unread DMs...');
     try {
+      const fetchErrors: string[] = [];
       const dms = await fetchLiveConversationsForActivePages({
         igPages: activeIgPages,
         fbPages: activeFbPages,
+        onError: (err) => fetchErrors.push(err),
       });
       const targets = dms.filter((d) => d.isUnreplied && Boolean(d.participantId)).slice(0, 20);
       if (targets.length === 0) {
+        if (fetchErrors.length > 0) {
+          Alert.alert(
+            isKu ? 'هەڵە لە هێنانی نامەکان' : 'Failed to Fetch DMs',
+            fetchErrors[0],
+          );
+          return;
+        }
         Alert.alert(
           isKu ? 'هەموو نامەکان وەڵام دراونەتەوە' : 'All Caught Up',
           isKu
@@ -215,6 +224,7 @@ export default function BotAutoReplyMessagesScreen() {
           recipientId: dm.participantId,
           message: replyText,
           accessToken: dm.accessToken,
+          platform: dm.platform,
         });
         if (res.ok) {
           sent += 1;

@@ -466,8 +466,10 @@ export function applyDmTemplateVariables(
   const firstName = cleanName.split(/\s+/)[0] || cleanName;
   const cleanPage = (pageName || '').trim() || 'Froshiar';
   return template
+    .replace(/(\S)(\{name\}|\{ناو\}|\{full_name\})/gi, '$1 $2')
     .replace(/\{name\}|\{ناو\}/gi, firstName)
     .replace(/\{full_name\}/gi, cleanName)
+    .replace(/(\S)(\{page\}|\{پەیج\})/gi, '$1 $2')
     .replace(/\{page\}|\{پەیج\}/gi, cleanPage);
 }
 
