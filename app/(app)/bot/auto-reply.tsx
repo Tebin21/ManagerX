@@ -241,12 +241,17 @@ export default function BotAutoReplyMessagesScreen() {
         sent > 0 ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
       ).catch(() => {});
 
+      const is24hErr = Boolean(lastErr && /outside of allowed window|\(#10\)/i.test(lastErr));
       Alert.alert(
         isKu ? 'ئەنجامی وەڵامدانەوە' : 'Auto-Reply Result',
         sent > 0
           ? isKu
             ? `بە سەرکەوتوویی وەڵامی ${sent} لە ${targets.length} نامە درایەوە.${lastErr ? `\n(${lastErr})` : ''}`
             : `Successfully replied to ${sent} of ${targets.length} DMs.${lastErr ? `\n(${lastErr})` : ''}`
+          : is24hErr
+          ? isKu
+            ? 'ئەم نامانە زیاتر لە ٢٤ کاتژمێریان بەسەردا تێپەڕیوە. بە پێی یاسای Meta، تەنها دەتوانرێت وەڵامی نامە نوێیەکان بدرێتەوە کە لە ماوەی ٢٤ کاتژمێری ڕابردوودا هاتوون.\n\nتێبینی: ئەگەر هەر ئێستا نامەت ناردووە لە ئەکاونتێکی ترەوە، دڵنیابە نامەکە لە Message Requests نییە و ئەکاونتەکەش وەک Tester زیادکراوە ئەگەر ئەپی Meta لە Development Mode بێت.'
+            : 'These messages are older than 24 hours. Meta only allows automated replies within 24 hours of the customer’s last message.'
           : lastErr || (isKu ? 'نەتوانرا نامەکان بنێردرێن' : 'Could not send DMs'),
       );
     } catch (e: unknown) {

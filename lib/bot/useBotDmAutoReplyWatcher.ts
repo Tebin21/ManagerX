@@ -44,8 +44,12 @@ export function useBotDmAutoReplyWatcher() {
         }
         if (cancelled) return;
 
+        const nowMs = Date.now();
         const targets = dms.filter((d) => {
           if (!d.isUnreplied || !d.participantId) return false;
+          if (d.updatedAt && nowMs - new Date(d.updatedAt).getTime() > 24 * 3600 * 1000) {
+            return false;
+          }
           const dedupeKey = `${d.conversationId}:${d.lastMessageId || d.lastMessage || d.updatedAt}`;
           return !repliedKeysRef.current.has(dedupeKey);
         }).slice(0, 10);
@@ -101,7 +105,7 @@ export function useBotDmAutoReplyWatcher() {
             platform: dm.platform,
           });
           console.log('[BotAutoReplyDM] sent to', dm.participantName, 'ok=', res.ok, res.error || '');
-          if (res.ok) {
+          if (res.ok || (res.error && /outside of allowed window|\(#10\)/i.test(res.error))) {
             repliedKeysRef.current.add(dedupeKey);
           }
         }
