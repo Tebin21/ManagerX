@@ -905,7 +905,7 @@ export async function fetchLiveConversationsForActivePages(input: {
               lastFromId !== pg.id &&
               lastFromId !== pg.igAccount?.id &&
               !isFromPageByUsername;
-            const resolvedParticipantId = other?.id || (isUnreplied ? lastFromId : undefined);
+            const resolvedParticipantId = (isUnreplied ? lastFromId : undefined) || other?.id;
             console.log(
               '[BotDMs] IG conv:',
               other?.username || other?.name || lastFromId,
