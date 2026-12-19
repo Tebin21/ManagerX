@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -27,7 +27,7 @@ import { useSponsorStore } from '@/store/sponsorStore';
 import { useBusinessStore } from '@/store/businessStore';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 import { applyDmTemplateVariables, generateBatchRepliesAsync } from '@/lib/bot/botAiEngine';
-import { fetchLiveConversationsForActivePages, sendLiveDmReply } from '@/lib/bot/botSocialClient';
+import { fetchLiveConversationsForActivePages, LiveDmItem, sendLiveDmReply } from '@/lib/bot/botSocialClient';
 
 const DEFAULT_GREETING_KU = 'سڵاو {name} گیان 🌸\nسوپاس بۆ پەیامەکەت!';
 const DEFAULT_GREETING_AR = 'مرحباً {name} 🌸\nشكراً لتواصلك معنا!';
@@ -64,6 +64,10 @@ export default function BotAutoReplyMessagesScreen() {
   const [businessInfo, setBusinessInfo] = useState<string>(rules.dmBusinessInfo || '');
   const [runningNow, setRunningNow] = useState(false);
   const [runStatus, setRunStatus] = useState('');
+  const [liveDms, setLiveDms] = useState<LiveDmItem[]>([]);
+  const [loadingDms, setLoadingDms] = useState(false);
+  const [dmsError, setDmsError] = useState('');
+  const [replyingId, setReplyingId] = useState<string | null>(null);
 
   const activeIgPages = useMemo(
     () => (connections?.instagram?.pages || []).filter((p) => p.active && p.igAccount?.id),
@@ -74,6 +78,99 @@ export default function BotAutoReplyMessagesScreen() {
     [connections?.facebook?.pages],
   );
   const totalActivePages = activeIgPages.length + activeFbPages.length;
+
+  const loadIncomingDms = async () => {
+    if (totalActivePages === 0) {
+      setLiveDms([]);
+      setDmsError('');
+      return;
+    }
+    setLoadingDms(true);
+    setDmsError('');
+    try {
+      const errs: string[] = [];
+      const list = await fetchLiveConversationsForActivePages({
+        igPages: activeIgPages,
+        fbPages: activeFbPages,
+        onError: (e) => errs.push(e),
+      });
+      setLiveDms(list);
+      if (errs.length > 0 && list.length === 0) {
+        setDmsError(errs[0]);
+      }
+    } catch (e: unknown) {
+      setDmsError(e instanceof Error ? e.message : 'Failed to load messages');
+    } finally {
+      setLoadingDms(false);
+    }
+  };
+
+  useEffect(() => {
+    loadIncomingDms();
+  }, [totalActivePages]);
+
+  const handleReplySingleDm = async (dm: LiveDmItem) => {
+    if (!dm.participantId) return;
+    setReplyingId(dm.conversationId);
+    try {
+      const baseGreeting = applyDmTemplateVariables(greeting.trim() || defaultGreeting, dm.participantName, dm.pageName);
+      const fallbackText = businessInfo.trim() ? `${baseGreeting}\n\n${businessInfo.trim()}` : baseGreeting;
+      let replyText = fallbackText;
+      if (replyMode === 'ai_plus_greeting') {
+        const drafts = await generateBatchRepliesAsync({
+          items: [
+            {
+              id: dm.conversationId,
+              sender: dm.participantName,
+              text: dm.lastMessage || '[Message]',
+              pageName: dm.pageName,
+            },
+          ],
+          kind: 'dms',
+          lang: isAr ? 'ar' : lang === 'en' ? 'en' : 'ku',
+          aiProvider: settings.aiProvider,
+          aiApiKey: settings.aiApiKey,
+          aiModel: settings.aiModel,
+          businessName: businessName || undefined,
+          dmGreetingTemplate: greeting.trim() || defaultGreeting,
+          dmBusinessInfo: businessInfo.trim(),
+          dmIncludeSenderName: includeName,
+        });
+        replyText = drafts[dm.conversationId] || fallbackText;
+      }
+      const res = await sendLiveDmReply({
+        pageId: dm.pageId,
+        recipientId: dm.participantId,
+        message: replyText,
+        accessToken: dm.accessToken,
+        platform: dm.platform,
+      });
+      if (res.ok) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setLiveDms((prev) =>
+          prev.map((x) =>
+            x.conversationId === dm.conversationId ? { ...x, isUnreplied: false, unreadCount: 0 } : x,
+          ),
+        );
+        Alert.alert(
+          isKu ? 'نێردرا' : 'Sent',
+          isKu ? `وەڵام بۆ ${dm.participantName} نێردرا.` : `Reply sent to ${dm.participantName}.`,
+        );
+      } else {
+        const is24h = Boolean(res.error && /outside of allowed window|\(#10\)/i.test(res.error));
+        Alert.alert(
+          isKu ? 'نەنێردرا' : 'Failed',
+          is24h
+            ? isKu
+              ? 'ئەم نامەیە زیاتر لە ٢٤ کاتژمێری بەسەردا تێپەڕیوە. بە پێی یاسای Meta تەنها نامە نوێیەکانی ٢٤ کاتژمێری ڕابردوو دەتوانرێت وەڵام بدرێنەوە.'
+              : res.error
+            : res.error || (isKu ? 'نەتوانرا بنێردرێت' : 'Could not send reply'),
+        );
+      }
+    } finally {
+      setReplyingId(null);
+    }
+  };
   const primaryPageName =
     activeIgPages[0]?.igAccount?.username
       ? `@${activeIgPages[0].igAccount.username}`
@@ -681,7 +778,162 @@ export default function BotAutoReplyMessagesScreen() {
             </View>
           </View>
 
-          {/* 5. Save & Run Now Buttons */}
+          {/* 5. Live Incoming DMs List */}
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.white,
+                borderColor: colors.gray200,
+              },
+            ]}
+          >
+            <View style={[styles.rowBetween, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Ionicons name="mail-unread-outline" size={20} color="#0EA5E9" />
+                <Text
+                  style={[
+                    styles.sectionTitle,
+                    { color: colors.black, textAlign },
+                    isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                  ]}
+                >
+                  {isKu ? `نامە هاتووەکان (${liveDms.length})` : `Incoming Messages (${liveDms.length})`}
+                </Text>
+              </View>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={loadIncomingDms}
+                disabled={loadingDms}
+                style={[
+                  styles.varChip,
+                  {
+                    backgroundColor: '#0EA5E918',
+                    borderColor: '#0EA5E955',
+                  },
+                ]}
+              >
+                {loadingDms ? (
+                  <ActivityIndicator size="small" color="#0EA5E9" />
+                ) : (
+                  <Ionicons name="refresh" size={14} color="#0EA5E9" />
+                )}
+                <Text style={[styles.varChipText, { color: '#0EA5E9' }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                  {isKu ? 'نوێکردنەوە' : 'Refresh'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {dmsError ? (
+              <Text style={[{ fontSize: 12.5, color: '#EF4444', textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                {dmsError}
+              </Text>
+            ) : loadingDms && liveDms.length === 0 ? (
+              <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={colors.primary} />
+              </View>
+            ) : liveDms.length === 0 ? (
+              <Text style={[{ fontSize: 12.5, color: colors.gray500, textAlign, paddingVertical: 8 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                {totalActivePages === 0
+                  ? isKu
+                    ? 'هیچ پەیجێک چالاک نییە. سەرەتا لە «بەستنەوەی ئەکاونتەکان» پەیجەکەت ببەستەرەوە.'
+                    : 'No active pages connected.'
+                  : isKu
+                  ? 'لە ئێستادا هیچ نامەیەک لە پەیجە چالاکەکان نەدۆزرایەوە.'
+                  : 'No messages found yet.'}
+              </Text>
+            ) : (
+              <View style={{ gap: 10 }}>
+                {liveDms.map((dm) => {
+                  const busyThis = replyingId === dm.conversationId;
+                  return (
+                    <View
+                      key={dm.conversationId}
+                      style={{
+                        borderWidth: 1,
+                        borderColor: dm.isUnreplied ? '#F59E0B55' : colors.gray200,
+                        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                        borderRadius: 14,
+                        padding: 12,
+                        gap: 8,
+                      }}
+                    >
+                      <View style={[styles.rowBetween, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                        <View style={{ flex: 1, alignItems: isRTL ? 'flex-end' : 'flex-start' }}>
+                          <Text style={[{ fontSize: 13.5, fontWeight: '800', color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                            {dm.participantName}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: colors.gray500 }}>
+                            {dm.platform === 'instagram' ? 'Instagram' : 'Facebook'} • {dm.pageName}
+                          </Text>
+                        </View>
+                        <View
+                          style={{
+                            paddingHorizontal: 9,
+                            paddingVertical: 4,
+                            borderRadius: 999,
+                            backgroundColor: dm.isUnreplied ? '#F59E0B20' : '#10B98120',
+                          }}
+                        >
+                          <Text
+                            style={[
+                              {
+                                fontSize: 11,
+                                fontWeight: '700',
+                                color: dm.isUnreplied ? '#F59E0B' : '#10B981',
+                              },
+                              isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                            ]}
+                          >
+                            {dm.isUnreplied
+                              ? isKu
+                                ? 'وەڵام نەدراوەتەوە'
+                                : 'Unreplied'
+                              : isKu
+                              ? 'وەڵام دراوەتەوە ✓'
+                              : 'Replied ✓'}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={[{ fontSize: 13, color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                        {dm.lastMessage || (isKu ? '[وێنە / فایلی میدیا]' : '[Media message]')}
+                      </Text>
+
+                      {dm.isUnreplied && Boolean(dm.participantId) && (
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          disabled={busyThis}
+                          onPress={() => handleReplySingleDm(dm)}
+                          style={{
+                            flexDirection: isRTL ? 'row-reverse' : 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            paddingVertical: 8,
+                            borderRadius: 10,
+                            backgroundColor: colors.primary,
+                            opacity: busyThis ? 0.7 : 1,
+                          }}
+                        >
+                          {busyThis ? (
+                            <ActivityIndicator size="small" color={onPrimaryText} />
+                          ) : (
+                            <Ionicons name="paper-plane" size={14} color={onPrimaryText} />
+                          )}
+                          <Text style={[{ fontSize: 12.5, fontWeight: '800', color: onPrimaryText }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                            {isKu ? 'وەڵامدانەوە ئێستا' : 'Reply Now'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+
+          {/* 6. Save & Run Now Buttons */}
           <View style={styles.actionsWrap}>
             <TouchableOpacity
               activeOpacity={0.88}

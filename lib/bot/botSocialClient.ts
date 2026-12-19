@@ -860,65 +860,85 @@ export async function fetchLiveConversationsForActivePages(input: {
     ...input.igPages.map(async (pg) => {
       const tok = pg.accessToken;
       if (!tok) return;
-      try {
-        const res = await fetch(
-          `https://graph.facebook.com/v20.0/${pg.id}/conversations?platform=instagram&fields=id,updated_time,participants,messages.limit(1){id,message,from,created_time}&limit=15&access_token=${encodeURIComponent(tok)}`,
-        );
-        const json = (await res.json()) as {
-          error?: { message?: string };
-          data?: Array<{
-            id: string;
-            updated_time?: string;
-            participants?: { data?: Array<{ id: string; username?: string; name?: string }> };
-            messages?: { data?: Array<{ id?: string; message?: string; from?: { id?: string; username?: string; name?: string } }> };
-          }>;
-        };
-        if (json.error?.message) {
-          console.log('[BotDMs] IG error:', pg.name, json.error.message);
-          input.onError?.(`IG (${pg.name}): ${json.error.message}`);
-          return;
-        }
-        const pageName = pg.igAccount?.username ? `@${pg.igAccount.username}` : pg.name;
-        for (const conv of json.data || []) {
-          const other = conv.participants?.data?.find(
-            (pt) =>
-              pt.id !== pg.igAccount?.id &&
-              pt.id !== pg.id &&
-              (!pg.igAccount?.username || pt.username !== pg.igAccount.username),
+      const seenConvIds = new Set<string>();
+      const folders = ['', '&folder=other'];
+      for (const folderParam of folders) {
+        try {
+          const res = await fetch(
+            `https://graph.facebook.com/v20.0/${pg.id}/conversations?platform=instagram${folderParam}&fields=id,updated_time,participants,messages.limit(1){id,message,from,created_time}&limit=15&access_token=${encodeURIComponent(tok)}`,
           );
-          const lastMsgObj = conv.messages?.data?.[0];
-          const lastMsg = lastMsgObj?.message || '';
-          const lastFromId = lastMsgObj?.from?.id;
-          const isFromPageByUsername =
-            Boolean(pg.igAccount?.username) &&
-            lastMsgObj?.from?.username === pg.igAccount?.username;
-          const isUnreplied =
-            Boolean(lastFromId) &&
-            lastFromId !== pg.id &&
-            lastFromId !== pg.igAccount?.id &&
-            !isFromPageByUsername;
-          const resolvedParticipantId = other?.id || (isUnreplied ? lastFromId : undefined);
-          dms.push({
-            conversationId: conv.id,
-            pageId: pg.id,
-            pageName,
-            platform: 'instagram',
-            participantId: resolvedParticipantId,
-            participantName:
-              other?.username
-                ? `@${other.username}`
-                : other?.name || lastMsgObj?.from?.username || lastMsgObj?.from?.name || 'Instagram User',
-            lastMessage: lastMsg,
-            lastMessageId: lastMsgObj?.id,
-            unreadCount: isUnreplied ? 1 : 0,
-            messageCount: conv.messages?.data?.length || 1,
-            updatedAt: conv.updated_time || new Date().toISOString(),
-            accessToken: tok,
-            isUnreplied,
-          });
+          const json = (await res.json()) as {
+            error?: { message?: string };
+            data?: Array<{
+              id: string;
+              updated_time?: string;
+              participants?: { data?: Array<{ id: string; username?: string; name?: string }> };
+              messages?: { data?: Array<{ id?: string; message?: string; created_time?: string; from?: { id?: string; username?: string; name?: string } }> };
+            }>;
+          };
+          if (json.error?.message) {
+            if (!folderParam) {
+              console.log('[BotDMs] IG error:', pg.name, json.error.message);
+              input.onError?.(`IG (${pg.name}): ${json.error.message}`);
+            }
+            continue;
+          }
+          const pageName = pg.igAccount?.username ? `@${pg.igAccount.username}` : pg.name;
+          for (const conv of json.data || []) {
+            if (seenConvIds.has(conv.id)) continue;
+            seenConvIds.add(conv.id);
+            const other = conv.participants?.data?.find(
+              (pt) =>
+                pt.id !== pg.igAccount?.id &&
+                pt.id !== pg.id &&
+                (!pg.igAccount?.username || pt.username !== pg.igAccount.username),
+            );
+            const lastMsgObj = conv.messages?.data?.[0];
+            const lastMsg = lastMsgObj?.message || '';
+            const lastFromId = lastMsgObj?.from?.id;
+            const isFromPageByUsername =
+              Boolean(pg.igAccount?.username) &&
+              lastMsgObj?.from?.username === pg.igAccount?.username;
+            const isUnreplied =
+              Boolean(lastFromId) &&
+              lastFromId !== pg.id &&
+              lastFromId !== pg.igAccount?.id &&
+              !isFromPageByUsername;
+            const resolvedParticipantId = other?.id || (isUnreplied ? lastFromId : undefined);
+            console.log(
+              '[BotDMs] IG conv:',
+              other?.username || other?.name || lastFromId,
+              'unreplied=',
+              isUnreplied,
+              'msgTime=',
+              lastMsgObj?.created_time || conv.updated_time,
+              'text=',
+              lastMsg.slice(0, 30),
+            );
+            dms.push({
+              conversationId: conv.id,
+              pageId: pg.id,
+              pageName,
+              platform: 'instagram',
+              participantId: resolvedParticipantId,
+              participantName:
+                other?.username
+                  ? `@${other.username}`
+                  : other?.name || lastMsgObj?.from?.username || lastMsgObj?.from?.name || 'Instagram User',
+              lastMessage: lastMsg,
+              lastMessageId: lastMsgObj?.id,
+              unreadCount: isUnreplied ? 1 : 0,
+              messageCount: conv.messages?.data?.length || 1,
+              updatedAt: lastMsgObj?.created_time || conv.updated_time || new Date().toISOString(),
+              accessToken: tok,
+              isUnreplied,
+            });
+          }
+        } catch (e: unknown) {
+          if (!folderParam) {
+            input.onError?.(e instanceof Error ? e.message : 'IG conversations fetch failed');
+          }
         }
-      } catch (e: unknown) {
-        input.onError?.(e instanceof Error ? e.message : 'IG conversations fetch failed');
       }
     }),
     ...input.fbPages.map(async (pg) => {
