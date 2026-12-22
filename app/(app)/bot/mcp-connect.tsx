@@ -162,22 +162,22 @@ export default function BotMcpConnectScreen() {
           ],
     },
     chatgpt: {
-      title: 'ChatGPT (Apps & Connectors)',
+      title: 'ChatGPT (Plugins • Custom MCP)',
       color: '#10B981',
-      url: 'https://chatgpt.com/#settings/Connectors',
-      urlLabel: 'chatgpt.com/#settings/Connectors',
+      url: 'https://chatgpt.com/plugins',
+      urlLabel: 'chatgpt.com/plugins',
       steps: isKu
         ? [
-            '١. لە لینکەکەی خوارەوە بڕۆ بۆ Apps & Connectors (یان Settings → Connectors).',
-            '٢. کلیک لە Add (+) بکە و Add custom MCP server هەڵبژێرە.',
-            '٣. ناو: Froshiar — و Server URL: لینکی MCPـەکە دابنێ.',
-            '٤. لە بەشی Authentication هەڵبژێرە No authentication (چونکە تۆکەن لە ناو لینکەکەدایە) و Create بکە.',
+            '١. بڕۆ بۆ chatgpt.com/plugins (یان Settings → Integrations → Plugins → Browse directory).',
+            '٢. لە تەنیشت خانەی گەڕان کلیک لە Add بکە و Add custom MCP server هەڵبژێرە.',
+            '٣. Name: Froshiar بنووسە — و لە Server URL لینکی MCPـەکە دابنێ.',
+            '٤. لە Authentication هەڵبژێرە No authentication، سەحی دڵنیایی بدە و کلیک لە Create as a plugin بکە.',
           ]
         : [
-            '1. Open Apps & Connectors (or Settings → Connectors) via the link below.',
-            '2. Click Add (+) and choose Add custom MCP server.',
-            '3. Name: "Froshiar" — Server URL: paste the MCP URL above.',
-            '4. Choose Authentication: No authentication (token is in the URL) and click Create.',
+            '1. Open chatgpt.com/plugins (or Settings → Integrations → Plugins → Browse directory).',
+            '2. Click Add next to the search bar and choose Add custom MCP server.',
+            '3. Name: "Froshiar" — Server URL: paste your MCP URL.',
+            '4. Authentication: choose No authentication, check the confirmation box, and click Create as a plugin.',
           ],
     },
   };
