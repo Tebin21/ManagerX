@@ -526,18 +526,28 @@ async function runTool(
         message: { text: message },
         messaging_type: 'RESPONSE',
       };
-      const res = await fetch(
-        `https://graph.facebook.com/v20.0/${encodeURIComponent(pg.pageId)}/messages?access_token=${encodeURIComponent(
-          pg.accessToken,
-        )}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        },
-      );
-      const data = await res.json();
-      return { ok: res.ok && !data?.error, result: data };
+      const trySend = async (nodeId: string) => {
+        const res = await fetch(
+          `https://graph.facebook.com/v20.0/${encodeURIComponent(nodeId)}/messages?access_token=${encodeURIComponent(
+            pg.accessToken,
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          },
+        );
+        const data = (await res.json()) as { message_id?: string; error?: { message?: string } };
+        return { ok: res.ok && !data?.error, data };
+      };
+
+      const first = await trySend(pg.pageId);
+      if (first.ok) return { ok: true, result: first.data };
+      if (platform === 'instagram' && pg.igUserId && pg.igUserId !== pg.pageId) {
+        const second = await trySend(pg.igUserId);
+        return { ok: second.ok, result: second.data };
+      }
+      return { ok: false, result: first.data };
     }
 
     case 'publish_social_post': {
