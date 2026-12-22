@@ -70,7 +70,7 @@ export default function BotHubScreen() {
       circleBg: '#EEF2FF',
       circleBorder: '#C7D2FE',
       title: isAr ? 'ربط MCP بالذكاء' : isKu ? 'بەستنەوەی MCP' : 'MCP Connector',
-      sub: isAr ? 'Claude • ChatGPT • Gemini' : isKu ? 'Claude • ChatGPT • Gemini' : 'Claude • ChatGPT • Gemini',
+      sub: isAr ? 'Claude • ChatGPT' : isKu ? 'Claude • ChatGPT' : 'Claude • ChatGPT',
       onPress: () => router.push('/(app)/bot/mcp-connect' as never),
     },
     {

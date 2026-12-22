@@ -26,7 +26,7 @@ import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/setting
 import { useLanguageStore } from '@/store/languageStore';
 import { useMcpStore } from '@/store/mcpStore';
 
-type AiClientTab = 'claude' | 'chatgpt' | 'gemini';
+type AiClientTab = 'claude' | 'chatgpt';
 
 export default function BotMcpConnectScreen() {
   const router = useRouter();
@@ -107,7 +107,7 @@ export default function BotMcpConnectScreen() {
     Alert.alert(
       isKu ? 'نوێکردنەوەی تۆکەن' : 'Regenerate Token?',
       isKu
-        ? 'ئەگەر تۆکەنەکە نوێ بکەیتەوە، پێویستە لینکە نوێیەکە لە Claude / ChatGPT / Gemini دابنێیتەوە.'
+        ? 'ئەگەر تۆکەنەکە نوێ بکەیتەوە، پێویستە لینکە نوێیەکە لە Claude / ChatGPT دابنێیتەوە.'
         : 'Regenerating the token invalidates the previous MCP URL. Continue?',
       [
         { text: isKu ? 'پاشگەزبوونەوە' : 'Cancel', style: 'cancel' },
@@ -180,25 +180,6 @@ export default function BotMcpConnectScreen() {
             '4. Choose Authentication: No authentication (token is in the URL) and click Create.',
           ],
     },
-    gemini: {
-      title: 'Google Gemini (Web • Mobile • Enterprise)',
-      color: '#3B82F6',
-      url: 'https://gemini.google.com/apps',
-      urlLabel: 'gemini.google.com/apps',
-      steps: isKu
-        ? [
-            '١. لە لینکەکەی خوارەوە بڕۆ بۆ Settings → Connected Apps (Personal Intelligence).',
-            '٢. بژاردەی Add MCP Server هەڵبژێرە و MCP URLـەکەی سەرەوە دابنێ.',
-            '٣. دوای بەستنەوە لە وێب، لە ئەپی مۆبایلی جێمینایش خۆکارانە چالاک دەبێت.',
-            '٤. ئێستا دەتوانیت بە کوردی پرسیار لە جێمینای بکەیت دەربارەی فرۆشیار!',
-          ]
-        : [
-            '1. Open Settings → Connected Apps (Personal Intelligence) via the link below.',
-            '2. Select Add MCP Server and paste the MCP URL above.',
-            '3. Once linked on web, it also works automatically in the Gemini mobile app.',
-            '4. Ask Gemini anything about your Froshiar store!',
-          ],
-    },
   };
 
   const samplePrompts = isKu
@@ -218,7 +199,7 @@ export default function BotMcpConnectScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.gray50 }]}>
       <AppHeader
-        title={isAr ? 'ربط MCP (Claude / ChatGPT / Gemini)' : isKu ? 'بەستنەوەی MCP' : 'MCP Connector'}
+        title={isAr ? 'ربط MCP (Claude / ChatGPT)' : isKu ? 'بەستنەوەی MCP' : 'MCP Connector'}
         showBack
         onBack={() => router.back()}
       />
@@ -248,7 +229,7 @@ export default function BotMcpConnectScreen() {
                   {isKu ? 'سێرڤەری فەرمی MCP' : 'Froshiar Remote MCP'}
                 </Text>
                 <Text style={[styles.heroSub, isKu && { fontFamily: SETTINGS_KURDISH_FONT }, { textAlign }]}>
-                  Claude • ChatGPT • Google Gemini
+                  Claude • ChatGPT
                 </Text>
               </View>
             </View>
@@ -262,8 +243,8 @@ export default function BotMcpConnectScreen() {
 
           <Text style={[styles.heroDesc, isKu && { fontFamily: SETTINGS_KURDISH_FONT }, { textAlign }]}>
             {isKu
-              ? 'لەم بەشەوە ئەپی فرۆشیار ڕاستەوخۆ دەبەستیتەوە بە Claude، ChatGPT یان Gemini بۆ ئەوەی لە چاتی خۆیانەوە هەموو زانیاری و کارەکانی فرۆشگاکەت کۆنترۆڵ بکەیت.'
-              : 'Connect your Froshiar store directly to Claude, ChatGPT, or Gemini using the official Model Context Protocol (StreamableHTTP).'}
+              ? 'لەم بەشەوە ئەپی فرۆشیار ڕاستەوخۆ دەبەستیتەوە بە Claude یان ChatGPT بۆ ئەوەی لە چاتی خۆیانەوە هەموو زانیاری و کارەکانی فرۆشگاکەت کۆنترۆڵ بکەیت.'
+              : 'Connect your Froshiar store directly to Claude or ChatGPT using the official Model Context Protocol (StreamableHTTP).'}
           </Text>
         </LinearGradient>
 
@@ -294,7 +275,7 @@ export default function BotMcpConnectScreen() {
                 {isKu ? 'ڕێگەدان بە پۆستکردن و وەڵامدانەوە' : 'Allow AI Write Actions'}
               </Text>
               <Text style={[styles.cardSub, { color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                {isKu ? 'وەڵامدانەوەی کۆمێنت و پۆستکردن لە ڕێگەی Claude/ChatGPT/Gemini' : 'Let connected AI reply to comments and publish posts'}
+                {isKu ? 'وەڵامدانەوەی کۆمێنت و پۆستکردن لە ڕێگەی Claude / ChatGPT' : 'Let connected AI reply to comments and publish posts'}
               </Text>
             </View>
             <Switch
@@ -309,7 +290,7 @@ export default function BotMcpConnectScreen() {
         {/* Connection URL & Token Card */}
         <View style={[styles.card, { backgroundColor: colors.white, borderColor: colors.gray200 }]}>
           <Text style={[styles.cardTitle, { color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-            {isKu ? 'لینکی سێرڤەری MCP (بۆ Claude / ChatGPT / Gemini)' : 'MCP Server URL'}
+            {isKu ? 'لینکی سێرڤەری MCP (بۆ Claude / ChatGPT)' : 'MCP Server URL'}
           </Text>
 
           <View style={[styles.codeBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: colors.gray200 }]}>
@@ -406,9 +387,9 @@ export default function BotMcpConnectScreen() {
           </Text>
 
           <View style={[styles.tabsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            {(['claude', 'chatgpt', 'gemini'] as AiClientTab[]).map((tab) => {
+            {(['claude', 'chatgpt'] as AiClientTab[]).map((tab) => {
               const selected = activeClient === tab;
-              const label = tab === 'claude' ? 'Claude' : tab === 'chatgpt' ? 'ChatGPT' : 'Gemini';
+              const label = tab === 'claude' ? 'Claude' : 'ChatGPT';
               return (
                 <TouchableOpacity
                   key={tab}
