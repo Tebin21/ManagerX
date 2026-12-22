@@ -64,6 +64,16 @@ export default function BotHubScreen() {
       onPress: () => router.push('/(app)/bot/auto-reply' as never),
     },
     {
+      id: 'mcp',
+      icon: 'git-network-outline' as const,
+      color: '#6366F1',
+      circleBg: '#EEF2FF',
+      circleBorder: '#C7D2FE',
+      title: isAr ? 'ربط MCP بالذكاء' : isKu ? 'بەستنەوەی MCP' : 'MCP Connector',
+      sub: isAr ? 'Claude • ChatGPT • Gemini' : isKu ? 'Claude • ChatGPT • Gemini' : 'Claude • ChatGPT • Gemini',
+      onPress: () => router.push('/(app)/bot/mcp-connect' as never),
+    },
+    {
       id: 'accounts',
       icon: 'link-outline' as const,
       color: '#EC4899',
