@@ -157,6 +157,21 @@ const MCP_TOOLS = [
     },
   },
   {
+    name: 'reply_social_message',
+    description:
+      'Send a direct message (DM) reply to a user on Instagram or Facebook Messenger as the connected page. Requires write permission enabled in Froshiar MCP settings and the user must have messaged within the last 24 hours.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        platform: { type: 'string', enum: ['instagram', 'facebook'], description: 'Target platform' },
+        recipient_id: { type: 'string', description: 'The recipientId from list_social_messages' },
+        page_id: { type: 'string', description: 'The pageId from list_social_messages' },
+        message: { type: 'string', description: 'The DM reply text to send' },
+      },
+      required: ['platform', 'recipient_id', 'message'],
+    },
+  },
+  {
     name: 'publish_social_post',
     description:
       'Publish a new post to connected Facebook Page or Instagram Business account (image_url required for Instagram). Requires write permission enabled in Froshiar MCP settings.',
@@ -246,8 +261,10 @@ async function fetchLiveSocialMessages(pages: McpSocialPage[], unrepliedOnly: bo
             if (unrepliedOnly && !isUnreplied) continue;
             results.push({
               platform: pg.platform,
+              pageId: pg.pageId,
               pageName: pg.igUsername ? `@${pg.igUsername}` : pg.pageName,
               conversationId: conv.id,
+              recipientId: (isUnreplied ? fromId : undefined) || other?.id,
               sender: other?.username ? `@${other.username}` : other?.name || last?.from?.name || 'User',
               message: last?.message || '',
               time: last?.created_time || conv.updated_time,
@@ -486,6 +503,37 @@ async function runTool(
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message }),
+        },
+      );
+      const data = await res.json();
+      return { ok: res.ok && !data?.error, result: data };
+    }
+
+    case 'reply_social_message': {
+      if (!conn.allowWrite) {
+        return { error: 'Write actions are disabled in Froshiar MCP settings. Enable "Allow AI Write Actions" in the app.' };
+      }
+      const platform = String(args.platform || '') as 'instagram' | 'facebook';
+      const recipientId = String(args.recipient_id || '');
+      const message = String(args.message || '');
+      const pageId = args.page_id ? String(args.page_id) : undefined;
+      const pg = pages.find((p) => p.platform === platform && (!pageId || p.pageId === pageId));
+      if (!pg?.accessToken || !pg.pageId) return { error: `No connected ${platform} page token found.` };
+      if (!recipientId) return { error: 'recipient_id is required.' };
+
+      const payload = {
+        recipient: { id: recipientId },
+        message: { text: message },
+        messaging_type: 'RESPONSE',
+      };
+      const res = await fetch(
+        `https://graph.facebook.com/v20.0/${encodeURIComponent(pg.pageId)}/messages?access_token=${encodeURIComponent(
+          pg.accessToken,
+        )}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
         },
       );
       const data = await res.json();
