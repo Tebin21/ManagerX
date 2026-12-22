@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   ScrollView,
   StyleSheet,
   Switch,
@@ -135,59 +136,82 @@ export default function BotMcpConnectScreen() {
     setTimeout(() => handleSyncNow(true), 80);
   };
 
-  const clientGuides: Record<AiClientTab, { title: string; color: string; steps: string[] }> = {
+  const [copiedPromptIdx, setCopiedPromptIdx] = useState<number | null>(null);
+
+  const clientGuides: Record<
+    AiClientTab,
+    { title: string; color: string; url: string; urlLabel: string; steps: string[] }
+  > = {
     claude: {
       title: 'Claude (Web • Desktop • Mobile)',
       color: '#D97706',
+      url: 'https://claude.ai/settings/connectors',
+      urlLabel: 'claude.ai/settings/connectors',
       steps: isKu
         ? [
-            '١. لە Claude.ai یان ئەپی Claude بڕۆ بۆ Settings → Connectors.',
-            '٢. کلیک لە Add Custom Connector بکە.',
-            '٣. ناوێک بنووسە (بۆ نموونە: Froshiar) و ئەم MCP URLـەی سەرەوە دابنێ.',
-            '٤. پاشان لە هەر چاتێکدا داوای زانیاری کۆگا، فرۆشتن، قەرز یان پۆست بکە!',
+            '١. لە لینکەکەی خوارەوە بڕۆ بۆ Customize → Connectors (یان Settings → Connectors).',
+            '٢. کلیک لە Add (+) بکە و Add custom connector هەڵبژێرە.',
+            '٣. ناو: Froshiar — و ئەم MCP URLـەی سەرەوە دابنێ، پاشان Add بکە.',
+            '٤. لە چاتی Claudeدا دەتوانیت داوای ئامار، کۆگا، قەرز، پۆست و کۆمێنتەکان بکەیت!',
           ]
         : [
-            '1. Open Claude.ai or Claude Desktop → Settings → Connectors.',
-            '2. Click Add Custom Connector.',
+            '1. Open Customize → Connectors (or Settings → Connectors) via the link below.',
+            '2. Click Add (+) and select Add custom connector.',
             '3. Name it "Froshiar" and paste the MCP URL above.',
             '4. Start asking Claude about your sales, stock, debts, or social pages!',
           ],
     },
     chatgpt: {
-      title: 'ChatGPT (Connectors)',
+      title: 'ChatGPT (Apps & Connectors)',
       color: '#10B981',
+      url: 'https://chatgpt.com/#settings/Connectors',
+      urlLabel: 'chatgpt.com/#settings/Connectors',
       steps: isKu
         ? [
-            '١. لە ChatGPT بڕۆ بۆ Settings → Connectors (یان Developer Mode).',
-            '٢. هەڵبژێرە Create / Add MCP Connector.',
-            '٣. ناو: Froshiar — و لینکە کۆپیکراوەکە (MCP URL) دابنێ.',
-            '٤. پاش بەستنەوە دەتوانی لە ChatGPT کۆنترۆڵی کارەکانت بکەیت.',
+            '١. لە لینکەکەی خوارەوە بڕۆ بۆ Apps & Connectors (یان Settings → Connectors).',
+            '٢. کلیک لە Add (+) بکە و Add custom MCP server هەڵبژێرە.',
+            '٣. ناو: Froshiar — و Server URL: لینکی MCPـەکە دابنێ.',
+            '٤. لە بەشی Authentication هەڵبژێرە No authentication (چونکە تۆکەن لە ناو لینکەکەدایە) و Create بکە.',
           ]
         : [
-            '1. Open ChatGPT → Settings → Connectors.',
-            '2. Create a new MCP Connector.',
-            '3. Name it "Froshiar" and paste the MCP URL above.',
-            '4. Ask ChatGPT about your inventory, sales, or social DMs!',
+            '1. Open Apps & Connectors (or Settings → Connectors) via the link below.',
+            '2. Click Add (+) and choose Add custom MCP server.',
+            '3. Name: "Froshiar" — Server URL: paste the MCP URL above.',
+            '4. Choose Authentication: No authentication (token is in the URL) and click Create.',
           ],
     },
     gemini: {
-      title: 'Google Gemini (App • Web • CLI)',
+      title: 'Google Gemini (Web • Mobile • Enterprise)',
       color: '#3B82F6',
+      url: 'https://gemini.google.com/apps',
+      urlLabel: 'gemini.google.com/apps',
       steps: isKu
         ? [
-            '١. بڕۆ بۆ gemini.google.com → Settings → Connected Apps (Personal Intelligence).',
-            '٢. بژاردەی Add MCP Server هەڵبژێرە و MCP URLـەکە دابنێ.',
-            '٣. دوای بەستنەوە لەسەر وێب، لە ئەپی مۆبایلی جێمینایش خۆکارانە کاردەکات.',
-            '٤. ئێستا دەتوانی بە کوردی لە جێمینای بپرسیت دەربارەی فرۆشیارەکەت!',
+            '١. لە لینکەکەی خوارەوە بڕۆ بۆ Settings → Connected Apps (Personal Intelligence).',
+            '٢. بژاردەی Add MCP Server هەڵبژێرە و MCP URLـەکەی سەرەوە دابنێ.',
+            '٣. دوای بەستنەوە لە وێب، لە ئەپی مۆبایلی جێمینایش خۆکارانە چالاک دەبێت.',
+            '٤. ئێستا دەتوانیت بە کوردی پرسیار لە جێمینای بکەیت دەربارەی فرۆشیار!',
           ]
         : [
-            '1. Open gemini.google.com → Settings → Connected Apps.',
-            '2. Choose Add MCP Server and paste the MCP URL above.',
-            '3. Once connected on web, it also works automatically in the Gemini mobile app.',
+            '1. Open Settings → Connected Apps (Personal Intelligence) via the link below.',
+            '2. Select Add MCP Server and paste the MCP URL above.',
+            '3. Once linked on web, it also works automatically in the Gemini mobile app.',
             '4. Ask Gemini anything about your Froshiar store!',
           ],
     },
   };
+
+  const samplePrompts = isKu
+    ? [
+        'پوختەی فرۆشتن، کۆگا و قەرزەکانی فرۆشگاکەم بهێنە',
+        'کام کاڵایانەم کەم ماوە لە کۆگا؟',
+        'نامە و کۆمێنتە وەڵامنەدراوەکانی ئینستاگرام و فەیسبووکم پیشان بدە',
+      ]
+    : [
+        'Give me a summary of my Froshiar store sales, stock, and debts',
+        'Which products are running low on stock?',
+        'Show my unreplied Instagram & Facebook messages and comments',
+      ];
 
   const activeGuide = clientGuides[activeClient];
 
@@ -426,6 +450,71 @@ export default function BotMcpConnectScreen() {
               >
                 {step}
               </Text>
+            ))}
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                Linking.openURL(activeGuide.url).catch(() => {});
+              }}
+              style={{
+                marginTop: 6,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+                paddingVertical: 10,
+                paddingHorizontal: 12,
+                borderRadius: 12,
+                backgroundColor: `${activeGuide.color}18`,
+                borderWidth: 1,
+                borderColor: `${activeGuide.color}55`,
+              }}
+            >
+              <Ionicons name="open-outline" size={16} color={activeGuide.color} />
+              <Text style={{ fontSize: 12.5, fontWeight: '800', color: activeGuide.color }}>
+                {activeGuide.urlLabel}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={[{ fontSize: 13, fontWeight: '800', color: colors.black, textAlign, marginTop: 4 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+            {isKu ? 'نموونەی داواکاری (کلیک بکە بۆ کۆپی):' : 'Try These Prompts (Tap to Copy):'}
+          </Text>
+          <View style={{ gap: 8 }}>
+            {samplePrompts.map((p, idx) => (
+              <TouchableOpacity
+                key={idx}
+                activeOpacity={0.8}
+                onPress={async () => {
+                  await Clipboard.setStringAsync(p);
+                  setCopiedPromptIdx(idx);
+                  Haptics.selectionAsync().catch(() => {});
+                  setTimeout(() => setCopiedPromptIdx(null), 1500);
+                }}
+                style={{
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: colors.gray200,
+                  backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                }}
+              >
+                <Text style={[{ flex: 1, fontSize: 12.5, color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                  {p}
+                </Text>
+                <Ionicons
+                  name={copiedPromptIdx === idx ? 'checkmark' : 'copy-outline'}
+                  size={15}
+                  color={copiedPromptIdx === idx ? '#10B981' : colors.primary}
+                />
+              </TouchableOpacity>
             ))}
           </View>
         </View>
