@@ -87,6 +87,7 @@ export const DEFAULT_SPONSOR_SETTINGS: SponsorSettings = {
   },
   tutorials: [],
   botTutorials: [],
+  dashboardTutorials: [],
   botTutorialPlatforms: {
     general: true,
     tiktok: true,
@@ -140,6 +141,7 @@ export function mergeSponsorSettings(raw?: Partial<SponsorSettings> | null): Spo
     },
     tutorials: Array.isArray(raw.tutorials) ? raw.tutorials : [],
     botTutorials: Array.isArray(raw.botTutorials) ? raw.botTutorials : [],
+    dashboardTutorials: Array.isArray(raw.dashboardTutorials) ? raw.dashboardTutorials : [],
     botTutorialPlatforms: {
       ...DEFAULT_SPONSOR_SETTINGS.botTutorialPlatforms,
       ...(raw.botTutorialPlatforms || {}),

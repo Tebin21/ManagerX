@@ -82,6 +82,7 @@ interface SponsorSettings {
   paymentMethods: Record<PaymentMethodId, PaymentMethodCfg>;
   tutorials: TutorialItem[];
   botTutorials?: TutorialItem[];
+  dashboardTutorials?: TutorialItem[];
   botTutorialPlatforms?: Partial<Record<TutorialItem['platform'], boolean>>;
   botOAuthConfig?: {
     metaAppId?: string;
@@ -202,6 +203,7 @@ const DEFAULT_SETTINGS: SponsorSettings = {
   },
   tutorials: [],
   botTutorials: [],
+  dashboardTutorials: [],
   botTutorialPlatforms: {
     general: true,
     tiktok: true,
@@ -263,7 +265,7 @@ const EMPTY_AI_STATS: AiStatsDoc = {
 
 export default function SponsorManagement({ isDarkMode, language }: { isDarkMode: boolean; language: 'ku' | 'en' }) {
   const isKu = language === 'ku';
-  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'meta_sync' | 'tutorials' | 'bot_tutorials' | 'bot_oauth' | 'ai'>('topups');
+  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'meta_sync' | 'tutorials' | 'bot_tutorials' | 'dashboard_tutorials' | 'bot_oauth' | 'ai'>('topups');
   const [aiStats, setAiStats] = useState<AiStatsDoc>(EMPTY_AI_STATS);
   const [testingAi, setTestingAi] = useState(false);
   const [aiTestResult, setAiTestResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -308,6 +310,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
           },
           tutorials: Array.isArray(d.tutorials) ? d.tutorials : [],
           botTutorials: Array.isArray(d.botTutorials) ? d.botTutorials : [],
+          dashboardTutorials: Array.isArray(d.dashboardTutorials) ? d.dashboardTutorials : [],
           botTutorialPlatforms: {
             ...DEFAULT_SETTINGS.botTutorialPlatforms,
             ...(d.botTutorialPlatforms || {}),
@@ -626,6 +629,33 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
     });
   };
 
+  const handleAddDashboardTutorial = async () => {
+    if (!newTut.titleKu.trim() || !newTut.videoUrl.trim()) return;
+    const nextItem: TutorialItem = {
+      id: `dtut_${Date.now()}`,
+      ...newTut,
+      platform: 'general',
+      createdAt: new Date().toISOString(),
+    };
+    const nextSettings: SponsorSettings = {
+      ...settings,
+      dashboardTutorials: [nextItem, ...(settings.dashboardTutorials || [])],
+    };
+    setSettings(nextSettings);
+    await saveSettingsToFirestore(nextSettings);
+    setNewTut({
+      titleKu: '',
+      titleEn: '',
+      titleAr: '',
+      descKu: '',
+      descEn: '',
+      descAr: '',
+      platform: newTut.platform,
+      videoUrl: '',
+      duration: '',
+    });
+  };
+
   const pendingTopUpsCount = topups.filter((t) => t.status === 'pending').length;
   const pendingCampaignsCount = campaigns.filter((c) => c.status === 'pending').length;
   const cardBg = isDarkMode ? 'bg-[#12192A] border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900';
@@ -662,6 +692,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
             { id: 'meta_sync' as const, label: isKu ? 'ڕەبتی مێتا و هاوکاتکردن' : 'Meta Partner & Sync', icon: <Activity className="w-4 h-4" /> },
             { id: 'tutorials' as const, label: isKu ? 'فێرکاری سپۆنسەر' : 'Sponsor Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
             { id: 'bot_tutorials' as const, label: isKu ? 'فێرکاری بۆتەکەم' : 'Bot Tutorials', icon: <Bot className="w-4 h-4" /> },
+            { id: 'dashboard_tutorials' as const, label: isKu ? 'فێرکاری فرۆشیار (داشبۆرد)' : 'Froshiar Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
             { id: 'bot_oauth' as const, label: isKu ? 'ڕەبتی پلاتفۆرمەکان (OAuth)' : 'Social OAuth API', icon: <KeyRound className="w-4 h-4" /> },
             { id: 'ai' as const, label: isKu ? 'زیرەکی دەستکرد (AI)' : 'AI Monitor & API', icon: <Sparkles className="w-4 h-4" /> },
           ].map((t) => (
@@ -1457,6 +1488,72 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                     const next = {
                       ...settings,
                       botTutorials: (settings.botTutorials || []).filter((x) => x.id !== tut.id),
+                    };
+                    setSettings(next);
+                    await saveSettingsToFirestore(next);
+                  }}
+                  className="p-2 rounded-xl bg-red-500/15 text-red-500 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: DASHBOARD / FROSHIAR TUTORIALS */}
+      {subTab === 'dashboard_tutorials' && (
+        <div className="space-y-4">
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <h3 className="font-bold text-sm">
+              {isKu ? 'زیادکردنی فێرکاری نوێ بۆ سیتینگی فرۆشیار (داشبۆرد)' : 'Add New Froshiar Dashboard Tutorial'}
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder={isKu ? 'ناونیشان بە کوردی' : 'Title (Kurdish)'}
+                value={newTut.titleKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, titleKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Video URL (YouTube / Link)"
+                value={newTut.videoUrl}
+                onChange={(e) => setNewTut((p) => ({ ...p, videoUrl: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
+              />
+              <input
+                type="text"
+                placeholder={isKu ? 'کورتە باس بە کوردی (ئارەزوومەندانە)' : 'Description (Kurdish)'}
+                value={newTut.descKu}
+                onChange={(e) => setNewTut((p) => ({ ...p, descKu: e.target.value }))}
+                className="px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm sm:col-span-2"
+              />
+            </div>
+            <button
+              onClick={handleAddDashboardTutorial}
+              className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isKu ? 'زیادکردنی فێرکاری فرۆشیار' : 'Add Froshiar Tutorial'}</span>
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            {(settings.dashboardTutorials || []).map((tut) => (
+              <div key={tut.id} className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${cardBg}`}>
+                <div>
+                  <div className="font-bold text-sm">{tut.titleKu}</div>
+                  {tut.descKu && <div className="text-xs text-slate-400 mt-0.5">{tut.descKu}</div>}
+                  <div className="text-[11px] text-amber-400/80 mt-0.5">{tut.videoUrl}</div>
+                </div>
+                <button
+                  onClick={async () => {
+                    const next = {
+                      ...settings,
+                      dashboardTutorials: (settings.dashboardTutorials || []).filter((x) => x.id !== tut.id),
                     };
                     setSettings(next);
                     await saveSettingsToFirestore(next);

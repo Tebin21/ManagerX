@@ -73,6 +73,7 @@ export interface SponsorSettings {
   paymentMethods: Record<PaymentMethodId, SponsorPaymentMethodConfig>;
   tutorials: SponsorTutorialItem[];
   botTutorials?: SponsorTutorialItem[];
+  dashboardTutorials?: SponsorTutorialItem[];
   botTutorialPlatforms?: Partial<Record<SponsorPlatform | 'general', boolean>>;
   botOAuthConfig?: BotOAuthConfig;
   updatedAt?: string;
