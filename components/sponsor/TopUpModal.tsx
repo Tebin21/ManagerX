@@ -330,7 +330,7 @@ export function TopUpModal({ visible, onClose }: Props) {
                         },
                       ]}
                     >
-                      <View style={[styles.logoBox, { borderColor: `${accent}30` }]}>
+                      <View style={styles.logoBox}>
                         <Image
                           source={PAYMENT_LOGOS[m.id]}
                           style={styles.logoImg}
@@ -672,9 +672,8 @@ const styles = StyleSheet.create({
   logoBox: {
     width: 96,
     height: 96,
-    borderRadius: 26,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
+    borderRadius: 32,
+    backgroundColor: 'transparent',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -685,7 +684,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3,
   },
-  logoImg: { width: '100%', height: '100%' },
+  logoImg: { width: '108%', height: '108%' },
   gridCardTitle: { fontSize: 15, fontWeight: '900', textAlign: 'center' },
   gridCardSub: { fontSize: 11.5, textAlign: 'center', marginTop: 2 },
   selectedBanner: {
