@@ -1042,15 +1042,15 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Drawer Body: Exactly 2 primary navigation buttons */}
-        <div className="flex-1 p-4 sm:p-5 space-y-3 flex flex-col justify-start">
+        {/* Drawer Body: Scrollable & compact navigation buttons */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-2">
           {/* Button 1: Dashboard (داشبۆرد) */}
           <button
             onClick={() => {
               setActiveTab('users');
               setIsDrawerOpen(false);
             }}
-            className={`w-full p-4 rounded-2xl border text-start transition-all flex items-center justify-between gap-3 cursor-pointer ${
+            className={`w-full p-2.5 sm:p-3 rounded-xl border text-start transition-all flex items-center justify-between gap-2.5 cursor-pointer shrink-0 ${
               activeTab !== 'management' && activeTab !== 'heroBanner' && activeTab !== 'websiteAnalytics' && activeTab !== 'usageLimits' && activeTab !== 'sponsor' && activeTab !== 'feedbacks'
                 ? isDarkMode
                   ? 'bg-[#1C2438] border-blue-500/50 text-white shadow-md'
@@ -1062,7 +1062,7 @@ export default function AdminDashboardPage() {
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <div
-                className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                   activeTab !== 'management' && activeTab !== 'heroBanner' && activeTab !== 'websiteAnalytics' && activeTab !== 'usageLimits' && activeTab !== 'sponsor' && activeTab !== 'feedbacks'
                     ? 'bg-blue-500 text-white shadow-sm'
                     : isDarkMode
@@ -1094,7 +1094,7 @@ export default function AdminDashboardPage() {
               setActiveTab('websiteAnalytics');
               setIsDrawerOpen(false);
             }}
-            className={`w-full p-4 rounded-2xl border text-start transition-all flex items-center justify-between gap-3 cursor-pointer ${
+            className={`w-full p-2.5 sm:p-3 rounded-xl border text-start transition-all flex items-center justify-between gap-2.5 cursor-pointer shrink-0 ${
               activeTab === 'websiteAnalytics'
                 ? isDarkMode
                   ? 'bg-[#13222B] border-cyan-400 text-white shadow-md shadow-cyan-500/10'
@@ -1105,7 +1105,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-cyan-600 via-teal-500 to-emerald-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-cyan-500/20 shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-tr from-cyan-600 via-teal-500 to-emerald-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-cyan-500/20 shrink-0">
                 <Globe className="w-5 h-5 text-slate-950" />
               </div>
               <div className="min-w-0">
@@ -1134,7 +1134,7 @@ export default function AdminDashboardPage() {
               setActiveTab('management');
               setIsDrawerOpen(false);
             }}
-            className={`w-full p-4 rounded-2xl border text-start transition-all flex items-center justify-between gap-3 cursor-pointer ${
+            className={`w-full p-2.5 sm:p-3 rounded-xl border text-start transition-all flex items-center justify-between gap-2.5 cursor-pointer shrink-0 ${
               activeTab === 'management'
                 ? isDarkMode
                   ? 'bg-[#1C2038] border-purple-500 text-white shadow-md shadow-purple-500/10'
@@ -1145,7 +1145,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white font-bold shadow-md shadow-purple-500/20 shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white font-bold shadow-md shadow-purple-500/20 shrink-0">
                 <Users className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -1173,7 +1173,7 @@ export default function AdminDashboardPage() {
               setActiveTab('heroBanner');
               setIsDrawerOpen(false);
             }}
-            className={`w-full p-4 rounded-2xl border text-start transition-all flex items-center justify-between gap-3 cursor-pointer ${
+            className={`w-full p-2.5 sm:p-3 rounded-xl border text-start transition-all flex items-center justify-between gap-2.5 cursor-pointer shrink-0 ${
               activeTab === 'heroBanner'
                 ? isDarkMode
                   ? 'bg-[#221F18] border-amber-500 text-white shadow-md shadow-amber-500/10'
@@ -1184,7 +1184,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-amber-500 to-amber-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20 shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-tr from-amber-500 to-amber-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20 shrink-0">
                 <Sparkles className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -1212,7 +1212,7 @@ export default function AdminDashboardPage() {
               setActiveTab('usageLimits');
               setIsDrawerOpen(false);
             }}
-            className={`w-full p-4 rounded-2xl border text-start transition-all flex items-center justify-between gap-3 cursor-pointer ${
+            className={`w-full p-2.5 sm:p-3 rounded-xl border text-start transition-all flex items-center justify-between gap-2.5 cursor-pointer shrink-0 ${
               activeTab === 'usageLimits'
                 ? isDarkMode
                   ? 'bg-[#122620] border-emerald-500 text-white shadow-md shadow-emerald-500/10'
@@ -1223,7 +1223,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-emerald-500/20 shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-emerald-500/20 shrink-0">
                 <Sliders className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -1251,7 +1251,7 @@ export default function AdminDashboardPage() {
               setActiveTab('sponsor');
               setIsDrawerOpen(false);
             }}
-            className={`w-full p-4 rounded-2xl border text-start transition-all flex items-center justify-between gap-3 cursor-pointer ${
+            className={`w-full p-2.5 sm:p-3 rounded-xl border text-start transition-all flex items-center justify-between gap-2.5 cursor-pointer shrink-0 ${
               activeTab === 'sponsor'
                 ? isDarkMode
                   ? 'bg-[#221F18] border-amber-500 text-white shadow-md shadow-amber-500/10'
@@ -1262,7 +1262,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20 shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20 shrink-0">
                 <Megaphone className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -1290,7 +1290,7 @@ export default function AdminDashboardPage() {
               setActiveTab('feedbacks');
               setIsDrawerOpen(false);
             }}
-            className={`w-full p-4 rounded-2xl border text-start transition-all flex items-center justify-between gap-3 cursor-pointer ${
+            className={`w-full p-2.5 sm:p-3 rounded-xl border text-start transition-all flex items-center justify-between gap-2.5 cursor-pointer shrink-0 ${
               activeTab === 'feedbacks'
                 ? isDarkMode
                   ? 'bg-[#172033] border-blue-500 text-white shadow-md shadow-blue-500/10'
@@ -1301,7 +1301,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-600 to-sky-400 flex items-center justify-center text-white font-bold shadow-md shadow-blue-500/20 shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-tr from-blue-600 to-sky-400 flex items-center justify-center text-white font-bold shadow-md shadow-blue-500/20 shrink-0">
                 <MessageSquare className="w-5 h-5" />
               </div>
               <div className="min-w-0">
