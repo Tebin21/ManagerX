@@ -20,6 +20,7 @@ import { SettingsHeader as AppHeader } from '@/components/settings/SettingsHeade
 import { HeaderActionButton } from '@/components/common/HeaderActionButton';
 import * as Haptics from 'expo-haptics';
 import { SettingSection } from '@/components/settings/SettingSection';
+import { HubTabsVisibilityCard } from '@/components/settings/HubTabsVisibilityCard';
 import { SettingRow } from '@/components/settings/SettingRow';
 import { ThemeToggleSwitch } from '@/components/settings/ThemeToggleSwitch';
 import { LanguageToggleSwitch } from '@/components/settings/LanguageToggleSwitch';
@@ -317,6 +318,9 @@ export default function SettingsScreen() {
                 onPress={() => router.push('/(app)/settings/modules' as never)}
               />
             </SettingSection>
+
+            {/* Main Navigation Sections */}
+            <HubTabsVisibilityCard />
 
             {/* Online Store - only visible when explicitly activated by admin */}
             {showOnlineStore && (

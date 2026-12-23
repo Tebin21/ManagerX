@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SettingsHeader as AppHeader } from '@/components/settings/SettingsHeader';
 import { SettingSection } from '@/components/settings/SettingSection';
 import { SettingRow } from '@/components/settings/SettingRow';
+import { HubTabsVisibilityCard } from '@/components/settings/HubTabsVisibilityCard';
 import { ThemeToggleSwitch } from '@/components/settings/ThemeToggleSwitch';
 import { LanguageToggleSwitch } from '@/components/settings/LanguageToggleSwitch';
 import { SettingsBackground } from '@/components/settings/SettingsBackground';
@@ -110,7 +111,7 @@ export default function SponsorSettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Language & Appearance */}
-        <SettingSection title={t('settings.appAppearance')}>
+        <SettingSection title={t('settings.appAppearance', language === 'ku' ? 'ڕووکار و زمان' : 'Appearance & Language')}>
           <SettingRow
             icon="language"
             color={tileColors.language}
@@ -152,6 +153,9 @@ export default function SponsorSettingsScreen() {
             onPress={() => router.push('/(app)/settings/theme' as never)}
           />
         </SettingSection>
+
+        {/* Main Navigation Sections */}
+        <HubTabsVisibilityCard />
 
         {/* Account Actions: Logout & Delete Account */}
         <SettingSection title={t('settings.account')}>

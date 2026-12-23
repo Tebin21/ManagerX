@@ -1490,6 +1490,7 @@
   },
   "settings": {
     "title":              "Settings",
+    "appAppearance":      "Appearance & Language",
     "preferences":        "Preferences",
     "security":           "Security",
     "data":               "Data",

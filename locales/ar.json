@@ -2372,6 +2372,7 @@
     "pinDisabled": "معطّل",
     "pinEnabled": "مفعّل — يقفل التطبيق عند الخروج",
     "pinLock": "قفل الـ PIN",
+    "appAppearance": "المظهر واللغة",
     "preferences": "التفضيلات",
     "privacyPolicy": "سياسة الخصوصية",
     "profileScreen": {

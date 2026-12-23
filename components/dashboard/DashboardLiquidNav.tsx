@@ -55,6 +55,7 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
   const { width: windowWidth } = useWindowDimensions();
   const lang = useLanguageStore((s) => s.language);
   const setActiveMainTab = useMainNavStore((s) => s.setActiveMainTab);
+  const visibleHubTabs = useMainNavStore((s) => s.visibleHubTabs);
 
   const isKu = lang === 'ku';
   const isAr = lang === 'ar';
@@ -67,34 +68,56 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
       ? 'sponsor'
       : 'dashboard');
 
+  const orderedTabs = useMemo(() => {
+    const base = isRTL ? TAB_ORDER_RTL : TAB_ORDER_LTR;
+    const filtered = base.filter((t) => visibleHubTabs?.[t] !== false);
+    return filtered.length > 0 ? filtered : (['dashboard'] as MainNavTab[]);
+  }, [isRTL, visibleHubTabs]);
+
+  // If the user disabled the current hub tab from Settings, redirect to first enabled tab
+  useEffect(() => {
+    if (visibleHubTabs && visibleHubTabs[currentTab] === false && orderedTabs.length > 0) {
+      const fallback = orderedTabs[0];
+      setActiveMainTab(fallback);
+      if (fallback === 'sponsor') {
+        router.replace('/(app)/sponsor' as never);
+      } else if (fallback === 'bot') {
+        router.replace('/(app)/bot' as never);
+      } else {
+        router.replace('/(app)/dashboard' as never);
+      }
+    }
+  }, [visibleHubTabs, currentTab, orderedTabs, setActiveMainTab, router]);
+
   const dashboardLabel = isAr ? 'الرئيسية' : isKu ? 'داشبۆرد' : 'Dashboard';
   const sponsorLabel = isAr ? 'السبونسر' : isKu ? 'سپۆنسەر' : 'Sponsor';
   const botLabel = isAr ? 'بوتي' : isKu ? 'بۆتەکەم' : 'My Bot';
 
   const bottomOffset = Math.max(insets.bottom, 10) + 6;
-  const barWidth = isTabletLandscape
+  const baseBarWidth = isTabletLandscape
     ? 390
     : isTablet
       ? 360
       : Math.max(268, Math.min(344, Math.round(windowWidth - 36)));
+  const barWidth = orderedTabs.length === 2 ? Math.round(baseBarWidth * 0.72) : baseBarWidth;
 
   const [trackWidth, setTrackWidth] = useState(0);
   const [dragHoverTab, setDragHoverTab] = useState<MainNavTab | null>(null);
-  const slotWidth = trackWidth > 0 ? trackWidth / 3 : 0;
+  const tabCount = Math.max(1, orderedTabs.length);
+  const slotWidth = trackWidth > 0 ? trackWidth / tabCount : 0;
 
-  const getVisualOrder = (rtl: boolean) => (rtl ? TAB_ORDER_RTL : TAB_ORDER_LTR);
-
-  const getTargetX = (tab: MainNavTab, width: number, rtl = isRTL) => {
-    if (width <= 0) return 0;
-    const slot = width / 3;
-    const idx = getVisualOrder(rtl).indexOf(tab);
+  const getTargetX = (tab: MainNavTab, width: number, tabs: MainNavTab[] = orderedTabs) => {
+    if (width <= 0 || tabs.length === 0) return 0;
+    const slot = width / tabs.length;
+    const idx = tabs.indexOf(tab);
     return Math.max(0, idx) * slot;
   };
 
-  const getTabFromCenterX = (centerX: number, width: number, rtl: boolean): MainNavTab => {
-    const slot = width / 3;
-    const idx = Math.max(0, Math.min(2, Math.floor(centerX / slot)));
-    return getVisualOrder(rtl)[idx];
+  const getTabFromCenterX = (centerX: number, width: number, tabs: MainNavTab[]): MainNavTab => {
+    if (tabs.length === 0) return 'dashboard';
+    const slot = width / tabs.length;
+    const idx = Math.max(0, Math.min(tabs.length - 1, Math.floor(centerX / slot)));
+    return tabs[idx];
   };
 
   const translateX = useSharedValue(0);
@@ -106,11 +129,11 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
   const lastDragTabRef = useRef<MainNavTab>(currentTab);
   const trackWidthRef = useRef(0);
   const currentTabRef = useRef<MainNavTab>(currentTab);
-  const isRTLRef = useRef(isRTL);
+  const orderedTabsRef = useRef<MainNavTab[]>(orderedTabs);
 
   trackWidthRef.current = trackWidth;
   currentTabRef.current = currentTab;
-  isRTLRef.current = isRTL;
+  orderedTabsRef.current = orderedTabs;
 
   useEffect(() => {
     return () => {
@@ -125,23 +148,23 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
     trackWidthRef.current = w;
 
     const startTab = lastVisualTab ?? currentTab;
-    translateX.value = getTargetX(startTab, w);
+    translateX.value = getTargetX(startTab, w, orderedTabsRef.current);
     lastVisualTab = currentTab;
   };
 
   useEffect(() => {
     if (trackWidth <= 0) return;
-    translateX.value = withSpring(getTargetX(currentTab, trackWidth), SPRING_CONFIG);
+    translateX.value = withSpring(getTargetX(currentTab, trackWidth, orderedTabs), SPRING_CONFIG);
     lastVisualTab = currentTab;
     setDragHoverTab(null);
-  }, [currentTab, isRTL, trackWidth]);
+  }, [currentTab, isRTL, trackWidth, orderedTabs]);
 
   const commitTab = (target: MainNavTab) => {
     const w = trackWidthRef.current;
     const cur = currentTabRef.current;
 
     if (w > 0) {
-      const targetX = getTargetX(target, w, isRTLRef.current);
+      const targetX = getTargetX(target, w, orderedTabsRef.current);
       translateX.value = withSpring(targetX, SPRING_CONFIG);
       lensScaleX.value = withSequence(
         withTiming(1.08, { duration: 95 }),
@@ -197,13 +220,14 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
         },
         onPanResponderMove: (_evt, gestureState) => {
           const w = trackWidthRef.current;
-          if (w <= 0) return;
-          const slot = w / 3;
-          const maxLeft = slot * 2;
+          const tabs = orderedTabsRef.current;
+          if (w <= 0 || tabs.length === 0) return;
+          const slot = w / tabs.length;
+          const maxLeft = slot * (tabs.length - 1);
           const clampedX = Math.max(0, Math.min(maxLeft, dragStartLensXRef.current + gestureState.dx));
           translateX.value = clampedX;
 
-          const hovered = getTabFromCenterX(clampedX + slot / 2, w, isRTLRef.current);
+          const hovered = getTabFromCenterX(clampedX + slot / 2, w, tabs);
           if (hovered !== lastDragTabRef.current) {
             lastDragTabRef.current = hovered;
             setDragHoverTab(hovered);
@@ -214,26 +238,27 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
         },
         onPanResponderRelease: (evt, gestureState) => {
           const w = trackWidthRef.current;
+          const tabs = orderedTabsRef.current;
           setDragHoverTab(null);
 
-          if (w <= 0) return;
-          const slot = w / 3;
+          if (w <= 0 || tabs.length === 0) return;
+          const slot = w / tabs.length;
 
           // Tap (minimal finger movement)
           if (Math.abs(gestureState.dx) < 8 && Math.abs(gestureState.dy) < 8) {
             const touchX = evt.nativeEvent.locationX;
-            const tappedTab = getTabFromCenterX(touchX, w, isRTLRef.current);
+            const tappedTab = getTabFromCenterX(touchX, w, tabs);
             commitTab(tappedTab);
             return;
           }
 
           // Drag / Flick release
-          const maxLeft = slot * 2;
+          const maxLeft = slot * (tabs.length - 1);
           const projectedX = Math.max(
             0,
             Math.min(maxLeft, translateX.value + gestureState.vx * 65)
           );
-          const targetTab = getTabFromCenterX(projectedX + slot / 2, w, isRTLRef.current);
+          const targetTab = getTabFromCenterX(projectedX + slot / 2, w, tabs);
           commitTab(targetTab);
         },
         onPanResponderTerminate: () => {
@@ -241,7 +266,7 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
           const w = trackWidthRef.current;
           if (w > 0) {
             translateX.value = withSpring(
-              getTargetX(currentTabRef.current, w, isRTLRef.current),
+              getTargetX(currentTabRef.current, w, orderedTabsRef.current),
               SPRING_CONFIG
             );
           }
@@ -264,6 +289,10 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
   const activeColor = isDark ? '#FDE68A' : '#0284C7';
   const activeIconColor = isDark ? colors.primary : '#0284C7';
   const inactiveColor = isDark ? 'rgba(226, 232, 240, 0.78)' : 'rgba(30, 41, 59, 0.72)';
+
+  if (orderedTabs.length <= 1) {
+    return null;
+  }
 
   return (
     <View
@@ -397,6 +426,7 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
           )}
 
           {/* Tab 1: Dashboard */}
+          {visibleHubTabs?.dashboard !== false && (
           <View pointerEvents="none" style={styles.tabSlot}>
             <Ionicons
               name={visualActiveTab === 'dashboard' ? 'grid' : 'grid-outline'}
@@ -417,8 +447,10 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
               {dashboardLabel}
             </Text>
           </View>
+          )}
 
           {/* Tab 2: Sponsor */}
+          {visibleHubTabs?.sponsor !== false && (
           <View pointerEvents="none" style={styles.tabSlot}>
             <Ionicons
               name={visualActiveTab === 'sponsor' ? 'rocket' : 'rocket-outline'}
@@ -439,8 +471,10 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
               {sponsorLabel}
             </Text>
           </View>
+          )}
 
           {/* Tab 3: My Bot */}
+          {visibleHubTabs?.bot !== false && (
           <View pointerEvents="none" style={styles.tabSlot}>
             <Ionicons
               name={visualActiveTab === 'bot' ? 'hardware-chip' : 'hardware-chip-outline'}
@@ -461,6 +495,7 @@ export function DashboardLiquidNav({ activeTab }: DashboardLiquidNavProps) {
               {botLabel}
             </Text>
           </View>
+          )}
         </View>
       </View>
     </View>
