@@ -51,13 +51,10 @@ export default function SponsorHubScreen() {
   const balanceUSD = Number((balanceIQD / rate).toFixed(2));
   const pendingTopUpsCount = topups.filter((t) => t.status === 'pending').length;
   const activeCampaignsCount = campaigns.filter((c) => c.status === 'active').length;
+  const completedCampaignsCount = campaigns.filter((c) => c.status === 'completed').length;
   const liveCampaign = useMemo(
     () => campaigns.find((c) => c.status === 'active') || campaigns.find((c) => c.status === 'pending') || null,
     [campaigns],
-  );
-  const totalViews = useMemo(
-    () => campaigns.reduce((acc, c) => acc + (c.metrics?.views || 0), 0),
-    [campaigns]
   );
 
   const actions = [
@@ -210,10 +207,10 @@ export default function SponsorHubScreen() {
             <View style={styles.bannerStatDivider} />
             <View style={styles.bannerStatCell}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.bannerStatVal}>
-                {fmtIQD(totalViews)}
+                {completedCampaignsCount}
               </Text>
               <Text numberOfLines={1} style={[styles.bannerStatLbl, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
-                {isAr ? 'المشاهدات' : isKu ? 'بینەران (Views)' : 'Total Views'}
+                {isAr ? 'الحملات المكتملة' : isKu ? 'کەمپەینی تەواوبوو' : 'Completed'}
               </Text>
             </View>
           </View>
