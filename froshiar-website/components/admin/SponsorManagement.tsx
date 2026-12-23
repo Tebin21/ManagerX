@@ -263,7 +263,7 @@ const EMPTY_AI_STATS: AiStatsDoc = {
 
 export default function SponsorManagement({ isDarkMode, language }: { isDarkMode: boolean; language: 'ku' | 'en' }) {
   const isKu = language === 'ku';
-  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'tutorials' | 'bot_tutorials' | 'bot_oauth' | 'ai'>('topups');
+  const [subTab, setSubTab] = useState<'topups' | 'campaigns' | 'payments' | 'meta_sync' | 'tutorials' | 'bot_tutorials' | 'bot_oauth' | 'ai'>('topups');
   const [aiStats, setAiStats] = useState<AiStatsDoc>(EMPTY_AI_STATS);
   const [testingAi, setTestingAi] = useState(false);
   const [aiTestResult, setAiTestResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -275,6 +275,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
   const [editingMetricsId, setEditingMetricsId] = useState<string | null>(null);
   const [metricsDraft, setMetricsDraft] = useState({ spent: 0, reach: 0, views: 0, clicks: 0, messages: 0, adminNote: '' });
   const [syncingMeta, setSyncingMeta] = useState(false);
+  const [showMetaToken, setShowMetaToken] = useState(false);
   const [metaIdDrafts, setMetaIdDrafts] = useState<Record<string, string>>({});
   const [newTut, setNewTut] = useState<Omit<TutorialItem, 'id' | 'createdAt'>>({
     titleKu: '',
@@ -658,6 +659,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
             { id: 'topups' as const, label: isKu ? `پارە سەرخستن (${pendingTopUpsCount})` : `Top-ups (${pendingTopUpsCount})`, icon: <Wallet className="w-4 h-4" /> },
             { id: 'campaigns' as const, label: isKu ? `کەمپەینەکان (${pendingCampaignsCount})` : `Campaigns (${pendingCampaignsCount})`, icon: <Megaphone className="w-4 h-4" /> },
             { id: 'payments' as const, label: isKu ? 'پەیمێنت و کۆمیشن' : 'Payments & Commission', icon: <CreditCard className="w-4 h-4" /> },
+            { id: 'meta_sync' as const, label: isKu ? 'ڕەبتی مێتا و هاوکاتکردن' : 'Meta Partner & Sync', icon: <Activity className="w-4 h-4" /> },
             { id: 'tutorials' as const, label: isKu ? 'فێرکاری سپۆنسەر' : 'Sponsor Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
             { id: 'bot_tutorials' as const, label: isKu ? 'فێرکاری بۆتەکەم' : 'Bot Tutorials', icon: <Bot className="w-4 h-4" /> },
             { id: 'bot_oauth' as const, label: isKu ? 'ڕەبتی پلاتفۆرمەکان (OAuth)' : 'Social OAuth API', icon: <KeyRound className="w-4 h-4" /> },
@@ -990,71 +992,6 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
               placeholder="تکایە دڵنیا بەرەوە لە ناردنی ژمارەکە و داواکارییەکەت."
               className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
             />
-          </div>
-
-          {/* Meta Partner Business ID */}
-          <div className={`p-4 sm:p-5 rounded-3xl border space-y-2 ${cardBg}`}>
-            <label className="text-xs font-bold block">
-              {isKu ? 'کۆدی پارتنەری مێتا (Meta Partner Business ID)' : 'Meta Partner Business ID'}
-            </label>
-            <input
-              type="text"
-              dir="ltr"
-              value={settings.metaPartnerBusinessId ?? '416069375474086'}
-              onChange={(e) => setSettings((p) => ({ ...p, metaPartnerBusinessId: e.target.value }))}
-              placeholder="416069375474086"
-              className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm font-mono font-bold"
-            />
-            <p className="text-[11px] text-slate-400">
-              {isKu
-                ? 'کاتێک ئەم کۆدە دەگۆڕیت و پاشەکەوتی دەکەیت، ڕاستەوخۆ لەناو ئەپەکە (فۆڕمی سپۆنسەر و فێرکارییەکان) نوێ دەبێتەوە. داتای کەمپینەکان لە Firestore دەمێننەوە و بێ کێشە بۆ بەکارهێنەران دەگەڕێنەوە.'
-                : 'Updating and saving this ID immediately updates the Partner ID shown in the mobile app. Campaign metrics stored in Firestore continue syncing to users normally.'}
-            </p>
-          </div>
-
-          {/* Meta Marketing API Auto-Sync */}
-          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-emerald-400">
-                {isKu ? 'هاوکاتکردنی خۆکار لە مێتاوە (Meta Marketing API Auto-Sync)' : 'Meta Marketing API Auto-Sync'}
-              </span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold">
-                {isKu ? 'هەموو ١٥ خولەک جارێک' : 'Every 15m'}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] text-slate-400 block mb-1">
-                  {isKu ? 'Meta Ad Account ID (بۆ نموونە: act_123456789)' : 'Meta Ad Account ID (e.g. act_123456789)'}
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={settings.metaAdAccountId ?? ''}
-                  onChange={(e) => setSettings((p) => ({ ...p, metaAdAccountId: e.target.value }))}
-                  placeholder="act_123456789"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] text-slate-400 block mb-1">
-                  {isKu ? 'Meta System User / Marketing Token (ads_read)' : 'Meta Marketing Access Token (ads_read)'}
-                </label>
-                <input
-                  type="password"
-                  dir="ltr"
-                  value={settings.metaMarketingToken ?? ''}
-                  onChange={(e) => setSettings((p) => ({ ...p, metaMarketingToken: e.target.value }))}
-                  placeholder="EAA..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-xs font-mono"
-                />
-              </div>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              {isKu
-                ? 'کاتێک ئەم دووانە دادەنێیت، سیستەمەکە هەموو ١٥ خولەک جارێک خۆکارانە ئامارەکانی (بینەر، گەیشتن، کرتە، نامە، خەرجکراو) لە مێتاوە دەهێنێت و دەیاننێرێتەوە ناو ئەپی بەکارهێنەرەکان. تەنها کاتێک کەمپین لە مێتا دروست دەکەیت ناوەکەی ID کەمپینی فرۆشیاری تێدابێت یان Meta Campaign IDـەکەی لێرە دابنێ.'
-                : 'Once configured, active Meta campaigns sync impressions, reach, clicks, messages, and spend automatically every 15 minutes.'}
-            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1530,6 +1467,209 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: META PARTNER & AUTO-SYNC */}
+      {subTab === 'meta_sync' && (
+        <div className="space-y-4">
+          {/* 1. Partner Business ID */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 className="text-sm font-black">
+                  {isKu ? '١. کۆدی پارتنەری مێتا (Meta Partner Business ID)' : '1. Meta Partner Business ID'}
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {isKu
+                    ? 'ئەم کۆدە لەناو ئەپی فرۆشیار (بەشی دروستکردنی سپۆنسەر و فێرکارییەکان) پێشانی کڕیاران دەدرێت تا تۆ بکەن بە پارتنەر.'
+                    : 'Shown inside the Froshiar mobile app so clients can add your Business Manager as Partner.'}
+                </p>
+              </div>
+              <span className="text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 font-bold">
+                {isKu ? 'ڕاستەوخۆ لە ئەپەکە نوێ دەبێتەوە' : 'Live in App'}
+              </span>
+            </div>
+            <input
+              type="text"
+              dir="ltr"
+              value={settings.metaPartnerBusinessId ?? '416069375474086'}
+              onChange={(e) => setSettings((p) => ({ ...p, metaPartnerBusinessId: e.target.value }))}
+              placeholder="416069375474086"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700/40 bg-transparent text-sm font-mono font-bold"
+            />
+          </div>
+
+          {/* 2. Ad Account ID & Marketing Token */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-4 ${cardBg}`}>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 className="text-sm font-black text-emerald-400">
+                  {isKu ? '٢. ڕەبتی هاوکاتکردنی خۆکار (Meta Marketing API Auto-Sync)' : '2. Meta Marketing API Auto-Sync'}
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {isKu
+                    ? 'بەم ڕەبتە هەموو ١٥ خولەک جارێک ئامارەکانی ڕیکلام لە مێتاوە خۆکارانە دەچنەوە ئەپی کڕیار بێ ئەوەی هیچ داخڵ بکەیت.'
+                    : 'Syncs spend, views, reach, clicks, and messages automatically every 15 minutes.'}
+                </p>
+              </div>
+              <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-bold">
+                {isKu ? 'خۆکار / هەموو ١٥ خولەک' : 'Auto every 15m'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold block mb-1.5">
+                  {isKu ? 'Meta Ad Account ID' : 'Meta Ad Account ID'}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={settings.metaAdAccountId ?? ''}
+                  onChange={(e) => setSettings((p) => ({ ...p, metaAdAccountId: e.target.value }))}
+                  placeholder="act_123456789012345"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700/40 bg-transparent text-xs font-mono"
+                />
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  {isKu ? 'دەبێت بە act_ دەستپێبکات (نموونە: act_123456789)' : 'Must start with act_'}
+                </span>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold block mb-1.5">
+                  {isKu ? 'Meta Marketing Token (System User Token)' : 'Meta Marketing Token (ads_read)'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showMetaToken ? 'text' : 'password'}
+                    dir="ltr"
+                    value={settings.metaMarketingToken ?? ''}
+                    onChange={(e) => setSettings((p) => ({ ...p, metaMarketingToken: e.target.value }))}
+                    placeholder="EAA..."
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-700/40 bg-transparent text-xs font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowMetaToken((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                  >
+                    {showMetaToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  {isKu ? 'تۆکینی System User کە مۆڵەتی ads_read هەبێت' : 'System User token with ads_read permission'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                disabled={savingSettings}
+                onClick={() => saveSettingsToFirestore(settings)}
+                className="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingSettings ? (isKu ? 'پاشەکەوت دەکرێت...' : 'Saving...') : (isKu ? 'پاشەکەوتکردنی ڕەبتی مێتا' : 'Save Meta Settings')}</span>
+              </button>
+
+              <button
+                disabled={syncingMeta}
+                onClick={async () => {
+                  setSyncingMeta(true);
+                  try {
+                    const res = await fetch('https://www.froshiar.store/api/sponsor/sync-meta', { method: 'POST' });
+                    const json = (await res.json()) as { ok?: boolean; syncedCount?: number; checkedCount?: number; error?: string };
+                    if (json.ok) {
+                      setMsg(
+                        isKu
+                          ? `تاقیکردنەوە سەرکەوتوو بوو: ${json.syncedCount ?? 0} کەمپین هاوکات کران (لە کۆی ${json.checkedCount ?? 0}).`
+                          : `Synced ${json.syncedCount ?? 0} of ${json.checkedCount ?? 0} active campaigns.`
+                      );
+                    } else {
+                      setMsg(json.error || 'Sync failed');
+                    }
+                  } catch {
+                    setMsg(isKu ? 'هەڵە لە پەیوەندی بە سێرڤەری هاوکاتکردن.' : 'Failed to reach sync server.');
+                  } finally {
+                    setSyncingMeta(false);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {syncingMeta ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+                <span>{isKu ? 'تاقیکردنەوە و هاوکاتکردنی ئێستا' : 'Test & Sync Now'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 3. Step-by-Step Guide */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <h3 className="text-sm font-black text-amber-400">
+              {isKu ? 'فێرکاریی هەنگاو بە هەنگاو — چۆن ئەمانە بهێنم؟' : 'Step-by-Step Setup Guide'}
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs leading-relaxed">
+              <div className="p-3.5 rounded-2xl border border-slate-700/40 space-y-1.5">
+                <span className="font-black text-amber-400 block">
+                  {isKu ? 'هەنگاوی ١: هێنانی Ad Account ID' : 'Step 1: Get Ad Account ID'}
+                </span>
+                <p className="text-slate-300">
+                  {isKu
+                    ? 'بچۆ بۆ business.facebook.com ← Business Settings ← Accounts ← Ad Accounts. ژمارەی ئەکاونتەکە کۆپی بکە و وشەی act_ لە پێشی بنووسە (بۆ نموونە: act_123456789).'
+                    : 'Go to business.facebook.com → Business Settings → Accounts → Ad Accounts, copy the numeric ID, and prefix it with act_.'}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-2xl border border-slate-700/40 space-y-1.5">
+                <span className="font-black text-emerald-400 block">
+                  {isKu ? 'هەنگاوی ٢: دروستکردنی System User Token' : 'Step 2: Create System User Token'}
+                </span>
+                <p className="text-slate-300">
+                  {isKu
+                    ? 'لە Business Settings ← Users ← System Users یەکێک دروست بکە (Admin)، دواتر Assign Assets بکە و Ad Accountـەکەت هەڵبژێرە، پاشان Generate New Token بکە بە مۆڵەتی ads_read و کۆپیی بکە.'
+                    : 'In Business Settings → Users → System Users, create an Admin user, Assign Assets (your Ad Account), then Generate New Token with ads_read.'}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-2xl border border-slate-700/40 space-y-1.5">
+                <span className="font-black text-sky-400 block">
+                  {isKu ? 'هەنگاوی ٣: بەستنەوەی هەر کەمپینێک' : 'Step 3: Link Each Campaign'}
+                </span>
+                <p className="text-slate-300">
+                  {isKu
+                    ? 'کاتێک کەمپین لە مێتا دروست دەکەیت و لە ئەدمین پانێڵ دەیکەیت بە active، یان IDـی کەمپینە فرۆشیارییەکە بخە ناو ناوی کەمپینەکە لە مێتا، یان Meta Campaign ID لەسەر کارتەکە دابنێ.'
+                    : 'Include the Froshiar Campaign ID in your Meta campaign name or paste the Meta Campaign ID on the campaign card and set status to active.'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* 4. Do's and Don'ts */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 sm:p-5 rounded-3xl border border-emerald-500/30 bg-emerald-500/5 space-y-2">
+              <h4 className="text-sm font-black text-emerald-400 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{isKu ? 'چی بکەم؟ (ڕێنمایی دروست)' : 'What to Do'}</span>
+              </h4>
+              <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside leading-relaxed">
+                <li>{isKu ? 'تەنها System User Token بەکاربهێنە چونکە قەت بەسەرناچێت (Never Expires).' : 'Use a System User Token so it never expires.'}</li>
+                <li>{isKu ? 'دڵنیابە System Userـەکە دەسەڵاتی Ad Accountـەکەی پێدراوە لە Assign Assets.' : 'Make sure the Ad Account is assigned to the System User.'}</li>
+                <li>{isKu ? 'هەمیشە act_ لە پێش ژمارەی Ad Account دابنێ.' : 'Always prefix Ad Account ID with act_.'}</li>
+                <li>{isKu ? 'دوای پاشەکەوتکردن کلیک لە «تاقیکردنەوە و هاوکاتکردنی ئێستا» بکە بۆ دڵنیابوون.' : 'Click Test & Sync Now after saving to verify connection.'}</li>
+              </ul>
+            </div>
+
+            <div className="p-4 sm:p-5 rounded-3xl border border-red-500/30 bg-red-500/5 space-y-2">
+              <h4 className="text-sm font-black text-red-400 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" />
+                <span>{isKu ? 'چی نەکەم؟ (هەڵە باوەکان)' : 'What NOT to Do'}</span>
+              </h4>
+              <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside leading-relaxed">
+                <li>{isKu ? 'تۆکینی کاتی Graph API Explorer دامەنێ؛ دوای ١ کاتژمێر کارناکات.' : 'Do not use short-lived Graph API Explorer tokens (they expire in 1 hour).'}</li>
+                <li>{isKu ? 'تەنها ژمارە بێ act_ دامەنێ لە خانەی Ad Account ID.' : 'Do not omit the act_ prefix in Ad Account ID.'}</li>
+                <li>{isKu ? 'تۆکینی Meta Marketing Token لەگەڵ کەسی تر هاوبەش مەکە.' : 'Never share your Meta Marketing Token publicly.'}</li>
+                <li>{isKu ? 'کەمپین مەهێڵەرەوە لەسەر pending ئەگەر ڕیکلامەکە دەستیپێکردووە (بیکە active تا هاوکات بکرێت).' : 'Do not leave live ads on pending; set status to active so auto-sync runs.'}</li>
+              </ul>
+            </div>
           </div>
         </div>
       )}
