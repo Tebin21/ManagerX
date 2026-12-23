@@ -134,17 +134,15 @@ export default function NewSponsorCampaignScreen() {
   const objectivesByPlatform = useMemo<
     Record<
       SponsorPlatform,
-      Array<{ id: SponsorObjective; label: string; icon: keyof typeof Ionicons.glyphMap; color: string }>
+      Array<{ id: SponsorObjective; label: string; icon: keyof typeof Ionicons.glyphMap; color: string; recommended?: boolean }>
     >
   >(
     () => ({
       tiktok: [
-        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر' : 'Views', icon: 'eye-outline', color: '#EC4899' },
-        { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'کارلێک' : 'Engage', icon: 'heart-outline', color: '#F43F5E' },
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'بینەر' : 'Views', icon: 'eye-outline', color: '#EC4899', recommended: true },
+        { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'کارلێک' : 'Engage', icon: 'heart-outline', color: '#F43F5E', recommended: true },
         { id: 'followers', label: isAr ? 'متابعين' : isKu ? 'فۆڵۆو' : 'Followers', icon: 'person-add-outline', color: '#8B5CF6' },
         { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981' },
-        { id: 'traffic', label: isAr ? 'زيارات' : isKu ? 'سەردان' : 'Traffic', icon: 'link-outline', color: '#3B82F6' },
-        { id: 'leads', label: isAr ? 'عملاء' : isKu ? 'کڕیار' : 'Leads', icon: 'document-text-outline', color: '#F59E0B' },
       ],
       instagram: [
         { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'ئەکتیڤ' : 'Active', icon: 'heart-outline', color: '#F43F5E' },
@@ -335,11 +333,44 @@ export default function NewSponsorCampaignScreen() {
                   style={[
                     styles.objectiveSquare,
                     {
-                      backgroundColor: active ? `${o.color}1C` : (isDark ? '#1E293B' : '#F8FAFC'),
-                      borderColor: active ? o.color : (isDark ? '#334155' : '#E2E8F0'),
+                      backgroundColor: active
+                        ? `${o.color}1C`
+                        : o.recommended
+                        ? (isDark ? '#251B2E' : '#FFFBEB')
+                        : (isDark ? '#1E293B' : '#F8FAFC'),
+                      borderColor: active
+                        ? o.color
+                        : o.recommended
+                        ? 'rgba(212, 175, 55, 0.55)'
+                        : (isDark ? '#334155' : '#E2E8F0'),
                     },
                   ]}
                 >
+                  {o.recommended && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: -7,
+                        paddingHorizontal: 6,
+                        paddingVertical: 1.5,
+                        borderRadius: 999,
+                        backgroundColor: '#D4AF37',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 2,
+                      }}
+                    >
+                      <Ionicons name="star" size={8} color="#0F172A" />
+                      <Text
+                        style={[
+                          { fontSize: 8.5, fontWeight: '900', color: '#0F172A' },
+                          isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                        ]}
+                      >
+                        {isAr ? 'الأفضل' : isKu ? 'باشترین' : 'Best'}
+                      </Text>
+                    </View>
+                  )}
                   <View
                     style={[
                       styles.objectiveIconCircle,
