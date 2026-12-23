@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -15,6 +16,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import Constants from 'expo-constants';
 
 import { AppHeader } from '@/components/common/AppHeader';
@@ -47,8 +50,48 @@ export default function FeedbackScreen() {
   const [rating, setRating] = useState<number>(5);
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [screenshot, setScreenshot] = useState<{ uri: string; dataUrl: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submittedDone, setSubmittedDone] = useState(false);
+
+  const handlePickScreenshot = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          isKu ? 'مۆڵەت پێویستە' : 'Permission Needed',
+          isKu ? 'تکایە ڕێگە بە بینینی وێنەکان بدە.' : 'Please allow photo library access.',
+        );
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.25,
+        base64: true,
+      });
+      if (!res.canceled && res.assets[0]) {
+        const asset = res.assets[0];
+        let b64 = asset.base64 || '';
+        if (!b64 && asset.uri) {
+          b64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: 'base64' });
+        }
+        if (b64) {
+          if (b64.length > 900_000) {
+            Alert.alert(
+              isKu ? 'قەبارەی وێنە گەورەیە' : 'Image Too Large',
+              isKu ? 'تکایە وێنەیەکی بچووکتر هەڵبژێرە.' : 'Please pick a smaller image.',
+            );
+            return;
+          }
+          setScreenshot({ uri: asset.uri, dataUrl: `data:image/jpeg;base64,${b64}` });
+          Haptics.selectionAsync().catch(() => {});
+        }
+      }
+    } catch {
+      Alert.alert(isKu ? 'هەڵە' : 'Error', isKu ? 'نەتوانرا وێنە هەڵبژێردرێت.' : 'Could not pick image.');
+    }
+  };
 
   const onPrimaryText =
     colors.primary.toLowerCase() === '#d4af37' || colors.primary.toLowerCase() === '#f59e0b'
@@ -114,6 +157,7 @@ export default function FeedbackScreen() {
         rating,
         subject: subject.trim(),
         message: cleanMsg,
+        screenshotUrl: screenshot?.dataUrl || '',
         userEmail: user?.email || '',
         userName: user?.displayName || '',
         userId: user?.id || '',
@@ -128,6 +172,7 @@ export default function FeedbackScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setSubject('');
       setMessage('');
+      setScreenshot(null);
       setSubmittedDone(true);
     } catch (e: unknown) {
       Alert.alert(
@@ -354,6 +399,42 @@ export default function FeedbackScreen() {
                   ]}
                 />
 
+                {/* Optional Screenshot Attachment */}
+                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={handlePickScreenshot}
+                    style={[
+                      styles.attachBtn,
+                      {
+                        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                        borderColor: screenshot ? colors.primary : colors.gray200,
+                        flexDirection: isRTL ? 'row-reverse' : 'row',
+                      },
+                    ]}
+                  >
+                    <Ionicons name="image-outline" size={18} color={colors.primary} />
+                    <Text style={[{ fontSize: 12.5, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                      {screenshot
+                        ? isKu ? 'گۆڕینی سکرینشۆت' : 'Change Screenshot'
+                        : isAr ? 'إرفاق صورة للشاشة (اختياري)' : isKu ? 'ناردنی سکرینشۆتی کێشە (ئیختیاری)' : 'Attach Screenshot (Optional)'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {screenshot && (
+                    <View style={styles.thumbWrap}>
+                      <Image source={{ uri: screenshot.uri }} style={styles.thumbImg} resizeMode="cover" />
+                      <TouchableOpacity
+                        onPress={() => setScreenshot(null)}
+                        style={styles.thumbRemove}
+                        hitSlop={6}
+                      >
+                        <Ionicons name="close-circle" size={18} color="#EF4444" />
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+
                 <TouchableOpacity
                   activeOpacity={0.88}
                   disabled={submitting}
@@ -457,6 +538,31 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     lineHeight: 21,
     textAlignVertical: 'top',
+  },
+  attachBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  thumbWrap: {
+    position: 'relative',
+  },
+  thumbImg: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+  },
+  thumbRemove: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
   },
   primaryBtn: {
     height: 50,

@@ -25,6 +25,7 @@ export interface UserFeedbackItem {
   rating?: number;
   subject?: string;
   message: string;
+  screenshotUrl?: string;
   userEmail?: string;
   userName?: string;
   userId?: string;
@@ -48,6 +49,7 @@ export default function FeedbackManagement({ isDarkMode, language }: Props) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'suggestion' | 'bug' | 'praise' | 'general'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'new' | 'reviewed' | 'resolved'>('all');
+  const [previewImg, setPreviewImg] = useState<string | null>(null);
 
   const loadFeedbacks = useCallback(async () => {
     setLoading(true);
@@ -332,6 +334,23 @@ export default function FeedbackManagement({ isDarkMode, language }: Props) {
                   <p className="text-sm leading-relaxed whitespace-pre-wrap opacity-90">
                     {item.message}
                   </p>
+
+                  {item.screenshotUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImg(item.screenshotUrl || null)}
+                      className="block group relative rounded-xl overflow-hidden border border-slate-700/60 max-w-[220px] cursor-pointer"
+                    >
+                      <img
+                        src={item.screenshotUrl}
+                        alt="Feedback screenshot"
+                        className="w-full max-h-40 object-cover group-hover:opacity-90 transition"
+                      />
+                      <span className="absolute bottom-1.5 end-1.5 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-bold">
+                        {isKu ? 'گەورەکردن' : 'Zoom'}
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-slate-800/40 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
@@ -381,6 +400,19 @@ export default function FeedbackManagement({ isDarkMode, language }: Props) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {previewImg && (
+        <div
+          onClick={() => setPreviewImg(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
+        >
+          <img
+            src={previewImg}
+            alt="Full screenshot"
+            className="max-w-full max-h-[90vh] rounded-2xl shadow-2xl border border-slate-700"
+          />
         </div>
       )}
     </div>
