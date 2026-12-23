@@ -84,6 +84,97 @@ export default function SponsorTutorialsScreen() {
   const [filter, setFilter] = useState<'all' | 'general' | 'tiktok' | 'instagram' | 'facebook' | 'youtube'>('all');
   const [playingId, setPlayingId] = useState<string | null>(null);
 
+  const writtenGuides = useMemo(
+    () => [
+      {
+        id: 'general' as const,
+        color: '#D4AF37',
+        title: isAr ? 'كيف يعمل نظام السبونسر؟' : isKu ? 'چۆن سیستەمی سپۆنسەر کاردەکات؟' : 'How Sponsor Works',
+        steps: isKu
+          ? [
+              '١. سەرەتا لە بەشی «زیادکردنی باڵانس» باڵانسەکەت زیاد بکە (FIB / Qi / FastPay / AsiaPay).',
+              '٢. پاشان بڕۆ بۆ «دروستکردنی سپۆنسەر»، پلاتفۆرم، شار، تەمەن، بودجە و ماوە دیاری بکە و بینێرە.',
+              '٣. هەر کە تیمەکەمان سپۆنسەرەکەت چالاک دەکات، لە «مێژووی پۆستەکان» بە شێوەی LIVE بینەر، گەیشتن، کرتە و نامەکان دەبینیت.',
+            ]
+          : [
+              '1. Top up your Sponsor wallet first (FIB / Qi / FastPay / AsiaPay).',
+              '2. Create a campaign by selecting platform, cities, age, budget & duration.',
+              '3. Once activated, track Views, Reach, Clicks & Messages LIVE inside Sponsored Posts.',
+            ],
+      },
+      {
+        id: 'instagram' as const,
+        color: '#E1306C',
+        title: isAr ? 'إنستغرام (Partnership Code أو بارتنر)' : isKu ? 'ئینستاگرام (کۆدی Partnership یان پارتنەر)' : 'Instagram (Partnership Code or Partner)',
+        steps: isKu
+          ? [
+              '• ڕێگای یەکەم (بێ پارتنەر): لەسەر پۆست/ڕیلزەکەت لە ئینستاگرام بچۆرە ••• → Partnership label & ads → Get partnership ad code و کۆدەکە لە فۆڕمی سپۆنسەر دابنێ.',
+              '• ڕێگای دووەم (بە پارتنەر): لە Meta Business Suite پەیجەکەت بۆ Business ID: 416069375474086 وەک Partner زیاد بکە.',
+              '• ئامانجەکان: بینەر (Views)، ئەکتیڤ، نامە (DM)، یان سەردانی پڕۆفایل.',
+            ]
+          : [
+              '• Option 1 (No Partner): On your IG post tap ••• → Partnership label & ads → Get partnership ad code and paste it.',
+              '• Option 2 (Partner): Add Business ID 416069375474086 as Partner in Meta Business Suite.',
+              '• Objectives: Views, Engagement, Messages (DM), or Profile Visits.',
+            ],
+      },
+      {
+        id: 'facebook' as const,
+        color: '#1877F2',
+        title: isAr ? 'فيسبوك (لينك البوست أو بارتنر)' : isKu ? 'فەیسبووک (لینک یان پارتنەر)' : 'Facebook (Post Link or Partner)',
+        steps: isKu
+          ? [
+              '• بۆ سەردان و ترافیک: تەنها لینکی پۆستەکە بنێرە.',
+              '• بۆ نامە (Messenger / WhatsApp) و کارلێکی ڕاستەوخۆ لەسەر پەیجەکەت: پەیجی فەیسبووکەکەت وەک Partner زیاد بکە بۆ Business ID: 416069375474086.',
+              '• بۆ FB & IG پێکەوە: پەیجی فەیسبووک بە ئینستاگرام ببەستەرەوە و بە یەک بودجە هەردووکیان بڕوات.',
+            ]
+          : [
+              '• For Traffic/Clicks: Simply paste your Facebook post URL.',
+              '• For Messages/Engagement directly on your Page: Add Business ID 416069375474086 as a Partner.',
+              '• For FB & IG together: Link your FB Page to Instagram and run both under one budget.',
+            ],
+      },
+      {
+        id: 'tiktok' as const,
+        color: '#EC4899',
+        title: isAr ? 'تيك توك (Spark Ad Code)' : isKu ? 'تیکتۆک (کۆدی Spark Ad)' : 'TikTok (Spark Ad Code)',
+        steps: isKu
+          ? [
+              '١. لە تیکتۆک بچۆرە سەر ڤیدیۆکەت → ••• → Ad settings → Authorization چالاک بکە.',
+              '٢. ماوەکەی هەڵبژێرە (وەک 30 ڕۆژ) و Generate Code بکە.',
+              '٣. کۆدەکە لە فۆڕمی دروستکردنی سپۆنسەر دابنێ لەگەڵ لینکی ڤیدیۆکە — پێویست بە پاسۆرد ناکات!',
+            ]
+          : [
+              '1. On your TikTok video tap ••• → Ad settings → turn on Ad authorization.',
+              '2. Choose duration (e.g. 30 days) and tap Generate Code.',
+              '3. Paste the Spark Code and video URL in Froshiar — no password needed!',
+            ],
+      },
+      {
+        id: 'youtube' as const,
+        color: '#EF4444',
+        title: isAr ? 'يوتيوب (رابط الفيديو)' : isKu ? 'یوتیوب (لینکی ڤیدیۆ)' : 'YouTube (Video Link)',
+        steps: isKu
+          ? [
+              '١. لینکی ڤیدیۆی یوتیوب یان Shortsـەکەت کۆپی بکە.',
+              '٢. لە دروستکردنی سپۆنسەر پلاتفۆرمی یوتیوب هەڵبژێرە و لینکەکە دابنێ.',
+              '٣. ڕیکلامەکە لە Google Ads بۆ کوردستان و عێراق بە پێی تەمەن و شار بڵاودەکرێتەوە.',
+            ]
+          : [
+              '1. Copy your YouTube video or Shorts URL.',
+              '2. Select YouTube in Create Campaign and paste the link.',
+              '3. Your ad runs via Google Ads targeting your selected cities and age range.',
+            ],
+      },
+    ],
+    [isKu, isAr],
+  );
+
+  const visibleGuides = useMemo(() => {
+    if (filter === 'all') return writtenGuides;
+    return writtenGuides.filter((g) => g.id === filter);
+  }, [writtenGuides, filter]);
+
   const NativeWebView = useMemo(() => getNativeWebView(), []);
 
   const filtered = useMemo(() => {
@@ -171,6 +262,28 @@ export default function SponsorTutorialsScreen() {
             );
           })}
         </View>
+
+        {/* Written Step-by-Step Guides (Always visible alongside uploaded videos) */}
+        {visibleGuides.map((g) => (
+          <PremiumCard key={`guide_${g.id}`} style={styles.tutCard}>
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: g.color }} />
+              <Text style={[{ fontSize: 14.5, fontWeight: '800', color: colors.black, flex: 1, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                {g.title}
+              </Text>
+            </View>
+            <View style={{ gap: 6 }}>
+              {g.steps.map((s, idx) => (
+                <Text
+                  key={idx}
+                  style={[{ fontSize: 12.5, lineHeight: 20, color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}
+                >
+                  {s}
+                </Text>
+              ))}
+            </View>
+          </PremiumCard>
+        ))}
 
         {filtered.length === 0 ? (
           <PremiumCard style={styles.emptyCard}>

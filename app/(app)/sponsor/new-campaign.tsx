@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
@@ -104,6 +105,7 @@ export default function NewSponsorCampaignScreen() {
   };
   const [submitting, setSubmitting] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
+  const [copiedPartnerId, setCopiedPartnerId] = useState(false);
 
   const rate = settings.exchangeRateIQD > 0 ? settings.exchangeRateIQD : 1310;
   const budgetUSD = Math.max(0, parseFloat(budgetText) || 0);
@@ -462,7 +464,7 @@ export default function NewSponsorCampaignScreen() {
             ]}
           />
 
-          {platform === 'tiktok' && (
+          {(platform === 'tiktok' || platform === 'instagram' || platform === 'facebook_instagram') && (
             <>
               <Text
                 style={[
@@ -471,16 +473,22 @@ export default function NewSponsorCampaignScreen() {
                   isKu && { fontFamily: SETTINGS_KURDISH_FONT },
                 ]}
               >
-                {isAr
-                  ? 'كود Spark Ad · اختياري'
-                  : isKu
+                {platform === 'tiktok'
+                  ? isAr
+                    ? 'كود Spark Ad · اختياري'
+                    : isKu
                     ? 'کۆدی Spark Ad · ئارەزوومەندانە'
-                    : 'Spark Ad Code (Optional)'}
+                    : 'Spark Ad Code (Optional)'
+                  : isAr
+                  ? 'كود Partnership Ad (إنستغرام) · اختياري'
+                  : isKu
+                  ? 'کۆدی Partnership Ad (ئینستاگرام) · ئارەزوومەندانە'
+                  : 'Partnership Ad Code (Optional)'}
               </Text>
               <TextInput
                 value={sparkCode}
                 onChangeText={setSparkCode}
-                placeholder="#..."
+                placeholder={platform === 'tiktok' ? '#...' : 'Partnership Ad Code...'}
                 placeholderTextColor={colors.gray400}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -496,6 +504,54 @@ export default function NewSponsorCampaignScreen() {
                 ]}
               />
             </>
+          )}
+
+          {(platform === 'facebook' || platform === 'instagram' || platform === 'facebook_instagram') && (
+            <View
+              style={{
+                marginTop: 12,
+                padding: 12,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: 'rgba(212, 175, 55, 0.35)',
+                backgroundColor: isDark ? '#0B1220' : '#FFFBEB',
+                gap: 6,
+              }}
+            >
+              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={[{ fontSize: 12, fontWeight: '800', color: colors.black, flex: 1, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                  {isKu ? 'بۆ سپۆنسەری پارتنەر (ئارەزوومەندانە):' : 'Partner Access ID (Optional):'}
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={async () => {
+                    await Clipboard.setStringAsync('416069375474086');
+                    setCopiedPartnerId(true);
+                    Haptics.selectionAsync().catch(() => {});
+                    setTimeout(() => setCopiedPartnerId(false), 1800);
+                  }}
+                  style={{
+                    flexDirection: isRTL ? 'row-reverse' : 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 8,
+                    backgroundColor: `${colors.primary}20`,
+                  }}
+                >
+                  <Ionicons name={copiedPartnerId ? 'checkmark' : 'copy-outline'} size={13} color={colors.primary} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>
+                    {copiedPartnerId ? (isKu ? 'کۆپی کرا' : 'Copied') : '416069375474086'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={[{ fontSize: 11, color: colors.gray500, textAlign, lineHeight: 17 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                {isKu
+                  ? 'ئەگەر دەتەوێت ڕیکلامەکە بە ناوی پەیجی خۆتەوە بکرێت، کۆدی Partnership بنێرە یان ئەم Business IDـە وەک Partner زیاد بکە لە Meta Business Suite.'
+                  : 'To run ads directly from your Page, enter a Partnership Code above or add this Business ID as a Partner in Meta Business Suite.'}
+              </Text>
+            </View>
           )}
         </PremiumCard>
 
