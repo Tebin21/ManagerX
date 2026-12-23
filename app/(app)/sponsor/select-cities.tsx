@@ -274,6 +274,8 @@ export default function SelectCitiesScreen() {
     setCustomPin(null);
   };
 
+  const showHiddenCityMapControls = false;
+
   const handleConfirm = () => {
     setDraftTargetCities(selectedCities);
     setDraftCityRadii(cityRadii);
@@ -426,6 +428,7 @@ export default function SelectCitiesScreen() {
           <Text style={[{ fontSize: 12.5, fontWeight: '800', color: colors.gray500, marginBottom: 8, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
             {isAr ? 'المدن المختارة' : isKu ? 'هەڵبژاردنی شارەکان' : 'Select Cities'}
           </Text>
+          {showHiddenCityMapControls && (
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={() => {
@@ -466,6 +469,7 @@ export default function SelectCitiesScreen() {
             </View>
             <Ionicons name={!mapOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.gray400} />
           </TouchableOpacity>
+          )}
 
           {/* Removable Selected Locations Chips */}
           {selectedCities.length > 0 && (
@@ -689,8 +693,8 @@ export default function SelectCitiesScreen() {
           )}
         </View>
 
-        {/* Pick on Map Button (when closed) OR Full Google Map (when opened) */}
-        {!mapOpen ? (
+        {/* Pick on Map Button (hidden for now) */}
+        {showHiddenCityMapControls && (!mapOpen ? (
           <TouchableOpacity
             activeOpacity={0.84}
             onPress={() => {
@@ -851,7 +855,7 @@ export default function SelectCitiesScreen() {
             </View>
           )}
         </View>
-        )}
+        ))}
       </ScrollView>
 
       {/* Bottom Confirm */}
