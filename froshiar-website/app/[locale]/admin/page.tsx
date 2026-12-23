@@ -40,12 +40,14 @@ import {
   Image as ImageIcon,
   Sliders,
   Megaphone,
+  MessageSquare,
 } from 'lucide-react';
 import EmployeeManagement from '@/components/admin/EmployeeManagement';
 import HeroBannerManagement from '@/components/admin/HeroBannerManagement';
 import WebsiteAnalyticsManagement from '@/components/admin/WebsiteAnalyticsManagement';
 import GlobalUsageLimitsManagement from '@/components/admin/GlobalUsageLimitsManagement';
 import SponsorManagement from '@/components/admin/SponsorManagement';
+import FeedbackManagement from '@/components/admin/FeedbackManagement';
 import { getClientFirestore } from '@/lib/firebase';
 import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
 
@@ -312,7 +314,7 @@ export default function AdminDashboardPage() {
   const [authError, setAuthError] = useState(false);
 
   // ─── Dashboard Navigation & Filters ───────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<'users' | 'installs' | 'feed' | 'management' | 'heroBanner' | 'websiteAnalytics' | 'usageLimits' | 'sponsor'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'installs' | 'feed' | 'management' | 'heroBanner' | 'websiteAnalytics' | 'usageLimits' | 'sponsor' | 'feedbacks'>('users');
   const [licensesCount, setLicensesCount] = useState<number>(0);
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'yesterday' | '7days' | '30days' | 'month' | 'year' | 'custom'>('all');
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -1049,7 +1051,7 @@ export default function AdminDashboardPage() {
               setIsDrawerOpen(false);
             }}
             className={`w-full p-4 rounded-2xl border text-start transition-all flex items-center justify-between gap-3 cursor-pointer ${
-              activeTab !== 'management' && activeTab !== 'heroBanner' && activeTab !== 'websiteAnalytics' && activeTab !== 'usageLimits' && activeTab !== 'sponsor'
+              activeTab !== 'management' && activeTab !== 'heroBanner' && activeTab !== 'websiteAnalytics' && activeTab !== 'usageLimits' && activeTab !== 'sponsor' && activeTab !== 'feedbacks'
                 ? isDarkMode
                   ? 'bg-[#1C2438] border-blue-500/50 text-white shadow-md'
                   : 'bg-blue-50 border-blue-400 text-blue-950 shadow-sm'
@@ -1061,7 +1063,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center gap-3.5 min-w-0">
               <div
                 className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                  activeTab !== 'management' && activeTab !== 'heroBanner' && activeTab !== 'websiteAnalytics' && activeTab !== 'usageLimits' && activeTab !== 'sponsor'
+                  activeTab !== 'management' && activeTab !== 'heroBanner' && activeTab !== 'websiteAnalytics' && activeTab !== 'usageLimits' && activeTab !== 'sponsor' && activeTab !== 'feedbacks'
                     ? 'bg-blue-500 text-white shadow-sm'
                     : isDarkMode
                     ? 'bg-slate-800 text-slate-400'
@@ -1281,6 +1283,42 @@ export default function AdminDashboardPage() {
               <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
             )}
           </button>
+
+          {/* Button 7: User Feedbacks & Suggestions */}
+          <button
+            onClick={() => {
+              setActiveTab('feedbacks');
+              setIsDrawerOpen(false);
+            }}
+            className={`w-full p-4 rounded-2xl border text-start transition-all flex items-center justify-between gap-3 cursor-pointer ${
+              activeTab === 'feedbacks'
+                ? isDarkMode
+                  ? 'bg-[#172033] border-blue-500 text-white shadow-md shadow-blue-500/10'
+                  : 'bg-blue-50 border-blue-400 text-blue-950 shadow-sm'
+                : isDarkMode
+                ? 'bg-[#141C2E] border-slate-800 text-slate-300 hover:border-blue-500/40'
+                : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-blue-500/50'
+            }`}
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-600 to-sky-400 flex items-center justify-center text-white font-bold shadow-md shadow-blue-500/20 shrink-0">
+                <MessageSquare className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-inherit truncate">
+                  {isKu ? 'فیدباک و پێشنیارەکان' : 'User Feedbacks'}
+                </div>
+                <div className="text-xs text-slate-400 truncate">
+                  {isKu ? 'پێشنیار و ڕاوبۆچوونی بەکارهێنەران' : 'App feedback & suggestions'}
+                </div>
+              </div>
+            </div>
+            {isKu ? (
+              <ArrowLeft className="w-4 h-4 text-slate-400 shrink-0" />
+            ) : (
+              <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+            )}
+          </button>
         </div>
 
         {/* Drawer Footer: Button 3: Logout (چوونە دەرەوە لە خوار خوارەوە) */}
@@ -1349,6 +1387,16 @@ export default function AdminDashboardPage() {
           /* ═══════════════════════════════════════════════════════════════════ */
           <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
             <SponsorManagement
+              isDarkMode={isDarkMode}
+              language={language}
+            />
+          </div>
+        ) : activeTab === 'feedbacks' ? (
+          /* ═══════════════════════════════════════════════════════════════════ */
+          /* ── USER FEEDBACKS & SUGGESTIONS PORTAL ──                           */
+          /* ═══════════════════════════════════════════════════════════════════ */
+          <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-300">
+            <FeedbackManagement
               isDarkMode={isDarkMode}
               language={language}
             />

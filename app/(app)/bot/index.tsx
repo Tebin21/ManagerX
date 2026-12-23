@@ -277,6 +277,31 @@ export default function BotHubScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                router.push('/(app)/feedback' as never);
+              }}
+              activeOpacity={0.7}
+              style={[
+                styles.settingsBtn,
+                {
+                  backgroundColor: colors.softBlue,
+                  borderColor: colors.primary + '1F',
+                  width: isTabletLandscape ? 60 : isTablet ? 52 : 44,
+                  height: isTabletLandscape ? 60 : isTablet ? 52 : 44,
+                  borderRadius: isTabletLandscape ? 20 : isTablet ? 16 : 14,
+                },
+              ]}
+              hitSlop={8}
+            >
+              <Ionicons
+                name="chatbox-ellipses-outline"
+                size={isTabletLandscape ? 30 : isTablet ? 26 : 20}
+                color={colors.primary}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
               onPress={() => router.push('/(app)/sponsor/settings' as never)}
               activeOpacity={0.7}
               style={[
