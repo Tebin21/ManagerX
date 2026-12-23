@@ -525,7 +525,8 @@ export default function NewSponsorCampaignScreen() {
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={async () => {
-                    await Clipboard.setStringAsync('416069375474086');
+                    const pid = settings.metaPartnerBusinessId || '416069375474086';
+                    await Clipboard.setStringAsync(pid);
                     setCopiedPartnerId(true);
                     Haptics.selectionAsync().catch(() => {});
                     setTimeout(() => setCopiedPartnerId(false), 1800);
@@ -542,7 +543,9 @@ export default function NewSponsorCampaignScreen() {
                 >
                   <Ionicons name={copiedPartnerId ? 'checkmark' : 'copy-outline'} size={13} color={colors.primary} />
                   <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>
-                    {copiedPartnerId ? (isKu ? 'کۆپی کرا' : 'Copied') : '416069375474086'}
+                    {copiedPartnerId
+                      ? (isKu ? 'کۆپی کرا' : 'Copied')
+                      : (settings.metaPartnerBusinessId || '416069375474086')}
                   </Text>
                 </TouchableOpacity>
               </View>

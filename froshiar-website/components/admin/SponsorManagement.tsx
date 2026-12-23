@@ -76,6 +76,7 @@ interface SponsorSettings {
   aiApiKey?: string;
   aiModel?: string;
   globalTopUpNote?: string;
+  metaPartnerBusinessId?: string;
   paymentMethods: Record<PaymentMethodId, PaymentMethodCfg>;
   tutorials: TutorialItem[];
   botTutorials?: TutorialItem[];
@@ -138,6 +139,7 @@ const DEFAULT_SETTINGS: SponsorSettings = {
   aiApiKey: '',
   aiModel: 'gemini-3.5-flash-lite',
   globalTopUpNote: 'تکایە دڵنیا بەرەوە لە ناردنی ژمارەکە و داواکارییەکەت.',
+  metaPartnerBusinessId: '416069375474086',
   paymentMethods: {
     fib: {
       id: 'fib',
@@ -899,6 +901,26 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
               placeholder="تکایە دڵنیا بەرەوە لە ناردنی ژمارەکە و داواکارییەکەت."
               className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm"
             />
+          </div>
+
+          {/* Meta Partner Business ID */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-2 ${cardBg}`}>
+            <label className="text-xs font-bold block">
+              {isKu ? 'کۆدی پارتنەری مێتا (Meta Partner Business ID)' : 'Meta Partner Business ID'}
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={settings.metaPartnerBusinessId ?? '416069375474086'}
+              onChange={(e) => setSettings((p) => ({ ...p, metaPartnerBusinessId: e.target.value }))}
+              placeholder="416069375474086"
+              className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-sm font-mono font-bold"
+            />
+            <p className="text-[11px] text-slate-400">
+              {isKu
+                ? 'کاتێک ئەم کۆدە دەگۆڕیت و پاشەکەوتی دەکەیت، ڕاستەوخۆ لەناو ئەپەکە (فۆڕمی سپۆنسەر و فێرکارییەکان) نوێ دەبێتەوە. داتای کەمپینەکان لە Firestore دەمێننەوە و بێ کێشە بۆ بەکارهێنەران دەگەڕێنەوە.'
+                : 'Updating and saving this ID immediately updates the Partner ID shown in the mobile app. Campaign metrics stored in Firestore continue syncing to users normally.'}
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -82,12 +82,48 @@ export default function SponsorTutorialsScreen() {
   const isAr = lang === 'ar';
 
   const tutorials = useSponsorStore((s) => s.settings.tutorials);
+  const partnerBusinessId = useSponsorStore((s) => s.settings.metaPartnerBusinessId) || '416069375474086';
   const [filter, setFilter] = useState<'all' | 'general' | 'tiktok' | 'instagram' | 'facebook' | 'youtube'>('all');
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [copiedPartnerId, setCopiedPartnerId] = useState(false);
 
   const writtenGuides = useMemo(
     () => [
+      {
+        id: 'partner_best' as const,
+        color: '#10B981',
+        title: isAr
+          ? 'أفضل طريقة: بارتنر مرة واحدة لفيسبوك وإنستغرام'
+          : isKu
+          ? 'باشترین ڕێگا: یەک جار پارتنەر بۆ فەیسبووک و ئینستاگرام'
+          : 'Best Method: One-Time Partner for Facebook & Instagram',
+        items: isKu
+          ? [
+              {
+                heading: 'یەک جار پارتنەر بۆ هەردوو پلاتفۆرمەکە',
+                body: 'تەنها یەک جار ئێمە بکە بە پارتنەر؛ بەم یەک هەنگاوە دەتوانین هەموو سپۆنسەرەکانی فەیسبووک و ئینستاگرام پێکەوە کۆنترۆڵ بکەین و بەڕێوەیببەین.',
+                path: undefined,
+              },
+              {
+                heading: 'ئاسانکاری و داتای ڕاستەوخۆ',
+                body: 'ئەمە باشترین ڕێگایە چونکە پێویستت بە دەرهێنانی کۆدی نوێ نابێت بۆ پۆستەکانی داهاتوو، و ئامار و نامەکانت بە ڕاستەوخۆ بۆ دەگەڕێتەوە ناو ئەپەکە.',
+                path: undefined,
+              },
+            ]
+          : [
+              {
+                heading: 'One Setup for Both Platforms',
+                body: 'Add us as a Partner once and we can manage both your Facebook and Instagram sponsorships together seamlessly.',
+                path: undefined,
+              },
+              {
+                heading: 'Best for Live Data & Future Posts',
+                body: 'This is the best method because future posts need no extra codes and live metrics & messages sync directly back to your app.',
+                path: undefined,
+              },
+            ],
+        showPartnerCopy: true,
+      },
       {
         id: 'general' as const,
         color: '#D4AF37',
@@ -482,7 +518,7 @@ export default function SponsorTutorialsScreen() {
               <TouchableOpacity
                 activeOpacity={0.82}
                 onPress={async () => {
-                  await Clipboard.setStringAsync('416069375474086');
+                  await Clipboard.setStringAsync(partnerBusinessId);
                   setCopiedPartnerId(true);
                   Haptics.selectionAsync().catch(() => {});
                   setTimeout(() => setCopiedPartnerId(false), 1800);
@@ -512,7 +548,7 @@ export default function SponsorTutorialsScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <Ionicons name={copiedPartnerId ? 'checkmark' : 'copy-outline'} size={14} color={g.color} />
                   <Text style={{ fontSize: 12.5, fontWeight: '900', color: g.color }}>
-                    {copiedPartnerId ? (isKu ? 'کۆپی کرا ✓' : 'Copied ✓') : '416069375474086'}
+                    {copiedPartnerId ? (isKu ? 'کۆپی کرا ✓' : 'Copied ✓') : partnerBusinessId}
                   </Text>
                 </View>
               </TouchableOpacity>

@@ -30,6 +30,7 @@ export const DEFAULT_SPONSOR_SETTINGS: SponsorSettings = {
   minFeeUSD: 3,
   minBudgetUSD: 10,
   exchangeRateIQD: 1310,
+  metaPartnerBusinessId: '416069375474086',
   paymentMethods: {
     fib: {
       id: 'fib',
@@ -127,6 +128,10 @@ export function mergeSponsorSettings(raw?: Partial<SponsorSettings> | null): Spo
       typeof raw.globalTopUpNote === 'string'
         ? raw.globalTopUpNote
         : 'تکایە دڵنیا بەرەوە لە ناردنی ژمارەکە و داواکارییەکەت.',
+    metaPartnerBusinessId:
+      typeof raw.metaPartnerBusinessId === 'string' && raw.metaPartnerBusinessId.trim()
+        ? raw.metaPartnerBusinessId.trim()
+        : DEFAULT_SPONSOR_SETTINGS.metaPartnerBusinessId,
     paymentMethods: {
       fib: { ...DEFAULT_SPONSOR_SETTINGS.paymentMethods.fib, ...(raw.paymentMethods?.fib || {}) },
       qi: { ...DEFAULT_SPONSOR_SETTINGS.paymentMethods.qi, ...(raw.paymentMethods?.qi || {}) },

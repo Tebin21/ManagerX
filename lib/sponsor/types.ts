@@ -69,6 +69,7 @@ export interface SponsorSettings {
   aiApiKey?: string;
   aiModel?: string;
   globalTopUpNote?: string;
+  metaPartnerBusinessId?: string;
   paymentMethods: Record<PaymentMethodId, SponsorPaymentMethodConfig>;
   tutorials: SponsorTutorialItem[];
   botTutorials?: SponsorTutorialItem[];
