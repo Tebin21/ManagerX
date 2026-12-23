@@ -11,6 +11,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
@@ -83,6 +84,7 @@ export default function SponsorTutorialsScreen() {
   const tutorials = useSponsorStore((s) => s.settings.tutorials);
   const [filter, setFilter] = useState<'all' | 'general' | 'tiktok' | 'instagram' | 'facebook' | 'youtube'>('all');
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [copiedPartnerId, setCopiedPartnerId] = useState(false);
 
   const writtenGuides = useMemo(
     () => [
@@ -92,78 +94,80 @@ export default function SponsorTutorialsScreen() {
         title: isAr ? 'كيف يعمل نظام السبونسر؟' : isKu ? 'چۆن سیستەمی سپۆنسەر کاردەکات؟' : 'How Sponsor Works',
         steps: isKu
           ? [
-              '١. سەرەتا لە بەشی «زیادکردنی باڵانس» باڵانسەکەت زیاد بکە (FIB / Qi / FastPay / AsiaPay).',
-              '٢. پاشان بڕۆ بۆ «دروستکردنی سپۆنسەر»، پلاتفۆرم، شار، تەمەن، بودجە و ماوە دیاری بکە و بینێرە.',
-              '٣. هەر کە تیمەکەمان سپۆنسەرەکەت چالاک دەکات، لە «مێژووی پۆستەکان» بە شێوەی LIVE بینەر، گەیشتن، کرتە و نامەکان دەبینیت.',
+              'سەرەتا لە بەشی زیادکردنی باڵانس، باڵانسەکەت پڕبکەرەوە بە یەکێک لە ڕێگاکانی FIB، Qi، FastPay یان AsiaPay.',
+              'پاشان بڕۆ بۆ دروستکردنی سپۆنسەر؛ پلاتفۆرم، شار، تەمەن، بودجە و ماوە دیاری بکە و داواکارییەکە بنێرە.',
+              'هەر کە تیمەکەمان سپۆنسەرەکەت چالاک دەکات، لە مێژووی پۆستەکاندا بە شێوەی LIVE ژمارەی بینەر، گەیشتن، کرتە و نامەکان دەبینیت.',
             ]
           : [
-              '1. Top up your Sponsor wallet first (FIB / Qi / FastPay / AsiaPay).',
-              '2. Create a campaign by selecting platform, cities, age, budget & duration.',
-              '3. Once activated, track Views, Reach, Clicks & Messages LIVE inside Sponsored Posts.',
+              'Top up your Sponsor wallet first using FIB, Qi, FastPay, or AsiaPay.',
+              'Open Create Campaign, choose your platform, cities, age range, budget & duration, and submit.',
+              'Once our team activates your campaign, track Views, Reach, Clicks & Messages LIVE in Sponsored Posts.',
             ],
       },
       {
         id: 'instagram' as const,
         color: '#E1306C',
-        title: isAr ? 'إنستغرام (Partnership Code أو بارتنر)' : isKu ? 'ئینستاگرام (کۆدی Partnership یان پارتنەر)' : 'Instagram (Partnership Code or Partner)',
+        title: isAr ? 'إنستغرام (كود Partnership أو بارتنر)' : isKu ? 'ئینستاگرام — کام شێوازە باشترە؟' : 'Instagram — Which Method is Best?',
         steps: isKu
           ? [
-              '• ڕێگای یەکەم (بێ پارتنەر): لەسەر پۆست/ڕیلزەکەت لە ئینستاگرام بچۆرە ••• → Partnership label & ads → Get partnership ad code و کۆدەکە لە فۆڕمی سپۆنسەر دابنێ.',
-              '• ڕێگای دووەم (بە پارتنەر): لە Meta Business Suite پەیجەکەت بۆ Business ID: 416069375474086 وەک Partner زیاد بکە.',
-              '• ئامانجەکان: بینەر (Views)، ئەکتیڤ، نامە (DM)، یان سەردانی پڕۆفایل.',
+              'شێوازی ١ — کۆدی Partnership (خێراترین و بێ پارتنەر): لەسەر پۆست یان ڕیلزەکەت لە ئینستاگرام بچۆرە سەر سێ خاڵەکە ← Partnership label & ads ← Get partnership ad code، پاشان کۆدەکە لە فۆڕمی سپۆنسەر دابنێ.',
+              'شێوازی ٢ — پارتنەر (باشترین بۆ نامە و بەردەوامی): لە Meta Business Suite پەیجەکەت بکە بە پارتنەر بۆ Business ID: 416069375474086. بەم شێوەیە پەیجەکەت پارێزراو دەبێت و بۆ هەموو پۆستەکانی داهاتووش پێویستت بە کۆد نابێت.',
+              'کامیان باشترە؟ ئەگەر تەنها بۆ یەک پۆست بێت کۆدی Partnership ئاسانترە؛ بەڵام ئەگەر بەردەوام سپۆنسەر دەکەیت و دەتەوێت نامە و کارلێک و ئاماری وردت بۆ بێت، پارتنەر زۆر باشترە.',
             ]
           : [
-              '• Option 1 (No Partner): On your IG post tap ••• → Partnership label & ads → Get partnership ad code and paste it.',
-              '• Option 2 (Partner): Add Business ID 416069375474086 as Partner in Meta Business Suite.',
-              '• Objectives: Views, Engagement, Messages (DM), or Profile Visits.',
+              'Method 1 — Partnership Code (Fastest, no Partner needed): Tap ••• on your IG post → Partnership label & ads → Get partnership ad code and paste it.',
+              'Method 2 — Partner Access (Best for ongoing ads & DMs): Add Business ID 416069375474086 as a Partner in Meta Business Suite.',
+              'Which is better? Partnership Code is great for a single post; Partner Access is best if you run ads regularly with DMs and engagement.',
             ],
+        showPartnerCopy: true,
       },
       {
         id: 'facebook' as const,
         color: '#1877F2',
-        title: isAr ? 'فيسبوك (لينك البوست أو بارتنر)' : isKu ? 'فەیسبووک (لینک یان پارتنەر)' : 'Facebook (Post Link or Partner)',
+        title: isAr ? 'فيسبوك (خطوات ربط البارتنر)' : isKu ? 'فەیسبووک و پارتنەر — هەنگاو بە هەنگاو' : 'Facebook & Partner — Step by Step',
         steps: isKu
           ? [
-              '• بۆ سەردان و ترافیک: تەنها لینکی پۆستەکە بنێرە.',
-              '• بۆ نامە (Messenger / WhatsApp) و کارلێکی ڕاستەوخۆ لەسەر پەیجەکەت: پەیجی فەیسبووکەکەت وەک Partner زیاد بکە بۆ Business ID: 416069375474086.',
-              '• بۆ FB & IG پێکەوە: پەیجی فەیسبووک بە ئینستاگرام ببەستەرەوە و بە یەک بودجە هەردووکیان بڕوات.',
+              'بۆ ترافیک و سەردان: تەنها ناردنی لینکی پۆستەکە بەسە.',
+              'بۆ نامەی Messenger/WhatsApp و لایک و کارلێک لەسەر پەیجەکەت، پەیجەکەت بکە بە پارتنەر بەم ٤ هەنگاوە: ١) بڕۆ بۆ business.facebook.com ← Settings، ٢) بچۆرە Accounts ← Pages و پەیجەکەت هەڵبژێرە، ٣) کلیک لە Assign Partners بکە و Business ID: 416069375474086 بنووسە، ٤) مۆڵەتی Create Ads چالاک بکە و Save بکە.',
+              'تێبینی گرنگ: لە دوای پارتنەرکردن هیچ پاسۆرد و ئەدمینییەکی تەواو نادەیت، تەنها ڕێگەی سپۆنسەرکردن دەدەیت و هەر کاتێک بتەوێت دەتوانیت لایببەیت.',
             ]
           : [
-              '• For Traffic/Clicks: Simply paste your Facebook post URL.',
-              '• For Messages/Engagement directly on your Page: Add Business ID 416069375474086 as a Partner.',
-              '• For FB & IG together: Link your FB Page to Instagram and run both under one budget.',
+              'For Traffic/Clicks: Simply paste your Facebook post URL.',
+              'For Messenger/WhatsApp DMs & Page Engagement: Open business.facebook.com → Settings → Accounts → Pages → Assign Partners → enter Business ID 416069375474086 and enable Create Ads.',
+              'Safe & reversible: Partner access never shares your password and can be removed anytime.',
             ],
+        showPartnerCopy: true,
       },
       {
         id: 'tiktok' as const,
         color: '#EC4899',
-        title: isAr ? 'تيك توك (Spark Ad Code)' : isKu ? 'تیکتۆک (کۆدی Spark Ad)' : 'TikTok (Spark Ad Code)',
+        title: isAr ? 'تيك توك (كود Spark Ad)' : isKu ? 'تیکتۆک — کۆدی Spark Ad' : 'TikTok — Spark Ad Code',
         steps: isKu
           ? [
-              '١. لە تیکتۆک بچۆرە سەر ڤیدیۆکەت → ••• → Ad settings → Authorization چالاک بکە.',
-              '٢. ماوەکەی هەڵبژێرە (وەک 30 ڕۆژ) و Generate Code بکە.',
-              '٣. کۆدەکە لە فۆڕمی دروستکردنی سپۆنسەر دابنێ لەگەڵ لینکی ڤیدیۆکە — پێویست بە پاسۆرد ناکات!',
+              'لە ئەپی تیکتۆک بچۆرە سەر ڤیدیۆکەت و کلیک لە سێ خاڵەکە بکە، پاشان بچۆرە Ad settings.',
+              'دووگمەی Ad authorization داگیرسێنە، ماوەکەی هەڵبژێرە (وەک 30 ڕۆژ) و Generate Code دابگرە.',
+              'کۆدەکە لەگەڵ لینکی ڤیدیۆکە لە فۆڕمی سپۆنسەر دابنێ — بێ پارتنەر و بێ پاسۆرد سپۆنسەرەکە ڕاستەوخۆ لەسەر ڤیدیۆکەی خۆت دەڕوات.',
             ]
           : [
-              '1. On your TikTok video tap ••• → Ad settings → turn on Ad authorization.',
-              '2. Choose duration (e.g. 30 days) and tap Generate Code.',
-              '3. Paste the Spark Code and video URL in Froshiar — no password needed!',
+              'Open your TikTok video, tap ••• and select Ad settings.',
+              'Turn on Ad authorization, pick a duration (e.g. 30 days), and tap Generate Code.',
+              'Paste the Spark Code and video URL in Froshiar — your ad runs directly on your video without sharing any password.',
             ],
       },
       {
         id: 'youtube' as const,
         color: '#EF4444',
-        title: isAr ? 'يوتيوب (رابط الفيديو)' : isKu ? 'یوتیوب (لینکی ڤیدیۆ)' : 'YouTube (Video Link)',
+        title: isAr ? 'يوتيوب (رابط الفيديو)' : isKu ? 'یوتیوب — لینکی ڤیدیۆ' : 'YouTube — Video Link',
         steps: isKu
           ? [
-              '١. لینکی ڤیدیۆی یوتیوب یان Shortsـەکەت کۆپی بکە.',
-              '٢. لە دروستکردنی سپۆنسەر پلاتفۆرمی یوتیوب هەڵبژێرە و لینکەکە دابنێ.',
-              '٣. ڕیکلامەکە لە Google Ads بۆ کوردستان و عێراق بە پێی تەمەن و شار بڵاودەکرێتەوە.',
+              'لینکی ڤیدیۆی یوتیوب یان Shortsـەکەت کۆپی بکە.',
+              'لە دروستکردنی سپۆنسەر پلاتفۆرمی یوتیوب هەڵبژێرە و لینکەکە دابنێ.',
+              'ڕیکلامەکە لە Google Ads بۆ کوردستان و عێراق بە پێی تەمەن و شارە هەڵبژێردراوەکان بڵاودەکرێتەوە.',
             ]
           : [
-              '1. Copy your YouTube video or Shorts URL.',
-              '2. Select YouTube in Create Campaign and paste the link.',
-              '3. Your ad runs via Google Ads targeting your selected cities and age range.',
+              'Copy your YouTube video or Shorts URL.',
+              'Select YouTube in Create Campaign and paste the link.',
+              'Your ad runs on Google Ads targeting your selected cities and age range.',
             ],
       },
     ],
@@ -266,22 +270,107 @@ export default function SponsorTutorialsScreen() {
         {/* Written Step-by-Step Guides (Always visible alongside uploaded videos) */}
         {visibleGuides.map((g) => (
           <PremiumCard key={`guide_${g.id}`} style={styles.tutCard}>
-            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: g.color }} />
-              <Text style={[{ fontSize: 14.5, fontWeight: '800', color: colors.black, flex: 1, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: g.color }} />
+              <Text
+                style={[
+                  {
+                    fontSize: 14.5,
+                    fontWeight: '800',
+                    color: colors.black,
+                    flex: 1,
+                    textAlign,
+                    writingDirection: isRTL ? 'rtl' : 'ltr',
+                  },
+                  isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                ]}
+              >
                 {g.title}
               </Text>
             </View>
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: 9 }}>
               {g.steps.map((s, idx) => (
-                <Text
+                <View
                   key={idx}
-                  style={[{ fontSize: 12.5, lineHeight: 20, color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}
+                  style={{
+                    flexDirection: isRTL ? 'row-reverse' : 'row',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                  }}
                 >
-                  {s}
-                </Text>
+                  <View
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: 11,
+                      backgroundColor: `${g.color}22`,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginTop: 2,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '900', color: g.color }}>
+                      {idx + 1}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      {
+                        flex: 1,
+                        fontSize: 12.5,
+                        lineHeight: 21,
+                        color: colors.gray500,
+                        textAlign,
+                        writingDirection: isRTL ? 'rtl' : 'ltr',
+                      },
+                      isKu && { fontFamily: SETTINGS_KURDISH_FONT },
+                    ]}
+                  >
+                    {s}
+                  </Text>
+                </View>
               ))}
             </View>
+
+            {g.showPartnerCopy && (
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={async () => {
+                  await Clipboard.setStringAsync('416069375474086');
+                  setCopiedPartnerId(true);
+                  Haptics.selectionAsync().catch(() => {});
+                  setTimeout(() => setCopiedPartnerId(false), 1800);
+                }}
+                style={{
+                  marginTop: 12,
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: `${g.color}44`,
+                  backgroundColor: `${g.color}12`,
+                }}
+              >
+                <Text
+                  style={[
+                    { fontSize: 12, fontWeight: '700', color: colors.black },
+                    isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                  ]}
+                >
+                  {isKu ? 'کۆپیکردنی Business IDـی پارتنەر:' : 'Copy Partner Business ID:'}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Ionicons name={copiedPartnerId ? 'checkmark' : 'copy-outline'} size={14} color={g.color} />
+                  <Text style={{ fontSize: 12.5, fontWeight: '900', color: g.color }}>
+                    {copiedPartnerId ? (isKu ? 'کۆپی کرا ✓' : 'Copied ✓') : '416069375474086'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            )}
           </PremiumCard>
         ))}
 
