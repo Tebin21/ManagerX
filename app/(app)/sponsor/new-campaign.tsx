@@ -26,6 +26,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useBusinessStore } from '@/store/businessStore';
 import { useSponsorStore } from '@/store/sponsorStore';
 import { calculateSponsorFee, getSponsorFeePercent, submitSponsorCampaign } from '@/lib/sponsor/sponsorService';
+import { estimateSponsorForecast, formatForecastRange } from '@/lib/sponsor/estimateResults';
 import type { SponsorMessageChannel, SponsorObjective, SponsorPlatform } from '@/lib/sponsor/types';
 import { SETTINGS_KURDISH_FONT, SETTINGS_KURDISH_FONT_BOLD } from '@/lib/settingsFont';
 import { fmtIQD } from '@/utils/formatters';
@@ -112,6 +113,21 @@ export default function NewSponsorCampaignScreen() {
   const totalIQD = Math.round(totalUSD * rate);
   const balanceIQD = wallet.balanceIQD ?? Math.round(wallet.balanceUSD * rate);
   const hasEnoughBalance = balanceIQD >= totalIQD;
+
+  const forecast = useMemo(
+    () =>
+      estimateSponsorForecast({
+        platform,
+        objective,
+        budgetUSD,
+        durationDays,
+        minAge,
+        maxAge,
+        gender,
+        citiesCount: selectedCities.length,
+      }),
+    [platform, objective, budgetUSD, durationDays, minAge, maxAge, gender, selectedCities.length],
+  );
 
   const objectivesByPlatform = useMemo<
     Record<
@@ -707,6 +723,87 @@ export default function NewSponsorCampaignScreen() {
 
         </PremiumCard>
 
+        {/* Estimated Results Forecast Table (Calibrated to Meta / TikTok / YouTube & Objective) */}
+        <PremiumCard style={styles.card}>
+          <View style={[styles.forecastHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+              <View style={styles.forecastBadgeIcon}>
+                <Ionicons name="analytics" size={16} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[{ fontSize: 14, fontWeight: '800', color: colors.black, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                  {isAr ? 'النتائج المتوقعة للحملة' : isKu ? 'پێشبینی ئەنجامەکان' : 'Estimated Results'}
+                </Text>
+                <Text style={[{ fontSize: 11, color: colors.gray500, textAlign }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>
+                  {isAr ? forecast.platformSourceAr : isKu ? forecast.platformSourceKu : forecast.platformSourceEn}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.dailyPill}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary }}>
+                ${forecast.dailyBudgetUSD}/{isAr ? 'يوم' : isKu ? 'ڕۆژ' : 'day'}
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={[
+              styles.forecastTable,
+              {
+                borderColor: colors.gray200,
+                backgroundColor: isDark ? '#0B1220' : '#F8FAFC',
+              },
+            ]}
+          >
+            {/* Row 1: Reach */}
+            <View style={[styles.forecastRow, { flexDirection: isRTL ? 'row-reverse' : 'row', borderBottomColor: colors.gray200 }]}>
+              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <View style={[styles.forecastDot, { backgroundColor: '#06B6D420' }]}>
+                  <Ionicons name="people-outline" size={15} color="#06B6D4" />
+                </View>
+                <Text style={[{ fontSize: 12.5, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                  {isAr ? 'الوصول المتوقع' : isKu ? 'گەیشتن بە خەڵک (Reach)' : 'Estimated Reach'}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#06B6D4' }}>
+                {formatForecastRange(forecast.reachMin, forecast.reachMax)}
+              </Text>
+            </View>
+
+            {/* Row 2: Views */}
+            <View style={[styles.forecastRow, { flexDirection: isRTL ? 'row-reverse' : 'row', borderBottomColor: colors.gray200 }]}>
+              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <View style={[styles.forecastDot, { backgroundColor: '#EC489920' }]}>
+                  <Ionicons name="eye-outline" size={15} color="#EC4899" />
+                </View>
+                <Text style={[{ fontSize: 12.5, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                  {isAr ? 'المشاهدات (Views)' : isKu ? 'بینین و ڤیو (Views)' : 'Estimated Views'}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#EC4899' }}>
+                {formatForecastRange(forecast.viewsMin, forecast.viewsMax)}
+              </Text>
+            </View>
+
+            {/* Row 3: Primary Objective Result */}
+            {objective !== 'views' && objective !== 'reach' && (
+              <View style={[styles.forecastRow, { flexDirection: isRTL ? 'row-reverse' : 'row', borderBottomWidth: 0 }]}>
+                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                  <View style={[styles.forecastDot, { backgroundColor: `${forecast.primaryColor}20` }]}>
+                    <Ionicons name={forecast.primaryIcon as keyof typeof Ionicons.glyphMap} size={15} color={forecast.primaryColor} />
+                  </View>
+                  <Text style={[{ fontSize: 12.5, fontWeight: '700', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                    {isAr ? forecast.primaryLabelAr : isKu ? forecast.primaryLabelKu : forecast.primaryLabelEn}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 13.5, fontWeight: '900', color: forecast.primaryColor }}>
+                  {formatForecastRange(forecast.primaryMin, forecast.primaryMax)}
+                </Text>
+              </View>
+            )}
+          </View>
+        </PremiumCard>
+
         {/* Summary & Submit */}
         <PremiumCard style={styles.card}>
           <View style={[styles.sumRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
@@ -940,6 +1037,46 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 4,
+  },
+  forecastHeader: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 10,
+  },
+  forecastBadgeIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: 'rgba(212, 175, 55, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dailyPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(212, 175, 55, 0.14)',
+  },
+  forecastTable: {
+    borderWidth: 1,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  forecastRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  forecastDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   submitBtn: {
     marginTop: 14,
