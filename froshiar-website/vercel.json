@@ -45,6 +45,12 @@
       "destination": "/",
       "permanent": false
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/sponsor/sync-meta",
+      "schedule": "*/15 * * * *"
+    }
   ]
 }
 

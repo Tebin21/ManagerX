@@ -77,6 +77,8 @@ interface SponsorSettings {
   aiModel?: string;
   globalTopUpNote?: string;
   metaPartnerBusinessId?: string;
+  metaAdAccountId?: string;
+  metaMarketingToken?: string;
   paymentMethods: Record<PaymentMethodId, PaymentMethodCfg>;
   tutorials: TutorialItem[];
   botTutorials?: TutorialItem[];
@@ -123,6 +125,8 @@ interface CampaignItem {
   totalUSD: number;
   durationDays: number;
   status: CampaignStatus;
+  metaCampaignId?: string;
+  metricsSyncedAt?: string;
   metrics: { spent: number; reach: number; views: number; clicks: number; messages: number };
   adminNote?: string;
   createdAt: string;
@@ -140,6 +144,8 @@ const DEFAULT_SETTINGS: SponsorSettings = {
   aiModel: 'gemini-3.5-flash-lite',
   globalTopUpNote: 'تکایە دڵنیا بەرەوە لە ناردنی ژمارەکە و داواکارییەکەت.',
   metaPartnerBusinessId: '416069375474086',
+  metaAdAccountId: '',
+  metaMarketingToken: '',
   paymentMethods: {
     fib: {
       id: 'fib',
@@ -268,6 +274,8 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
   const [previewImg, setPreviewImg] = useState<string | null>(null);
   const [editingMetricsId, setEditingMetricsId] = useState<string | null>(null);
   const [metricsDraft, setMetricsDraft] = useState({ spent: 0, reach: 0, views: 0, clicks: 0, messages: 0, adminNote: '' });
+  const [syncingMeta, setSyncingMeta] = useState(false);
+  const [metaIdDrafts, setMetaIdDrafts] = useState<Record<string, string>>({});
   const [newTut, setNewTut] = useState<Omit<TutorialItem, 'id' | 'createdAt'>>({
     titleKu: '',
     titleEn: '',
@@ -745,6 +753,47 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
       {/* TAB 2: CAMPAIGNS */}
       {subTab === 'campaigns' && (
         <div className="space-y-3">
+          <div className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 ${cardBg}`}>
+            <span className="text-xs text-slate-400">
+              {isKu
+                ? 'ئاماری کەمپینە چالاکەکانی مێتا هەموو ١٥ خولەک جارێک خۆکار نوێ دەبنەوە، یان ئێستا هاوکاتی بکە:'
+                : 'Active Meta campaign insights auto-sync every 15m, or sync manually now:'}
+            </span>
+            <button
+              disabled={syncingMeta}
+              onClick={async () => {
+                setSyncingMeta(true);
+                try {
+                  const res = await fetch('https://www.froshiar.store/api/sponsor/sync-meta', {
+                    method: 'POST',
+                  });
+                  const json = (await res.json()) as {
+                    ok?: boolean;
+                    syncedCount?: number;
+                    checkedCount?: number;
+                    error?: string;
+                  };
+                  if (json.ok) {
+                    setMsg(
+                      isKu
+                        ? `${json.syncedCount ?? 0} کەمپین لە مێتاوە هاوکات کران (لە کۆی ${json.checkedCount ?? 0}).`
+                        : `Synced ${json.syncedCount ?? 0} of ${json.checkedCount ?? 0} active Meta campaigns.`
+                    );
+                  } else {
+                    setMsg(json.error || 'Sync failed');
+                  }
+                } catch {
+                  setMsg(isKu ? 'هەڵە لە پەیوەندی بە سێرڤەری هاوکاتکردن.' : 'Failed to reach sync server.');
+                } finally {
+                  setSyncingMeta(false);
+                }
+              }}
+              className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {syncingMeta ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+              <span>{isKu ? 'هاوکاتکردن لە مێتاوە ئێستا' : 'Sync Meta Now'}</span>
+            </button>
+          </div>
           {campaigns.length === 0 ? (
             <div className={`p-10 rounded-3xl border text-center text-sm text-slate-400 ${cardBg}`}>
               {isKu ? 'هیچ کەمپەینێک تۆمار نەکراوە.' : 'No campaigns yet.'}
@@ -778,7 +827,47 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                     <span>Copy</span>
                   </button>
                   {cmp.sparkCode && <span className="font-mono bg-pink-500/15 text-pink-500 px-2 py-0.5 rounded">Spark: {cmp.sparkCode}</span>}
+                  <button
+                    onClick={() => navigator.clipboard?.writeText(cmp.id)}
+                    className="px-2 py-0.5 rounded bg-slate-500/15 text-slate-300 font-mono text-[11px] cursor-pointer"
+                    title="Copy Froshiar Campaign ID"
+                  >
+                    ID: {cmp.id}
+                  </button>
                 </div>
+
+                {(cmp.platform === 'facebook' || cmp.platform === 'instagram' || cmp.platform === 'facebook_instagram') && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={metaIdDrafts[cmp.id] ?? cmp.metaCampaignId ?? ''}
+                      onChange={(e) => setMetaIdDrafts((p) => ({ ...p, [cmp.id]: e.target.value }))}
+                      placeholder={isKu ? 'Meta Campaign ID (ئارەزوومەندانە ئەگەر ناوەکە IDـی تێدابێت)' : 'Meta Campaign ID'}
+                      className="flex-1 min-w-[220px] px-2.5 py-1.5 rounded-lg border border-slate-700/40 bg-transparent text-xs font-mono"
+                    />
+                    <button
+                      onClick={async () => {
+                        const db = getClientFirestore();
+                        if (!db) return;
+                        const val = (metaIdDrafts[cmp.id] ?? cmp.metaCampaignId ?? '').trim();
+                        await updateDoc(doc(db, 'sponsor_campaigns', cmp.id), {
+                          metaCampaignId: val,
+                          updatedAt: new Date().toISOString(),
+                        });
+                        setMsg(isKu ? 'Meta Campaign ID پاشەکەوت کرا.' : 'Meta Campaign ID saved.');
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-400 font-bold cursor-pointer"
+                    >
+                      {isKu ? 'پاشەکەوتی Meta ID' : 'Save Meta ID'}
+                    </button>
+                    {cmp.metricsSyncedAt && (
+                      <span className="text-[10px] text-emerald-400 font-mono">
+                        Synced: {new Date(cmp.metricsSyncedAt).toLocaleTimeString()}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2">
                   {(['pending', 'active', 'completed', 'rejected'] as CampaignStatus[]).map((st) => (
@@ -920,6 +1009,51 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
               {isKu
                 ? 'کاتێک ئەم کۆدە دەگۆڕیت و پاشەکەوتی دەکەیت، ڕاستەوخۆ لەناو ئەپەکە (فۆڕمی سپۆنسەر و فێرکارییەکان) نوێ دەبێتەوە. داتای کەمپینەکان لە Firestore دەمێننەوە و بێ کێشە بۆ بەکارهێنەران دەگەڕێنەوە.'
                 : 'Updating and saving this ID immediately updates the Partner ID shown in the mobile app. Campaign metrics stored in Firestore continue syncing to users normally.'}
+            </p>
+          </div>
+
+          {/* Meta Marketing API Auto-Sync */}
+          <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${cardBg}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-emerald-400">
+                {isKu ? 'هاوکاتکردنی خۆکار لە مێتاوە (Meta Marketing API Auto-Sync)' : 'Meta Marketing API Auto-Sync'}
+              </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold">
+                {isKu ? 'هەموو ١٥ خولەک جارێک' : 'Every 15m'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-1">
+                  {isKu ? 'Meta Ad Account ID (بۆ نموونە: act_123456789)' : 'Meta Ad Account ID (e.g. act_123456789)'}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={settings.metaAdAccountId ?? ''}
+                  onChange={(e) => setSettings((p) => ({ ...p, metaAdAccountId: e.target.value }))}
+                  placeholder="act_123456789"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-1">
+                  {isKu ? 'Meta System User / Marketing Token (ads_read)' : 'Meta Marketing Access Token (ads_read)'}
+                </label>
+                <input
+                  type="password"
+                  dir="ltr"
+                  value={settings.metaMarketingToken ?? ''}
+                  onChange={(e) => setSettings((p) => ({ ...p, metaMarketingToken: e.target.value }))}
+                  placeholder="EAA..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700/40 bg-transparent text-xs font-mono"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              {isKu
+                ? 'کاتێک ئەم دووانە دادەنێیت، سیستەمەکە هەموو ١٥ خولەک جارێک خۆکارانە ئامارەکانی (بینەر، گەیشتن، کرتە، نامە، خەرجکراو) لە مێتاوە دەهێنێت و دەیاننێرێتەوە ناو ئەپی بەکارهێنەرەکان. تەنها کاتێک کەمپین لە مێتا دروست دەکەیت ناوەکەی ID کەمپینی فرۆشیاری تێدابێت یان Meta Campaign IDـەکەی لێرە دابنێ.'
+                : 'Once configured, active Meta campaigns sync impressions, reach, clicks, messages, and spend automatically every 15 minutes.'}
             </p>
           </div>
 
