@@ -342,7 +342,9 @@ export default function SelectCitiesScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.body, isTablet && contentContainerStyle]}
       >
-        {/* Search Bar (Iraq-only real places) */}
+        {/* Search Bar (Iraq-only real places - hidden for now) */}
+        {showHiddenCityMapControls && (
+        <>
         <View
           style={[
             styles.searchBox,
@@ -421,6 +423,8 @@ export default function SelectCitiesScreen() {
               </TouchableOpacity>
             ))}
           </View>
+        )}
+        </>
         )}
 
         {/* City Selection Section (Open by default; collapses only when Map is opened) */}
