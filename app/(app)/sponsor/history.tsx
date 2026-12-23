@@ -58,7 +58,11 @@ export default function SponsorHistoryScreen() {
   const [statusFilter, setStatusFilter] = useState<'all' | SponsorCampaignStatus>('all');
   const [statusPickerOpen, setStatusPickerOpen] = useState(false);
   const [platformFilter, setPlatformFilter] = useState<'all' | SponsorPlatform>('all');
-  const [selectedCampaign, setSelectedCampaign] = useState<SponsorCampaign | null>(null);
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
+  const selectedCampaign = useMemo(
+    () => (selectedCampaignId ? campaigns.find((c) => c.id === selectedCampaignId) || null : null),
+    [campaigns, selectedCampaignId],
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -242,15 +246,21 @@ export default function SponsorHistoryScreen() {
           filtered.map((c) => {
             const stColor = STATUS_COLORS[c.status];
             const pfColor = PLATFORM_COLORS[c.platform];
+            const spendPct = c.budgetUSD > 0 ? Math.min(100, Math.round((c.metrics.spent / c.budgetUSD) * 100)) : 0;
             return (
-              <TouchableOpacity key={c.id} activeOpacity={0.82} onPress={() => setSelectedCampaign(c)}>
+              <TouchableOpacity key={c.id} activeOpacity={0.82} onPress={() => setSelectedCampaignId(c.id)}>
                 <PremiumCard style={styles.itemCard}>
                   <View style={[styles.itemTop, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                     <View style={[styles.platformBadge, { backgroundColor: `${pfColor}18` }]}>
                       <Text style={{ fontSize: 12, fontWeight: '800', color: pfColor }}>{PLATFORM_LABEL(c.platform)}</Text>
                     </View>
-                    <View style={[styles.statusBadge, { backgroundColor: `${stColor}18` }]}>
-                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: stColor }}>{statusLabel(c.status)}</Text>
+                    <View style={[styles.statusBadge, { backgroundColor: `${stColor}18`, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 }]}>
+                      {c.status === 'active' && (
+                        <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: '#10B981' }} />
+                      )}
+                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: stColor }}>
+                        {c.status === 'active' ? `LIVE • ${statusLabel(c.status)}` : statusLabel(c.status)}
+                      </Text>
                     </View>
                   </View>
 
@@ -260,29 +270,38 @@ export default function SponsorHistoryScreen() {
 
                   <View style={[styles.metaRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                     <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.black }}>
-                      ${c.budgetUSD.toFixed(2)} ({c.durationDays} {isKu ? 'ڕۆژ' : 'd'})
+                      ${c.metrics.spent.toFixed(2)} / ${c.budgetUSD.toFixed(2)} ({c.durationDays} {isKu ? 'ڕۆژ' : 'd'})
                     </Text>
-                    <Text style={{ fontSize: 11.5, color: colors.gray500 }}>
-                      {new Date(c.createdAt).toLocaleDateString()}
+                    <Text style={{ fontSize: 11, color: colors.gray500 }}>
+                      {new Date(c.updatedAt || c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </Text>
                   </View>
+
+                  {/* Live Budget Progress Bar */}
+                  {(c.status === 'active' || c.status === 'completed' || c.metrics.spent > 0) && (
+                    <View style={{ marginTop: 8, gap: 4 }}>
+                      <View style={{ height: 6, borderRadius: 3, backgroundColor: isDark ? '#0F172A' : '#E2E8F0', overflow: 'hidden' }}>
+                        <View style={{ width: `${spendPct}%`, height: '100%', backgroundColor: stColor, borderRadius: 3 }} />
+                      </View>
+                    </View>
+                  )}
 
                   {/* 4 Metrics Strip */}
                   <View style={[styles.metricsStrip, { flexDirection: isRTL ? 'row-reverse' : 'row', borderTopColor: colors.gray200 }]}>
                     <View style={styles.metricCell}>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(c.metrics.views)}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#EC4899' }}>{fmtIQD(c.metrics.views)}</Text>
                       <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'بینەر' : 'Views'}</Text>
                     </View>
                     <View style={styles.metricCell}>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(c.metrics.reach)}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#06B6D4' }}>{fmtIQD(c.metrics.reach)}</Text>
                       <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'گەیشتن' : 'Reach'}</Text>
                     </View>
                     <View style={styles.metricCell}>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(c.metrics.clicks)}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#3B82F6' }}>{fmtIQD(c.metrics.clicks)}</Text>
                       <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'کرتە' : 'Clicks'}</Text>
                     </View>
                     <View style={styles.metricCell}>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{fmtIQD(c.metrics.messages)}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#10B981' }}>{fmtIQD(c.metrics.messages)}</Text>
                       <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'نامە' : 'Msgs'}</Text>
                     </View>
                   </View>
@@ -355,23 +374,28 @@ export default function SponsorHistoryScreen() {
         </View>
       </Modal>
 
-      {/* Campaign Detail Modal */}
+      {/* Campaign Detail Modal (Live Real-Time Updates) */}
       <Modal
         visible={!!selectedCampaign}
         transparent
         animationType="fade"
-        onRequestClose={() => setSelectedCampaign(null)}
+        onRequestClose={() => setSelectedCampaignId(null)}
         supportedOrientations={MODAL_SUPPORTED_ORIENTATIONS}
       >
         <View style={styles.modalOverlay}>
-          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setSelectedCampaign(null)} />
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setSelectedCampaignId(null)} />
           {selectedCampaign && (
             <View style={[styles.modalCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
               <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                <Text style={[{ fontSize: 16, fontWeight: '800', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                  {selectedCampaign.platform.toUpperCase()} • {statusLabel(selectedCampaign.status)}
-                </Text>
-                <TouchableOpacity onPress={() => setSelectedCampaign(null)}>
+                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+                  {selectedCampaign.status === 'active' && (
+                    <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: '#10B981' }} />
+                  )}
+                  <Text style={[{ fontSize: 16, fontWeight: '800', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                    {PLATFORM_LABEL(selectedCampaign.platform)} • {statusLabel(selectedCampaign.status)}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setSelectedCampaignId(null)}>
                   <Ionicons name="close" size={22} color={colors.black} />
                 </TouchableOpacity>
               </View>
@@ -383,6 +407,26 @@ export default function SponsorHistoryScreen() {
                 <Text style={{ fontSize: 12.5, color: colors.primary, fontWeight: '700' }}>{selectedCampaign.postUrl}</Text>
               </TouchableOpacity>
 
+              {/* Live Metrics Grid inside Modal */}
+              <View style={[styles.metricsStrip, { flexDirection: isRTL ? 'row-reverse' : 'row', borderTopColor: colors.gray200, borderBottomWidth: 1, borderBottomColor: colors.gray200, paddingBottom: 10, marginTop: 4 }]}>
+                <View style={styles.metricCell}>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: '#EC4899' }}>{fmtIQD(selectedCampaign.metrics.views)}</Text>
+                  <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'بینەر' : 'Views'}</Text>
+                </View>
+                <View style={styles.metricCell}>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: '#06B6D4' }}>{fmtIQD(selectedCampaign.metrics.reach)}</Text>
+                  <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'گەیشتن' : 'Reach'}</Text>
+                </View>
+                <View style={styles.metricCell}>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: '#3B82F6' }}>{fmtIQD(selectedCampaign.metrics.clicks)}</Text>
+                  <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'کرتە' : 'Clicks'}</Text>
+                </View>
+                <View style={styles.metricCell}>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: '#10B981' }}>{fmtIQD(selectedCampaign.metrics.messages)}</Text>
+                  <Text style={{ fontSize: 10.5, color: colors.gray500 }}>{isKu ? 'نامە' : 'Msgs'}</Text>
+                </View>
+              </View>
+
               <View style={[styles.detailRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                 <Text style={{ color: colors.gray500 }}>{isKu ? 'بودجە + کۆمیشن' : 'Budget + Fee'}</Text>
                 <Text style={{ color: colors.black, fontWeight: '800' }}>
@@ -392,6 +436,12 @@ export default function SponsorHistoryScreen() {
               <View style={[styles.detailRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                 <Text style={{ color: colors.gray500 }}>{isKu ? 'پارەی سەرفکراو' : 'Amount Spent'}</Text>
                 <Text style={{ color: '#10B981', fontWeight: '800' }}>${selectedCampaign.metrics.spent.toFixed(2)}</Text>
+              </View>
+              <View style={[styles.detailRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <Text style={{ color: colors.gray500 }}>{isKu ? 'دوایین نوێکردنەوە' : 'Live Synced'}</Text>
+                <Text style={{ color: colors.black, fontWeight: '700' }}>
+                  {new Date(selectedCampaign.updatedAt || selectedCampaign.createdAt).toLocaleString()}
+                </Text>
               </View>
               <View style={[styles.detailRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                 <Text style={{ color: colors.gray500 }}>{isKu ? 'شارەکان' : 'Cities'}</Text>

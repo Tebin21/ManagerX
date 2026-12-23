@@ -51,6 +51,10 @@ export default function SponsorHubScreen() {
   const balanceUSD = Number((balanceIQD / rate).toFixed(2));
   const pendingTopUpsCount = topups.filter((t) => t.status === 'pending').length;
   const activeCampaignsCount = campaigns.filter((c) => c.status === 'active').length;
+  const liveCampaign = useMemo(
+    () => campaigns.find((c) => c.status === 'active') || campaigns.find((c) => c.status === 'pending') || null,
+    [campaigns],
+  );
   const totalViews = useMemo(
     () => campaigns.reduce((acc, c) => acc + (c.metrics?.views || 0), 0),
     [campaigns]
@@ -294,6 +298,71 @@ export default function SponsorHubScreen() {
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* Live Active / Pending Campaign Tracker */}
+        {liveCampaign && (
+          <TouchableOpacity
+            activeOpacity={0.86}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              router.push('/(app)/sponsor/history' as never);
+            }}
+            style={{
+              marginHorizontal: isTablet ? 20 : 16,
+              marginBottom: 12,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: liveCampaign.status === 'active' ? '#10B98155' : '#F59E0B55',
+              backgroundColor: colors.white,
+              padding: 14,
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+                <View
+                  style={{
+                    width: 9,
+                    height: 9,
+                    borderRadius: 4.5,
+                    backgroundColor: liveCampaign.status === 'active' ? '#10B981' : '#F59E0B',
+                  }}
+                />
+                <Text style={[{ fontSize: 13.5, fontWeight: '800', color: colors.black }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
+                  {liveCampaign.status === 'active'
+                    ? isKu
+                      ? 'سپۆنسەرەکەت چالاکە (LIVE)'
+                      : 'Campaign Live'
+                    : isKu
+                    ? 'سپۆنسەر لە چاوەڕوانیدایە'
+                    : 'Campaign Pending'}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: colors.primary }}>
+                ${liveCampaign.metrics.spent.toFixed(2)} / ${liveCampaign.budgetUSD.toFixed(2)}
+              </Text>
+            </View>
+
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.gray200 }}>
+              <View style={{ alignItems: 'center', flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '900', color: '#EC4899' }}>{fmtIQD(liveCampaign.metrics.views)}</Text>
+                <Text style={[{ fontSize: 10.5, color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>{isKu ? 'بینەر' : 'Views'}</Text>
+              </View>
+              <View style={{ alignItems: 'center', flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '900', color: '#06B6D4' }}>{fmtIQD(liveCampaign.metrics.reach)}</Text>
+                <Text style={[{ fontSize: 10.5, color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>{isKu ? 'گەیشتن' : 'Reach'}</Text>
+              </View>
+              <View style={{ alignItems: 'center', flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '900', color: '#3B82F6' }}>{fmtIQD(liveCampaign.metrics.clicks)}</Text>
+                <Text style={[{ fontSize: 10.5, color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>{isKu ? 'کرتە' : 'Clicks'}</Text>
+              </View>
+              <View style={{ alignItems: 'center', flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '900', color: '#10B981' }}>{fmtIQD(liveCampaign.metrics.messages)}</Text>
+                <Text style={[{ fontSize: 10.5, color: colors.gray500 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT }]}>{isKu ? 'نامە' : 'Msgs'}</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* Square 3D Module Cards Grid (Rises smoothly from bottom to top) */}
         <Animated.View entering={FadeInDown.duration(300)} style={{ paddingHorizontal: 16 }}>
