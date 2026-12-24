@@ -1807,49 +1807,111 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* ── Date Filter Section (Right-aligned in Kurdish RTL, Left-aligned in English LTR) ── */}
-        <div
-          dir={isKu ? 'rtl' : 'ltr'}
-          className={`p-2 sm:p-3 rounded-2xl border shadow-sm transition-colors overflow-hidden ${
-            isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-          }`}
-        >
-          <div className="flex items-center justify-start gap-2 sm:gap-3 overflow-x-auto no-scrollbar scroll-smooth py-0.5 touch-pan-x">
-            {/* Filter Label */}
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 shrink-0">
-              <Calendar className="w-4 h-4 text-[#D4AF37]" />
-              <span className="whitespace-nowrap font-medium">{t.dateFilterLabel}</span>
+        {/* ── Separate Filter Bar: Date Filter + List Type Filter Side-by-Side ── */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
+          {/* Date Filter Card */}
+          <div
+            dir={isKu ? 'rtl' : 'ltr'}
+            className={`xl:col-span-7 p-2.5 sm:p-3 rounded-2xl border shadow-sm transition-colors overflow-hidden ${
+              isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-start gap-2 overflow-x-auto no-scrollbar scroll-smooth py-0.5 touch-pan-x">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 shrink-0">
+                <Calendar className="w-4 h-4 text-[#D4AF37]" />
+                <span className="whitespace-nowrap font-medium">{t.dateFilterLabel}</span>
+              </div>
+              <div className="w-px h-4 bg-slate-200 dark:bg-slate-800 shrink-0 hidden sm:block" />
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                {[
+                  { id: 'all', label: t.allTime },
+                  { id: 'today', label: t.today },
+                  { id: 'yesterday', label: t.yesterday },
+                  { id: '7days', label: t.last7Days },
+                  { id: '30days', label: t.last30Days },
+                  { id: 'month', label: t.thisMonth },
+                  { id: 'year', label: t.thisYear },
+                  { id: 'custom', label: t.custom, hasChevron: true },
+                ].map((pill) => {
+                  const isActive = dateFilter === pill.id;
+                  return (
+                    <button
+                      key={pill.id}
+                      onClick={() => setDateFilter(pill.id as any)}
+                      className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1 shrink-0 ${
+                        isActive
+                          ? 'bg-[#3B82F6] text-white shadow-md shadow-blue-500/25 ring-2 ring-blue-500/20'
+                          : isDarkMode
+                          ? 'bg-[#0E1524] text-slate-300 hover:bg-slate-800 hover:text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>{pill.label}</span>
+                      {pill.hasChevron && <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 opacity-70" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+          </div>
 
-            <div className="w-px h-4 bg-slate-200 dark:bg-slate-800 shrink-0 hidden sm:block" />
-
-            {/* Filter Pills starting immediately from the inline-start */}
-            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Separate View/Tab Filter Pills Card */}
+          <div
+            dir={isKu ? 'rtl' : 'ltr'}
+            className={`xl:col-span-5 p-2.5 sm:p-3 rounded-2xl border shadow-sm transition-colors ${
+              isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               {[
-                { id: 'all', label: t.allTime },
-                { id: 'today', label: t.today },
-                { id: 'yesterday', label: t.yesterday },
-                { id: '7days', label: t.last7Days },
-                { id: '30days', label: t.last30Days },
-                { id: 'month', label: t.thisMonth },
-                { id: 'year', label: t.thisYear },
-                { id: 'custom', label: t.custom, hasChevron: true },
-              ].map((pill) => {
-                const isActive = dateFilter === pill.id;
+                {
+                  id: 'uniqueDownloads',
+                  label: isKu ? 'دابەزێنەرە نوێیەکان' : 'Unique Downloads',
+                  icon: Smartphone,
+                  count: uniqueDownloads.length,
+                },
+                {
+                  id: 'users',
+                  label: isKu ? 'تۆمارکراوەکان' : 'Registered',
+                  icon: Users,
+                  count: filteredUsers.length,
+                },
+                {
+                  id: 'installs',
+                  label: isKu ? 'ئامێرەکان' : 'Devices',
+                  icon: Smartphone,
+                  count: installs.length,
+                },
+                {
+                  id: 'feed',
+                  label: isKu ? 'چالاکییەکان' : 'Activity',
+                  icon: Activity,
+                  count: stats?.recentEvents?.length ?? 0,
+                },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
                 return (
                   <button
-                    key={pill.id}
-                    onClick={() => setDateFilter(pill.id as any)}
-                    className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1 shrink-0 ${
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`px-3 py-1.5 sm:py-2 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-all ${
                       isActive
-                        ? 'bg-[#3B82F6] text-white shadow-md shadow-blue-500/25 ring-2 ring-blue-500/20'
+                        ? 'bg-gradient-to-r from-[#D4AF37] to-[#F59E0B] text-slate-950 border-amber-300 shadow-sm'
                         : isDarkMode
-                        ? 'bg-[#0E1524] text-slate-300 hover:bg-slate-800 hover:text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900'
+                        ? 'bg-[#0E1524] border-slate-800 text-slate-200 hover:border-[#D4AF37]/40'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-[#D4AF37]/50'
                     }`}
                   >
-                    <span>{pill.label}</span>
-                    {pill.hasChevron && <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 opacity-70" />}
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{tab.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[11px] font-black tabular-nums ${
+                        isActive ? 'bg-slate-950 text-[#D4AF37]' : 'bg-[#D4AF37]/15 text-[#D4AF37]'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
                   </button>
                 );
               })}
@@ -1857,144 +1919,63 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-          {/* Compact System Summary Strip (4 mini KPI cards) */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-            <div
-              className={`px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 ${
-                isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-              }`}
-            >
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
-                <Activity className="w-4 h-4" />
+        {/* ── 4 Big Square KPI Stat Cards ── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div
+            className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
+              isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
+                <Activity className="w-5 h-5" />
               </div>
-              <div className="min-w-0">
-                <div className="text-[10px] text-slate-400 truncate">{t.systemStatus}</div>
-                <div className="text-xs sm:text-sm font-black text-emerald-500 truncate">{t.operational}</div>
-              </div>
+              <span className="text-sm sm:text-lg font-black text-emerald-500">{t.operational}</span>
             </div>
-
-            <div
-              className={`px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 ${
-                isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-              }`}
-            >
-              <div className="w-8 h-8 rounded-xl bg-amber-500/15 flex items-center justify-center text-amber-500 shrink-0">
-                <Database className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] text-slate-400 truncate">{t.totalInstallsTitle}</div>
-                <div className="text-sm sm:text-base font-black">{stats?.totalInstalls ?? 0}</div>
-              </div>
-            </div>
-
-            <div
-              className={`px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 ${
-                isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-              }`}
-            >
-              <div className="w-8 h-8 rounded-xl bg-blue-500/15 flex items-center justify-center text-blue-500 shrink-0">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] text-slate-400 truncate">{t.todayActiveTitle}</div>
-                <div className="text-sm sm:text-base font-black">{stats?.activeUsersToday ?? 0}</div>
-              </div>
-            </div>
-
-            <div
-              className={`px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 ${
-                isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-              }`}
-            >
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
-                <CheckCircle2 className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] text-slate-400 truncate">{t.registeredUsersTitle}</div>
-                <div className="text-sm sm:text-base font-black">{stats?.totalUsers ?? 0}</div>
-              </div>
-            </div>
+            <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">{t.systemStatus}</div>
           </div>
 
-        {/* ── 4 Big Square Navigation Cards ── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[
-            {
-              id: 'uniqueDownloads',
-              label: isKu ? 'ئەوانەی ئەپەکەیان دابەزاندووە' : 'Unique App Downloads',
-              sub: isKu ? 'بێ دووبارەبوونەوە • لە تازەوە بۆ کۆن' : 'No duplicates • Newest first',
-              icon: Smartphone,
-              count: uniqueDownloads.length,
-            },
-            {
-              id: 'users',
-              label: t.usersTab,
-              sub: isKu ? 'هەموو تۆمارکراوەکان (بێ دووبارەی لۆگین)' : t.usersTabSub,
-              icon: Users,
-              count: filteredUsers.length,
-            },
-            {
-              id: 'installs',
-              label: t.installsTab,
-              sub: t.installsTabSub,
-              icon: Smartphone,
-              count: installs.length,
-            },
-            {
-              id: 'feed',
-              label: t.feedTab,
-              sub: t.feedTabSub,
-              icon: Activity,
-              count: stats?.recentEvents?.length ?? 0,
-            },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between text-start cursor-pointer transition-all duration-150 ${
-                  isActive
-                    ? 'bg-gradient-to-br from-[#D4AF37] to-[#F59E0B] text-slate-950 border-amber-300 shadow-lg shadow-amber-500/20 scale-[1.01]'
-                    : isDarkMode
-                    ? 'bg-[#141C2E] border-slate-800 text-slate-100 hover:border-[#D4AF37]/40'
-                    : 'bg-white border-slate-200 text-slate-800 hover:border-[#D4AF37]/50'
-                }`}
-              >
-                <div className="w-full flex items-center justify-between gap-2">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      isActive
-                        ? 'bg-slate-950/15 text-slate-950'
-                        : isDarkMode
-                        ? 'bg-[#0E1524] text-[#D4AF37]'
-                        : 'bg-amber-500/15 text-amber-600'
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-xl text-xs sm:text-sm font-black tabular-nums ${
-                      isActive
-                        ? 'bg-slate-950 text-[#D4AF37]'
-                        : isDarkMode
-                        ? 'bg-[#0E1524] text-[#D4AF37] border border-slate-800'
-                        : 'bg-slate-100 text-slate-800 border border-slate-200'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <div className="text-xs sm:text-sm font-black leading-snug">{tab.label}</div>
-                  <div className={`text-[10px] sm:text-[11px] mt-0.5 line-clamp-1 ${isActive ? 'text-slate-900/80 font-semibold' : 'text-slate-400'}`}>
-                    {tab.sub}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+          <div
+            className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
+              isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center text-amber-500 shrink-0">
+                <Database className="w-5 h-5" />
+              </div>
+              <span className="text-2xl sm:text-3xl font-black tabular-nums">{stats?.totalInstalls ?? 0}</span>
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">{t.totalInstallsTitle}</div>
+          </div>
+
+          <div
+            className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
+              isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/15 flex items-center justify-center text-blue-500 shrink-0">
+                <TrendingUp className="w-5 h-5" />
+              </div>
+              <span className="text-2xl sm:text-3xl font-black tabular-nums">{stats?.activeUsersToday ?? 0}</span>
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">{t.todayActiveTitle}</div>
+          </div>
+
+          <div
+            className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
+              isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <span className="text-2xl sm:text-3xl font-black tabular-nums">{stats?.totalUsers ?? 0}</span>
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">{t.registeredUsersTitle}</div>
+          </div>
         </div>
 
         {/* ── Full-Width Main Content Panel ── */}
