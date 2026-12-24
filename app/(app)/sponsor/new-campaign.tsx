@@ -701,8 +701,23 @@ export default function NewSponsorCampaignScreen() {
                 },
               ]}
             >
-              <Text style={[{ fontSize: 11.5, fontWeight: '700', color: colors.gray500, marginBottom: 8 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isAr ? 'الميزانية ($5-$150)' : isKu ? 'بودجە ($5 - $150)' : 'Budget ($5-$150)'}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[
+                  {
+                    fontSize: 11.5,
+                    fontWeight: '700',
+                    color: colors.gray500,
+                    marginBottom: 8,
+                    textAlign: 'center',
+                    writingDirection: isRTL ? 'rtl' : 'ltr',
+                  },
+                  isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                ]}
+              >
+                {isAr ? 'الميزانية • $5 إلى $150' : isKu ? 'بودجە • $5 تا $150' : 'Budget • $5 - $150'}
               </Text>
 
               <View style={styles.gaugeControlsWrap}>
@@ -759,8 +774,23 @@ export default function NewSponsorCampaignScreen() {
                 },
               ]}
             >
-              <Text style={[{ fontSize: 11.5, fontWeight: '700', color: colors.gray500, marginBottom: 8 }, isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD }]}>
-                {isAr ? 'المدة (1-40 يوم)' : isKu ? 'ماوە (١ - ٤٠ ڕۆژ)' : 'Duration (1-40d)'}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[
+                  {
+                    fontSize: 11.5,
+                    fontWeight: '700',
+                    color: colors.gray500,
+                    marginBottom: 8,
+                    textAlign: 'center',
+                    writingDirection: isRTL ? 'rtl' : 'ltr',
+                  },
+                  isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
+                ]}
+              >
+                {isAr ? 'المدة • 1 إلى 40 يوم' : isKu ? 'ماوە • ١ تا ٤٠ ڕۆژ' : 'Duration • 1 - 40d'}
               </Text>
 
               <View style={styles.gaugeControlsWrap}>
