@@ -146,9 +146,9 @@ export default function NewSponsorCampaignScreen() {
       ],
       instagram: [
         { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'ئەکتیڤ' : 'Active', icon: 'heart-outline', color: '#F43F5E' },
-        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'ڤیو' : 'Views', icon: 'play-circle-outline', color: '#E1306C', recommended: true },
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'ڤیو' : 'Views', icon: 'play-circle-outline', color: '#E1306C' },
         { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981', recommended: true },
-        { id: 'profile_visits', label: isAr ? 'زيارة الملف' : isKu ? 'سەردانی پرۆفایل' : 'Profile Visits', icon: 'person-circle-outline', color: '#8B5CF6' },
+        { id: 'profile_visits', label: isAr ? 'زيارة الملف' : isKu ? 'سەردانی پرۆفایل' : 'Profile Visits', icon: 'person-circle-outline', color: '#8B5CF6', recommended: true },
       ],
       facebook_instagram: [
         { id: 'page_likes', label: isAr ? 'إعجابات الصفحة' : isKu ? 'لایکی پەیج' : 'Page Likes', icon: 'thumbs-up-outline', color: '#1877F2' },
@@ -381,8 +381,10 @@ export default function NewSponsorCampaignScreen() {
                   </View>
                   <Text
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
                     style={[
-                      { fontSize: 11, fontWeight: '700', color: active ? colors.black : colors.gray500, textAlign: 'center' },
+                      { fontSize: 11, fontWeight: '700', color: active ? colors.black : colors.gray500, textAlign: 'center', width: '100%' },
                       isKu && { fontFamily: SETTINGS_KURDISH_FONT_BOLD },
                     ]}
                   >
