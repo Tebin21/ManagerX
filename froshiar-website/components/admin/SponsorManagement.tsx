@@ -686,33 +686,109 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
           {[
-            { id: 'topups' as const, label: isKu ? `پارە سەرخستن (${pendingTopUpsCount})` : `Top-ups (${pendingTopUpsCount})`, icon: <Wallet className="w-4 h-4" /> },
-            { id: 'campaigns' as const, label: isKu ? `کەمپەینەکان (${pendingCampaignsCount})` : `Campaigns (${pendingCampaignsCount})`, icon: <Megaphone className="w-4 h-4" /> },
-            { id: 'payments' as const, label: isKu ? 'پەیمێنت و کۆمیشن' : 'Payments & Commission', icon: <CreditCard className="w-4 h-4" /> },
-            { id: 'meta_sync' as const, label: isKu ? 'ڕەبتی مێتا و هاوکاتکردن' : 'Meta Partner & Sync', icon: <Activity className="w-4 h-4" /> },
-            { id: 'tutorials' as const, label: isKu ? 'فێرکاری سپۆنسەر' : 'Sponsor Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
-            { id: 'bot_tutorials' as const, label: isKu ? 'فێرکاری بۆتەکەم' : 'Bot Tutorials', icon: <Bot className="w-4 h-4" /> },
-            { id: 'dashboard_tutorials' as const, label: isKu ? 'فێرکاری فرۆشیار (داشبۆرد)' : 'Froshiar Tutorials', icon: <PlayCircle className="w-4 h-4" /> },
-            { id: 'bot_oauth' as const, label: isKu ? 'ڕەبتی پلاتفۆرمەکان (OAuth)' : 'Social OAuth API', icon: <KeyRound className="w-4 h-4" /> },
-            { id: 'ai' as const, label: isKu ? 'زیرەکی دەستکرد (AI)' : 'AI Monitor & API', icon: <Sparkles className="w-4 h-4" /> },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setSubTab(t.id)}
-              className={`px-3.5 py-2 rounded-2xl border text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
-                subTab === t.id
-                  ? 'bg-amber-500 text-slate-950 border-amber-400'
-                  : isDarkMode
-                  ? 'bg-slate-800 border-slate-700 text-slate-300'
-                  : 'bg-slate-100 border-slate-300 text-slate-700'
-              }`}
-            >
-              {t.icon}
-              <span>{t.label}</span>
-            </button>
-          ))}
+            {
+              id: 'topups' as const,
+              label: isKu ? 'پارە سەرخستن' : 'Top-ups',
+              count: pendingTopUpsCount,
+              total: topups.length,
+              icon: <Wallet className="w-5 h-5" />,
+            },
+            {
+              id: 'campaigns' as const,
+              label: isKu ? 'کەمپینەکان' : 'Campaigns',
+              count: pendingCampaignsCount,
+              total: campaigns.length,
+              icon: <Megaphone className="w-5 h-5" />,
+            },
+            {
+              id: 'payments' as const,
+              label: isKu ? 'پەیمێنت و کۆمیشن' : 'Payments & Commission',
+              count: Object.values(settings.paymentMethods).filter((m) => m.enabled).length,
+              icon: <CreditCard className="w-5 h-5" />,
+            },
+            {
+              id: 'meta_sync' as const,
+              label: isKu ? 'ڕەبتی مێتا و هاوکاتکردن' : 'Meta Partner & Sync',
+              icon: <Activity className="w-5 h-5" />,
+            },
+            {
+              id: 'tutorials' as const,
+              label: isKu ? 'فێرکاری سپۆنسەر' : 'Sponsor Tutorials',
+              count: (settings.tutorials || []).length,
+              icon: <PlayCircle className="w-5 h-5" />,
+            },
+            {
+              id: 'bot_tutorials' as const,
+              label: isKu ? 'فێرکاری بۆتەکەم' : 'Bot Tutorials',
+              count: (settings.botTutorials || []).length,
+              icon: <Bot className="w-5 h-5" />,
+            },
+            {
+              id: 'dashboard_tutorials' as const,
+              label: isKu ? 'فێرکاری فرۆشیار' : 'Froshiar Tutorials',
+              count: (settings.dashboardTutorials || []).length,
+              icon: <PlayCircle className="w-5 h-5" />,
+            },
+            {
+              id: 'bot_oauth' as const,
+              label: isKu ? 'ڕەبتی پلاتفۆرمەکان' : 'Social OAuth API',
+              icon: <KeyRound className="w-5 h-5" />,
+            },
+            {
+              id: 'ai' as const,
+              label: isKu ? 'زیرەکی دەستکرد (AI)' : 'AI Monitor & API',
+              icon: <Sparkles className="w-5 h-5" />,
+            },
+          ].map((t) => {
+            const isActive = subTab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setSubTab(t.id)}
+                className={`p-3.5 sm:p-4 rounded-2xl border min-h-[104px] flex flex-col justify-between text-start cursor-pointer transition-all duration-150 ${
+                  isActive
+                    ? 'bg-gradient-to-br from-amber-500 to-yellow-400 text-slate-950 border-amber-300 shadow-lg shadow-amber-500/20 scale-[1.01]'
+                    : isDarkMode
+                    ? 'bg-slate-800/80 border-slate-700/80 text-slate-100 hover:border-amber-500/40 hover:bg-slate-800'
+                    : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-amber-500/50 hover:bg-white'
+                }`}
+              >
+                <div className="w-full flex items-center justify-between gap-2">
+                  <div
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      isActive
+                        ? 'bg-slate-950/15 text-slate-950'
+                        : isDarkMode
+                        ? 'bg-slate-900/80 text-amber-400'
+                        : 'bg-amber-500/15 text-amber-600'
+                    }`}
+                  >
+                    {t.icon}
+                  </div>
+                  {typeof t.count === 'number' && (
+                    <span
+                      className={`px-2.5 py-1 rounded-xl text-xs sm:text-sm font-black tabular-nums ${
+                        isActive
+                          ? 'bg-slate-950 text-amber-400'
+                          : t.count > 0 && (t.id === 'topups' || t.id === 'campaigns')
+                          ? 'bg-red-500 text-white shadow-sm'
+                          : isDarkMode
+                          ? 'bg-slate-900 text-amber-400 border border-slate-700'
+                          : 'bg-white text-slate-800 border border-slate-200'
+                      }`}
+                    >
+                      {typeof t.total === 'number' ? `${t.count} / ${t.total}` : t.count}
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs sm:text-sm font-extrabold leading-snug mt-3 block">
+                  {t.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
