@@ -49,7 +49,7 @@
   "crons": [
     {
       "path": "/api/sponsor/sync-meta",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }
