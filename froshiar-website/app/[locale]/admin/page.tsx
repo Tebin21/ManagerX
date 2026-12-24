@@ -1943,19 +1943,52 @@ export default function AdminDashboardPage() {
             <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">{t.systemStatus}</div>
           </div>
 
-          <div
-            className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
-              isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center text-amber-500 shrink-0">
-                <Database className="w-5 h-5" />
+          {(() => {
+            const periodKey = dateFilter === 'all' ? 'today' : dateFilter;
+            const seenInst = new Set<string>();
+            for (const inst of installs) {
+              const ts = inst.first_installed_at || inst.last_seen_at;
+              if (ts && isDateMatch(ts, periodKey)) {
+                seenInst.add((inst.device_id || inst.id).toLowerCase());
+              }
+            }
+            const dlLabelMap: Record<string, string> = isKu
+              ? {
+                  today: 'دابەزێنەرانی ئەمڕۆ',
+                  yesterday: 'دابەزێنەرانی دوێنێ',
+                  '7days': 'دابەزێنەرانی ٧ ڕۆژ',
+                  '30days': 'دابەزێنەرانی ٣٠ ڕۆژ',
+                  month: 'دابەزێنەرانی ئەم مانگە',
+                  year: 'دابەزێنەرانی ئەمساڵ',
+                  custom: 'دابەزێنەرانی دیاریکراو',
+                }
+              : {
+                  today: "Today's App Downloads",
+                  yesterday: "Yesterday's Downloads",
+                  '7days': 'Last 7 Days Downloads',
+                  '30days': 'Last 30 Days Downloads',
+                  month: 'This Month Downloads',
+                  year: 'This Year Downloads',
+                  custom: 'Custom Range Downloads',
+                };
+            return (
+              <div
+                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
+                  isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center text-amber-500 shrink-0">
+                    <Database className="w-5 h-5" />
+                  </div>
+                  <span className="text-2xl sm:text-3xl font-black tabular-nums">{seenInst.size}</span>
+                </div>
+                <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">
+                  {dlLabelMap[periodKey] || t.totalInstallsTitle}
+                </div>
               </div>
-              <span className="text-2xl sm:text-3xl font-black tabular-nums">{stats?.totalInstalls ?? 0}</span>
-            </div>
-            <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">{t.totalInstallsTitle}</div>
-          </div>
+            );
+          })()}
 
           {(() => {
             const periodKey = dateFilter === 'all' ? 'today' : dateFilter;
