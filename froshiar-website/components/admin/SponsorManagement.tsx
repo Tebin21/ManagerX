@@ -23,6 +23,7 @@ import {
   Activity,
   RotateCcw,
   AlertTriangle,
+  Search,
 } from 'lucide-react';
 import { getClientFirestore } from '@/lib/firebase';
 import {
@@ -281,6 +282,11 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
   const [showMetaToken, setShowMetaToken] = useState(false);
   const [metaIdDrafts, setMetaIdDrafts] = useState<Record<string, string>>({});
   const [detailsCmp, setDetailsCmp] = useState<CampaignItem | null>(null);
+  const [topupSearch, setTopupSearch] = useState('');
+  const [topupStatusFilter, setTopupStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [cmpSearch, setCmpSearch] = useState('');
+  const [cmpStatusFilter, setCmpStatusFilter] = useState<'all' | CampaignStatus>('all');
+  const [cmpPlatformFilter, setCmpPlatformFilter] = useState<'all' | 'tiktok' | 'instagram' | 'facebook_instagram' | 'facebook' | 'youtube'>('all');
   const [newTut, setNewTut] = useState<Omit<TutorialItem, 'id' | 'createdAt'>>({
     titleKu: '',
     titleEn: '',
@@ -793,256 +799,448 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
       </div>
 
       {/* TAB 1: TOP-UPS */}
-      {subTab === 'topups' && (
-        <div className="space-y-3">
-          {topups.length === 0 ? (
-            <div className={`p-10 rounded-3xl border text-center text-sm text-slate-400 ${cardBg}`}>
-              {isKu ? 'هیچ داواکارییەکی پارە سەرخستن نییە.' : 'No top-up requests yet.'}
+      {subTab === 'topups' && (() => {
+        const q = topupSearch.trim().toLowerCase();
+        const filteredTopups = topups.filter((item) => {
+          if (topupStatusFilter !== 'all' && item.status !== topupStatusFilter) return false;
+          if (!q) return true;
+          return (
+            item.email.toLowerCase().includes(q) ||
+            (item.businessName || '').toLowerCase().includes(q) ||
+            item.method.toLowerCase().includes(q) ||
+            String(item.amountIQD).includes(q) ||
+            String(item.amountUSD).includes(q)
+          );
+        });
+        return (
+          <div className="space-y-3">
+            {/* Compact Search & Filter Bar */}
+            <div className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${cardBg}`}>
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3" />
+                <input
+                  type="text"
+                  value={topupSearch}
+                  onChange={(e) => setTopupSearch(e.target.value)}
+                  placeholder={isKu ? 'گەڕان بە ئیمەیڵ، ناو، بڕ یان جۆر...' : 'Search email, method, amount...'}
+                  className="w-full pr-9 pl-3 py-1.5 rounded-xl border border-slate-700/40 bg-transparent text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all' as const, label: isKu ? `هەموو (${topups.length})` : `All (${topups.length})` },
+                    { id: 'pending' as const, label: isKu ? `چاوەڕوان (${pendingTopUpsCount})` : `Pending (${pendingTopUpsCount})` },
+                    { id: 'approved' as const, label: isKu ? 'پەسەندکراو' : 'Approved' },
+                    { id: 'rejected' as const, label: isKu ? 'ڕەتکراو' : 'Rejected' },
+                  ]
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setTopupStatusFilter(f.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                      topupStatusFilter === f.id
+                        ? 'bg-amber-500 text-slate-950 border-amber-400'
+                        : isDarkMode
+                        ? 'bg-slate-800/70 border-slate-700 text-slate-300'
+                        : 'bg-slate-100 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          ) : (
-            topups.map((item) => (
-              <div key={item.id} className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${cardBg}`}>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-sm">{item.email}</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-500">
-                      {item.method.toUpperCase()}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                        item.status === 'approved'
-                          ? 'bg-emerald-500/15 text-emerald-500'
-                          : item.status === 'rejected'
-                          ? 'bg-red-500/15 text-red-500'
-                          : 'bg-sky-500/15 text-sky-500'
-                      }`}
-                    >
-                      {item.status}
-                    </span>
-                  </div>
-                  <div className="text-sm font-black text-emerald-500">
-                    {item.amountIQD.toLocaleString()} IQD (${item.amountUSD.toFixed(2)})
-                  </div>
-                  <div className="text-[11px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</div>
-                </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                  {item.screenshotUrl && (
-                    <button
-                      onClick={() => setPreviewImg(item.screenshotUrl)}
-                      className="px-3 py-2 rounded-xl border border-slate-700/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Eye className="w-4 h-4" />
-                      <span>{isKu ? 'بینینی سکرینشۆت' : 'View Proof'}</span>
-                    </button>
-                  )}
-                  {item.status === 'pending' && (
-                    <>
-                      <button
-                        onClick={() => handleApproveTopUp(item)}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>{isKu ? 'پەسەندکردن' : 'Approve'}</span>
-                      </button>
-                      <button
-                        onClick={() => handleRejectTopUp(item)}
-                        className="px-3.5 py-2 rounded-xl bg-red-500/15 text-red-500 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <XCircle className="w-4 h-4" />
-                        <span>{isKu ? 'ڕەتکردنەوە' : 'Reject'}</span>
-                      </button>
-                    </>
-                  )}
+            {filteredTopups.length === 0 ? (
+              <div className={`p-10 rounded-3xl border text-center text-sm text-slate-400 ${cardBg}`}>
+                {isKu ? 'هیچ داواکارییەک نەدۆزرایەوە.' : 'No matching top-up requests.'}
+              </div>
+            ) : (
+              <div className={`rounded-2xl border overflow-hidden ${cardBg}`}>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className={isDarkMode ? 'bg-slate-900/70 text-slate-400' : 'bg-slate-100 text-slate-600'}>
+                      <tr className="text-start">
+                        <th className="px-3 py-2.5 font-bold">#</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'کڕیار / ئیمەیڵ' : 'Client'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'شێواز' : 'Method'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'بڕ' : 'Amount'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'دۆخ' : 'Status'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'بەروار' : 'Date'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'کردارەکان' : 'Actions'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-700/30">
+                      {filteredTopups.map((item, idx) => (
+                        <tr key={item.id} className={idx % 2 === 0 ? 'bg-slate-800/15' : ''}>
+                          <td className="px-3 py-2.5 font-mono text-slate-400">{idx + 1}</td>
+                          <td className="px-3 py-2.5">
+                            <div className="font-bold text-xs">{item.email}</div>
+                            {item.businessName && <div className="text-[11px] text-slate-400">{item.businessName}</div>}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-400">
+                              {item.method.toUpperCase()}
+                            </span>
+                          </td>
+                          <td dir="ltr" className="px-3 py-2.5 font-black text-emerald-400 whitespace-nowrap">
+                            {item.amountIQD.toLocaleString()} IQD (${item.amountUSD.toFixed(2)})
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                item.status === 'approved'
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : item.status === 'rejected'
+                                  ? 'bg-red-500/15 text-red-400'
+                                  : 'bg-sky-500/15 text-sky-400'
+                              }`}
+                            >
+                              {item.status}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-[11px] text-slate-400 whitespace-nowrap">
+                            {new Date(item.createdAt).toLocaleString()}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {item.screenshotUrl && (
+                                <button
+                                  onClick={() => setPreviewImg(item.screenshotUrl)}
+                                  className="px-2.5 py-1 rounded-lg border border-slate-700/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>{isKu ? 'سکرینشۆت' : 'Proof'}</span>
+                                </button>
+                              )}
+                              {item.status === 'pending' && (
+                                <>
+                                  <button
+                                    onClick={() => handleApproveTopUp(item)}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>{isKu ? 'پەسەند' : 'Approve'}</span>
+                                  </button>
+                                  <button
+                                    onClick={() => handleRejectTopUp(item)}
+                                    className="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-400 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5" />
+                                    <span>{isKu ? 'ڕەت' : 'Reject'}</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-            ))
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        );
+      })()}
 
       {/* TAB 2: CAMPAIGNS */}
-      {subTab === 'campaigns' && (
-        <div className="space-y-3">
-          <div className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 ${cardBg}`}>
-            <span className="text-xs text-slate-400">
-              {isKu
-                ? 'ئاماری کەمپینە چالاکەکانی مێتا هەموو ١٥ خولەک جارێک خۆکار نوێ دەبنەوە، یان ئێستا هاوکاتی بکە:'
-                : 'Active Meta campaign insights auto-sync every 15m, or sync manually now:'}
-            </span>
-            <button
-              disabled={syncingMeta}
-              onClick={async () => {
-                setSyncingMeta(true);
-                try {
-                  const res = await fetch('https://www.froshiar.store/api/sponsor/sync-meta', {
-                    method: 'POST',
-                  });
-                  const json = (await res.json()) as {
-                    ok?: boolean;
-                    syncedCount?: number;
-                    checkedCount?: number;
-                    error?: string;
-                  };
-                  if (json.ok) {
-                    setMsg(
-                      isKu
-                        ? `${json.syncedCount ?? 0} کەمپین لە مێتاوە هاوکات کران (لە کۆی ${json.checkedCount ?? 0}).`
-                        : `Synced ${json.syncedCount ?? 0} of ${json.checkedCount ?? 0} active Meta campaigns.`
-                    );
-                  } else {
-                    setMsg(json.error || 'Sync failed');
+      {subTab === 'campaigns' && (() => {
+        const q = cmpSearch.trim().toLowerCase();
+        const filteredCampaigns = campaigns.filter((cmp) => {
+          if (cmpStatusFilter !== 'all' && cmp.status !== cmpStatusFilter) return false;
+          if (cmpPlatformFilter !== 'all' && cmp.platform !== cmpPlatformFilter) return false;
+          if (!q) return true;
+          return (
+            cmp.id.toLowerCase().includes(q) ||
+            cmp.email.toLowerCase().includes(q) ||
+            (cmp.businessName || '').toLowerCase().includes(q) ||
+            cmp.targetCities.join(',').toLowerCase().includes(q) ||
+            cmp.postUrl.toLowerCase().includes(q) ||
+            (cmp.metaCampaignId || '').toLowerCase().includes(q)
+          );
+        });
+        return (
+          <div className="space-y-3">
+            {/* Sync Bar */}
+            <div className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 ${cardBg}`}>
+              <span className="text-xs text-slate-400">
+                {isKu
+                  ? 'ئاماری کەمپینە چالاکەکانی مێتا هەموو ١٥ خولەک جارێک خۆکار نوێ دەبنەوە، یان ئێستا هاوکاتی بکە:'
+                  : 'Active Meta campaign insights auto-sync every 15m, or sync manually now:'}
+              </span>
+              <button
+                disabled={syncingMeta}
+                onClick={async () => {
+                  setSyncingMeta(true);
+                  try {
+                    const res = await fetch('https://www.froshiar.store/api/sponsor/sync-meta', { method: 'POST' });
+                    const json = (await res.json()) as { ok?: boolean; syncedCount?: number; checkedCount?: number; error?: string };
+                    if (json.ok) {
+                      setMsg(
+                        isKu
+                          ? `${json.syncedCount ?? 0} کەمپین لە مێتاوە هاوکات کران (لە کۆی ${json.checkedCount ?? 0}).`
+                          : `Synced ${json.syncedCount ?? 0} of ${json.checkedCount ?? 0} active Meta campaigns.`
+                      );
+                    } else {
+                      setMsg(json.error || 'Sync failed');
+                    }
+                  } catch {
+                    setMsg(isKu ? 'هەڵە لە پەیوەندی بە سێرڤەری هاوکاتکردن.' : 'Failed to reach sync server.');
+                  } finally {
+                    setSyncingMeta(false);
                   }
-                } catch {
-                  setMsg(isKu ? 'هەڵە لە پەیوەندی بە سێرڤەری هاوکاتکردن.' : 'Failed to reach sync server.');
-                } finally {
-                  setSyncingMeta(false);
-                }
-              }}
-              className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-            >
-              {syncingMeta ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
-              <span>{isKu ? 'هاوکاتکردن لە مێتاوە ئێستا' : 'Sync Meta Now'}</span>
-            </button>
-          </div>
-          {campaigns.length === 0 ? (
-            <div className={`p-10 rounded-3xl border text-center text-sm text-slate-400 ${cardBg}`}>
-              {isKu ? 'هیچ کەمپەینێک تۆمار نەکراوە.' : 'No campaigns yet.'}
+                }}
+                className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {syncingMeta ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                <span>{isKu ? 'هاوکاتکردن لە مێتاوە ئێستا' : 'Sync Meta Now'}</span>
+              </button>
             </div>
-          ) : (
-            campaigns.map((cmp) => (
-              <div key={cmp.id} className={`p-4 rounded-2xl border space-y-3 ${cardBg}`}>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-500 text-xs font-extrabold">
-                      {cmp.platform.toUpperCase()}
-                    </span>
-                    <span className="font-bold text-sm">{cmp.email}</span>
-                    <span className="text-xs text-slate-400">({cmp.targetCities.join(', ')})</span>
-                  </div>
-                  <div dir="ltr" className="text-sm font-black">
-                    ${cmp.budgetUSD.toFixed(2)} + ${cmp.feeUSD.toFixed(2)} fee = <span className="text-emerald-500">${cmp.totalUSD.toFixed(2)}</span>
-                  </div>
+
+            {/* Compact Search & Filter Bar */}
+            <div className={`p-3 rounded-2xl border space-y-2.5 ${cardBg}`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3" />
+                  <input
+                    type="text"
+                    value={cmpSearch}
+                    onChange={(e) => setCmpSearch(e.target.value)}
+                    placeholder={isKu ? 'گەڕان بە کۆد (#1234)، ئیمەیڵ، ناو، شار یان لینک...' : 'Search code, email, city, URL...'}
+                    className="w-full pr-9 pl-3 py-1.5 rounded-xl border border-slate-700/40 bg-transparent text-xs"
+                  />
                 </div>
-
-                <div className="flex items-center gap-2 flex-wrap text-xs">
-                  <a href={cmp.postUrl} target="_blank" rel="noreferrer" className="text-sky-500 underline flex items-center gap-1 break-all">
-                    <span>{cmp.postUrl}</span>
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                  </a>
-                  <button
-                    onClick={() => navigator.clipboard?.writeText(cmp.postUrl)}
-                    className="px-2 py-1 rounded-lg border border-slate-700/40 flex items-center gap-1 cursor-pointer"
-                  >
-                    <Copy className="w-3 h-3" />
-                    <span>Copy</span>
-                  </button>
-                  {cmp.sparkCode && <span className="font-mono bg-pink-500/15 text-pink-500 px-2 py-0.5 rounded">Spark: {cmp.sparkCode}</span>}
-                  <button
-                    onClick={() => navigator.clipboard?.writeText(cmp.id)}
-                    className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 font-mono text-xs font-black cursor-pointer flex items-center gap-1"
-                    title="Copy Froshiar Campaign Code"
-                  >
-                    <Copy className="w-3 h-3" />
-                    <span>#{cmp.id}</span>
-                  </button>
-                </div>
-
-                {(cmp.platform === 'facebook' || cmp.platform === 'instagram' || cmp.platform === 'facebook_instagram') && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={metaIdDrafts[cmp.id] ?? cmp.metaCampaignId ?? ''}
-                      onChange={(e) => setMetaIdDrafts((p) => ({ ...p, [cmp.id]: e.target.value }))}
-                      placeholder={isKu ? 'Meta Campaign ID (ئارەزوومەندانە ئەگەر ناوەکە IDـی تێدابێت)' : 'Meta Campaign ID'}
-                      className="flex-1 min-w-[220px] px-2.5 py-1.5 rounded-lg border border-slate-700/40 bg-transparent text-xs font-mono"
-                    />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all' as const, label: isKu ? `هەموو (${campaigns.length})` : `All (${campaigns.length})` },
+                      { id: 'pending' as const, label: `pending (${pendingCampaignsCount})` },
+                      { id: 'active' as const, label: 'active' },
+                      { id: 'completed' as const, label: 'completed' },
+                      { id: 'rejected' as const, label: 'rejected' },
+                    ]
+                  ).map((f) => (
                     <button
-                      onClick={async () => {
-                        const db = getClientFirestore();
-                        if (!db) return;
-                        const val = (metaIdDrafts[cmp.id] ?? cmp.metaCampaignId ?? '').trim();
-                        await updateDoc(doc(db, 'sponsor_campaigns', cmp.id), {
-                          metaCampaignId: val,
-                          updatedAt: new Date().toISOString(),
-                        });
-                        setMsg(isKu ? 'Meta Campaign ID پاشەکەوت کرا.' : 'Meta Campaign ID saved.');
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-400 font-bold cursor-pointer"
-                    >
-                      {isKu ? 'پاشەکەوتی Meta ID' : 'Save Meta ID'}
-                    </button>
-                    {cmp.metricsSyncedAt && (
-                      <span className="text-[10px] text-emerald-400 font-mono">
-                        Synced: {new Date(cmp.metricsSyncedAt).toLocaleTimeString()}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {(['pending', 'active', 'completed', 'rejected'] as CampaignStatus[]).map((st) => (
-                    <button
-                      key={st}
-                      onClick={() => handleCampaignStatus(cmp, st)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                        cmp.status === st
-                          ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                      key={f.id}
+                      onClick={() => setCmpStatusFilter(f.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                        cmpStatusFilter === f.id
+                          ? 'bg-amber-500 text-slate-950 border-amber-400'
                           : isDarkMode
-                          ? 'bg-slate-800 border-slate-700 text-slate-300'
-                          : 'bg-slate-100 border-slate-300 text-slate-700'
+                          ? 'bg-slate-800/70 border-slate-700 text-slate-300'
+                          : 'bg-slate-100 border-slate-200 text-slate-700'
                       }`}
                     >
-                      {st}
+                      {f.label}
                     </button>
                   ))}
-
-                  <button
-                    onClick={() => {
-                      setEditingMetricsId(cmp.id);
-                      setMetricsDraft({ ...cmp.metrics, adminNote: cmp.adminNote || '' });
-                    }}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-500/15 text-blue-500 cursor-pointer"
-                  >
-                    {isKu ? 'نوێکردنەوەی داتا و ئامار' : 'Edit Metrics'}
-                  </button>
-
-                  <button
-                    onClick={() => setDetailsCmp(cmp)}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>{isKu ? 'خشتەی زانیاری تەواو' : 'Full Details Table'}</span>
-                  </button>
                 </div>
-
-                {editingMetricsId === cmp.id && (
-                  <div className="p-3 rounded-2xl border border-slate-700/40 grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
-                    {(['spent', 'views', 'reach', 'clicks', 'messages'] as const).map((k) => (
-                      <div key={k}>
-                        <label className="text-[10px] uppercase text-slate-400 block mb-1">{k}</label>
-                        <input
-                          type="number"
-                          value={metricsDraft[k]}
-                          onChange={(e) => setMetricsDraft((p) => ({ ...p, [k]: Number(e.target.value) }))}
-                          className="w-full px-2 py-1.5 rounded-lg border border-slate-700/40 bg-transparent text-xs font-mono"
-                        />
-                      </div>
-                    ))}
-                    <button
-                      onClick={() => handleSaveMetrics(cmp.id)}
-                      className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold cursor-pointer"
-                    >
-                      Save
-                    </button>
-                  </div>
-                )}
               </div>
-            ))
-          )}
-        </div>
-      )}
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all' as const, label: isKu ? 'هەموو پلاتفۆرمەکان' : 'All Platforms' },
+                    { id: 'tiktok' as const, label: 'TikTok' },
+                    { id: 'instagram' as const, label: 'Instagram' },
+                    { id: 'facebook_instagram' as const, label: 'FB & IG' },
+                    { id: 'facebook' as const, label: 'Facebook' },
+                    { id: 'youtube' as const, label: 'YouTube' },
+                  ]
+                ).map((pl) => (
+                  <button
+                    key={pl.id}
+                    onClick={() => setCmpPlatformFilter(pl.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                      cmpPlatformFilter === pl.id
+                        ? 'bg-sky-500 text-slate-950 border-sky-400'
+                        : isDarkMode
+                        ? 'bg-slate-800/50 border-slate-700 text-slate-400'
+                        : 'bg-slate-100 border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {pl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredCampaigns.length === 0 ? (
+              <div className={`p-10 rounded-3xl border text-center text-sm text-slate-400 ${cardBg}`}>
+                {isKu ? 'هیچ کەمپەینێک نەدۆزرایەوە.' : 'No matching campaigns.'}
+              </div>
+            ) : (
+              <div className={`rounded-2xl border overflow-hidden ${cardBg}`}>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className={isDarkMode ? 'bg-slate-900/70 text-slate-400' : 'bg-slate-100 text-slate-600'}>
+                      <tr className="text-start">
+                        <th className="px-3 py-2.5 font-bold">#</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'کۆد' : 'Code'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'کڕیار و شار' : 'Client & Cities'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'پلاتفۆرم / ئامانج' : 'Platform / Goal'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'بودجە / ماوە' : 'Budget / Days'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'دۆخ' : 'Status'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'کردارەکان' : 'Actions'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-700/30">
+                      {filteredCampaigns.map((cmp, idx) => (
+                        <React.Fragment key={cmp.id}>
+                          <tr className={idx % 2 === 0 ? 'bg-slate-800/15' : ''}>
+                            <td className="px-3 py-3 font-mono text-slate-400 align-top">{idx + 1}</td>
+                            <td className="px-3 py-3 align-top">
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(cmp.id);
+                                  setMsg(isKu ? `کۆدی #${cmp.id} کۆپی کرا.` : `Copied #${cmp.id}`);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 font-mono text-xs font-black cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                              >
+                                <Copy className="w-3 h-3" />
+                                <span>#{cmp.id}</span>
+                              </button>
+                            </td>
+                            <td className="px-3 py-3 align-top min-w-[170px]">
+                              <div className="font-bold">{cmp.email}</div>
+                              {cmp.businessName && <div className="text-[11px] text-amber-400/90">{cmp.businessName}</div>}
+                              <div className="text-[11px] text-slate-400 mt-0.5">{cmp.targetCities.join('، ')}</div>
+                            </td>
+                            <td className="px-3 py-3 align-top">
+                              <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 text-[10px] font-extrabold inline-block">
+                                {cmp.platform.toUpperCase()}
+                              </span>
+                              <div className="text-[11px] text-slate-300 mt-1">{cmp.objective}</div>
+                              {cmp.sparkCode && (
+                                <div className="text-[10px] font-mono text-pink-400 mt-0.5">Code: {cmp.sparkCode}</div>
+                              )}
+                            </td>
+                            <td className="px-3 py-3 align-top whitespace-nowrap">
+                              <div dir="ltr" className="font-black text-emerald-400">
+                                ${cmp.totalUSD.toFixed(2)} <span className="text-[10px] text-slate-400 font-normal">(${cmp.budgetUSD.toFixed(0)} + ${cmp.feeUSD.toFixed(2)})</span>
+                              </div>
+                              <div className="text-[11px] text-slate-400 mt-0.5">
+                                {cmp.durationDays} {isKu ? 'ڕۆژ' : 'd'} • {cmp.ageRange}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 align-top">
+                              <div className="flex flex-wrap gap-1 max-w-[180px]">
+                                {(['pending', 'active', 'completed', 'rejected'] as CampaignStatus[]).map((st) => (
+                                  <button
+                                    key={st}
+                                    onClick={() => handleCampaignStatus(cmp, st)}
+                                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                                      cmp.status === st
+                                        ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                                        : isDarkMode
+                                        ? 'bg-slate-800 border-slate-700 text-slate-400'
+                                        : 'bg-slate-100 border-slate-200 text-slate-600'
+                                    }`}
+                                  >
+                                    {st}
+                                  </button>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 align-top">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  onClick={() => setDetailsCmp(cmp)}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>{isKu ? 'خشتەی زانیاری' : 'Details'}</span>
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    if (editingMetricsId === cmp.id) {
+                                      setEditingMetricsId(null);
+                                    } else {
+                                      setEditingMetricsId(cmp.id);
+                                      setMetricsDraft({ ...cmp.metrics, adminNote: cmp.adminNote || '' });
+                                    }
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-400 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                                >
+                                  {isKu ? 'ئامار / Meta ID' : 'Metrics / Meta'}
+                                </button>
+                                <a
+                                  href={cmp.postUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="px-2 py-1 rounded-lg border border-slate-700/40 text-sky-400 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap"
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                  <span>{isKu ? 'لینک' : 'Post'}</span>
+                                </a>
+                              </div>
+                            </td>
+                          </tr>
+
+                          {editingMetricsId === cmp.id && (
+                            <tr className={isDarkMode ? 'bg-slate-900/50' : 'bg-slate-50'}>
+                              <td colSpan={7} className="p-3 space-y-2.5">
+                                {(cmp.platform === 'facebook' || cmp.platform === 'instagram' || cmp.platform === 'facebook_instagram') && (
+                                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                                    <input
+                                      type="text"
+                                      dir="ltr"
+                                      value={metaIdDrafts[cmp.id] ?? cmp.metaCampaignId ?? ''}
+                                      onChange={(e) => setMetaIdDrafts((p) => ({ ...p, [cmp.id]: e.target.value }))}
+                                      placeholder={isKu ? 'Meta Campaign ID (ئارەزوومەندانە ئەگەر ناوەکە کۆدەکەی تێدابێت)' : 'Meta Campaign ID'}
+                                      className="flex-1 min-w-[220px] px-2.5 py-1.5 rounded-lg border border-slate-700/40 bg-transparent text-xs font-mono"
+                                    />
+                                    <button
+                                      onClick={async () => {
+                                        const db = getClientFirestore();
+                                        if (!db) return;
+                                        const val = (metaIdDrafts[cmp.id] ?? cmp.metaCampaignId ?? '').trim();
+                                        await updateDoc(doc(db, 'sponsor_campaigns', cmp.id), {
+                                          metaCampaignId: val,
+                                          updatedAt: new Date().toISOString(),
+                                        });
+                                        setMsg(isKu ? 'Meta Campaign ID پاشەکەوت کرا.' : 'Meta Campaign ID saved.');
+                                      }}
+                                      className="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-400 font-bold cursor-pointer"
+                                    >
+                                      {isKu ? 'پاشەکەوتی Meta ID' : 'Save Meta ID'}
+                                    </button>
+                                  </div>
+                                )}
+                                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
+                                  {(['spent', 'views', 'reach', 'clicks', 'messages'] as const).map((k) => (
+                                    <div key={k}>
+                                      <label className="text-[10px] uppercase text-slate-400 block mb-1">{k}</label>
+                                      <input
+                                        type="number"
+                                        value={metricsDraft[k]}
+                                        onChange={(e) => setMetricsDraft((p) => ({ ...p, [k]: Number(e.target.value) }))}
+                                        className="w-full px-2 py-1.5 rounded-lg border border-slate-700/40 bg-transparent text-xs font-mono"
+                                      />
+                                    </div>
+                                  ))}
+                                  <button
+                                    onClick={() => handleSaveMetrics(cmp.id)}
+                                    className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+                                  >
+                                    Save
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* TAB 3: PAYMENTS & COMMISSION */}
       {subTab === 'payments' && (
