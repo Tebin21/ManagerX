@@ -1957,19 +1957,52 @@ export default function AdminDashboardPage() {
             <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">{t.totalInstallsTitle}</div>
           </div>
 
-          <div
-            className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
-              isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/15 flex items-center justify-center text-blue-500 shrink-0">
-                <TrendingUp className="w-5 h-5" />
+          {(() => {
+            const periodKey = dateFilter === 'all' ? 'today' : dateFilter;
+            const seenActive = new Set<string>();
+            for (const u of users) {
+              const ts = u.last_login_at || u.created_at;
+              if (ts && isDateMatch(ts, periodKey)) {
+                seenActive.add((u.email || u.id).toLowerCase());
+              }
+            }
+            const periodLabelMap: Record<string, string> = isKu
+              ? {
+                  today: 'چالاک و لۆگینی ئەمڕۆ',
+                  yesterday: 'چالاک و لۆگینی دوێنێ',
+                  '7days': 'چالاک و لۆگینی ٧ ڕۆژ',
+                  '30days': 'چالاک و لۆگینی ٣٠ ڕۆژ',
+                  month: 'چالاک و لۆگینی ئەم مانگە',
+                  year: 'چالاک و لۆگینی ئەمساڵ',
+                  custom: 'چالاک و لۆگینی دیاریکراو',
+                }
+              : {
+                  today: "Today's Active & Logins",
+                  yesterday: "Yesterday's Active & Logins",
+                  '7days': 'Last 7 Days Active',
+                  '30days': 'Last 30 Days Active',
+                  month: 'This Month Active',
+                  year: 'This Year Active',
+                  custom: 'Custom Range Active',
+                };
+            return (
+              <div
+                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
+                  isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/15 flex items-center justify-center text-blue-500 shrink-0">
+                    <TrendingUp className="w-5 h-5" />
+                  </div>
+                  <span className="text-2xl sm:text-3xl font-black tabular-nums">{seenActive.size}</span>
+                </div>
+                <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">
+                  {periodLabelMap[periodKey] || t.todayActiveTitle}
+                </div>
               </div>
-              <span className="text-2xl sm:text-3xl font-black tabular-nums">{stats?.activeUsersToday ?? 0}</span>
-            </div>
-            <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">{t.todayActiveTitle}</div>
-          </div>
+            );
+          })()}
 
           <div
             className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
