@@ -1099,9 +1099,9 @@ export default function AdminDashboardPage() {
 
               {isNotifOpen && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setIsNotifOpen(false)} />
+                  <div className="fixed inset-0 z-40 bg-black/40 sm:bg-transparent" onClick={() => setIsNotifOpen(false)} />
                   <div
-                    className={`absolute top-11 ${isKu ? 'left-0' : 'right-0'} z-50 w-80 sm:w-96 max-h-[70vh] overflow-y-auto rounded-2xl border shadow-2xl p-3 space-y-2 ${
+                    className={`fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:top-11 ${isKu ? 'sm:left-0' : 'sm:right-0'} z-50 sm:w-96 max-h-[75vh] overflow-y-auto rounded-2xl border shadow-2xl p-3 sm:p-3.5 space-y-2 ${
                       isDarkMode ? 'bg-[#10182B] border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
                     }`}
                   >
@@ -1168,8 +1168,8 @@ export default function AdminDashboardPage() {
                               }`}
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="text-xs font-bold truncate">{n.title}</div>
-                              <div className="text-[11px] text-slate-400 truncate mt-0.5">{n.subtitle}</div>
+                              <div className="text-xs font-bold leading-snug break-words">{n.title}</div>
+                              <div className="text-[11px] text-slate-400 leading-snug break-words mt-0.5">{n.subtitle}</div>
                             </div>
                             {!isRead && (
                               <button
