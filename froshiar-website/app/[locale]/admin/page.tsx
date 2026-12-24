@@ -1985,35 +1985,53 @@ export default function AdminDashboardPage() {
             <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">{t.registeredUsersTitle}</div>
           </div>
 
-          {/* Card 5: iOS & Android Counts */}
-          <div
-            className={`col-span-2 sm:col-span-1 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
-              isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-sky-500/15 flex items-center justify-center text-sky-400 shrink-0">
-                  <Apple className="w-4 h-4" />
+          {/* Card 5: iOS & Android Counts (matching Registered Users) */}
+          {(() => {
+            const seenU = new Set<string>();
+            let iosUsers = 0;
+            let androidUsers = 0;
+            for (const u of users) {
+              const k = (u.email || u.id).toLowerCase();
+              if (seenU.has(k)) continue;
+              seenU.add(k);
+              if ((u.platform || '').toLowerCase() === 'android') {
+                androidUsers += 1;
+              } else {
+                iosUsers += 1;
+              }
+            }
+            return (
+              <div
+                className={`col-span-2 sm:col-span-1 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between transition shadow-sm ${
+                  isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+                }`}
+              >
+                <div dir="ltr" className="grid grid-cols-2 gap-2 items-center">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-sky-500/15 flex items-center justify-center text-sky-400 shrink-0">
+                      <Apple className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold text-slate-400 leading-none">iOS</div>
+                      <div className="text-lg sm:text-xl font-black tabular-nums text-sky-400 mt-1">{iosUsers}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 min-w-0 border-l border-slate-700/40 pl-2">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-400 shrink-0">
+                      <Smartphone className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold text-slate-400 leading-none truncate">Android</div>
+                      <div className="text-lg sm:text-xl font-black tabular-nums text-emerald-400 mt-1">{androidUsers}</div>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <div className="text-[10px] font-bold text-slate-400">iOS</div>
-                  <div className="text-xl sm:text-2xl font-black tabular-nums text-sky-400">{stats?.iosInstalls ?? 0}</div>
+                <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">
+                  {isKu ? 'ئامێری بەکارهێنەران' : 'User Platforms'}
                 </div>
               </div>
-              <div className="w-px h-8 bg-slate-700/40" />
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-400 shrink-0">
-                  <Smartphone className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-[10px] font-bold text-slate-400">Android</div>
-                  <div className="text-xl sm:text-2xl font-black tabular-nums text-emerald-400">{stats?.androidInstalls ?? 0}</div>
-                </div>
-              </div>
-            </div>
-            <div className="text-xs sm:text-sm font-bold text-slate-400 mt-3">iOS & Android</div>
-          </div>
+            );
+          })()}
         </div>
 
         {/* ── Full-Width Main Content Panel ── */}
