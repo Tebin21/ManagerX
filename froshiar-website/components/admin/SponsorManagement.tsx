@@ -126,6 +126,7 @@ interface CampaignItem {
   totalUSD: number;
   durationDays: number;
   status: CampaignStatus;
+  messageChannel?: string;
   metaCampaignId?: string;
   metricsSyncedAt?: string;
   metrics: { spent: number; reach: number; views: number; clicks: number; messages: number };
@@ -279,6 +280,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
   const [syncingMeta, setSyncingMeta] = useState(false);
   const [showMetaToken, setShowMetaToken] = useState(false);
   const [metaIdDrafts, setMetaIdDrafts] = useState<Record<string, string>>({});
+  const [detailsCmp, setDetailsCmp] = useState<CampaignItem | null>(null);
   const [newTut, setNewTut] = useState<Omit<TutorialItem, 'id' | 'createdAt'>>({
     titleKu: '',
     titleEn: '',
@@ -842,7 +844,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                     <span className="font-bold text-sm">{cmp.email}</span>
                     <span className="text-xs text-slate-400">({cmp.targetCities.join(', ')})</span>
                   </div>
-                  <div className="text-sm font-black">
+                  <div dir="ltr" className="text-sm font-black">
                     ${cmp.budgetUSD.toFixed(2)} + ${cmp.feeUSD.toFixed(2)} fee = <span className="text-emerald-500">${cmp.totalUSD.toFixed(2)}</span>
                   </div>
                 </div>
@@ -927,6 +929,14 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                     className="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-500/15 text-blue-500 cursor-pointer"
                   >
                     {isKu ? 'نوێکردنەوەی داتا و ئامار' : 'Edit Metrics'}
+                  </button>
+
+                  <button
+                    onClick={() => setDetailsCmp(cmp)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>{isKu ? 'خشتەی زانیاری تەواو' : 'Full Details Table'}</span>
                   </button>
                 </div>
 
@@ -2173,6 +2183,95 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
       )}
 
       {/* Screenshot Preview Modal */}
+      {/* Campaign Full Details Table Modal */}
+      {detailsCmp && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setDetailsCmp(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-3xl border shadow-2xl p-5 sm:p-6 space-y-4 ${
+              isDarkMode ? 'bg-[#10182B] border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-700/30 pb-3">
+              <div>
+                <h3 className="text-base font-black text-amber-400">
+                  {isKu ? 'خشتەی زانیاری تەواوی داواکاری سپۆنسەر' : 'Sponsor Campaign Full Details'}
+                </h3>
+                <p className="text-xs text-slate-400 font-mono mt-0.5">{detailsCmp.id}</p>
+              </div>
+              <button
+                onClick={() => setDetailsCmp(null)}
+                className="p-2 rounded-xl bg-slate-800/60 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-slate-700/40">
+              <table className="w-full text-xs sm:text-sm">
+                <tbody className="divide-y divide-slate-700/30">
+                  {[
+                    { label: isKu ? 'ئیمەیڵ' : 'Email', value: detailsCmp.email },
+                    { label: isKu ? 'ناوی بازرگانی' : 'Business Name', value: detailsCmp.businessName || '—' },
+                    { label: isKu ? 'پلاتفۆرم' : 'Platform', value: detailsCmp.platform.toUpperCase() },
+                    { label: isKu ? 'ئامانجی سپۆنسەر' : 'Objective', value: detailsCmp.objective },
+                    ...(detailsCmp.messageChannel
+                      ? [{ label: isKu ? 'کەناڵی نامە' : 'Message Channel', value: detailsCmp.messageChannel }]
+                      : []),
+                    { label: isKu ? 'شارەکان' : 'Target Cities', value: detailsCmp.targetCities.join('، ') || '—' },
+                    { label: isKu ? 'تەمەن' : 'Age Range', value: detailsCmp.ageRange || '—' },
+                    { label: isKu ? 'ڕەگەز' : 'Gender', value: detailsCmp.gender || '—' },
+                    { label: isKu ? 'ماوە' : 'Duration', value: `${detailsCmp.durationDays} ${isKu ? 'ڕۆژ' : 'days'}` },
+                    { label: isKu ? 'بودجەی ڕیکلام' : 'Budget', value: `$${detailsCmp.budgetUSD.toFixed(2)}` },
+                    { label: isKu ? 'کرێی خزمەتگوزاری' : 'Service Fee', value: `$${detailsCmp.feeUSD.toFixed(2)}` },
+                    { label: isKu ? 'کۆی گشتی' : 'Total', value: `$${detailsCmp.totalUSD.toFixed(2)}` },
+                    { label: isKu ? 'کۆدی سپارک / پارتنەر' : 'Spark / Partnership Code', value: detailsCmp.sparkCode || '—', copy: detailsCmp.sparkCode },
+                    { label: isKu ? 'لینکی پۆست' : 'Post URL', value: detailsCmp.postUrl, link: detailsCmp.postUrl, copy: detailsCmp.postUrl },
+                    { label: isKu ? 'تێبینیی کڕیار' : 'Client Notes', value: detailsCmp.notes || '—' },
+                    { label: isKu ? 'دۆخ' : 'Status', value: detailsCmp.status.toUpperCase() },
+                    {
+                      label: isKu ? 'کاتی ناردن' : 'Submitted At',
+                      value: detailsCmp.createdAt ? new Date(detailsCmp.createdAt).toLocaleString() : '—',
+                    },
+                  ].map((row, idx) => (
+                    <tr key={idx} className={idx % 2 === 0 ? 'bg-slate-800/20' : ''}>
+                      <td className="px-3.5 py-2.5 font-bold text-slate-400 w-40 sm:w-48 align-top">{row.label}</td>
+                      <td className="px-3.5 py-2.5 font-semibold break-all">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          {row.link ? (
+                            <a href={row.link} target="_blank" rel="noreferrer" className="text-sky-400 underline flex items-center gap-1">
+                              <span>{row.value}</span>
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                            </a>
+                          ) : (
+                            <span>{row.value}</span>
+                          )}
+                          {row.copy && (
+                            <button
+                              onClick={() => {
+                                navigator.clipboard?.writeText(row.copy!);
+                                setMsg(isKu ? 'کۆپی کرا.' : 'Copied.');
+                              }}
+                              className="px-2 py-1 rounded-lg bg-slate-700/40 hover:bg-slate-700/70 text-[11px] flex items-center gap-1 cursor-pointer"
+                            >
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {previewImg && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setPreviewImg(null)}>
           <div className="relative max-w-lg w-full bg-slate-900 rounded-2xl p-3" onClick={(e) => e.stopPropagation()}>

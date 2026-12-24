@@ -41,6 +41,7 @@ import {
   Sliders,
   Megaphone,
   MessageSquare,
+  Bell,
 } from 'lucide-react';
 import EmployeeManagement from '@/components/admin/EmployeeManagement';
 import HeroBannerManagement from '@/components/admin/HeroBannerManagement';
@@ -49,7 +50,7 @@ import GlobalUsageLimitsManagement from '@/components/admin/GlobalUsageLimitsMan
 import SponsorManagement from '@/components/admin/SponsorManagement';
 import FeedbackManagement from '@/components/admin/FeedbackManagement';
 import { getClientFirestore } from '@/lib/firebase';
-import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, query, orderBy, limit, where } from 'firebase/firestore';
 
 interface Stats {
   totalInstalls: number;
@@ -326,6 +327,107 @@ export default function AdminDashboardPage() {
   // ─── Drawer & License Sub-tab Navigation ──────────────────────────────────
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [licenseSubTab, setLicenseSubTab] = useState<'generate' | 'list' | 'subscriptions' | 'customers'>('generate');
+
+  // ─── Live Admin Notifications (Bell) ──────────────────────────────────────
+  interface AdminNotificationItem {
+    id: string;
+    kind: 'campaign' | 'topup' | 'payment' | 'feedback';
+    title: string;
+    subtitle: string;
+    createdAt: string;
+    targetTab: 'sponsor' | 'management' | 'feedbacks';
+  }
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [pendingNotifs, setPendingNotifs] = useState<AdminNotificationItem[]>([]);
+
+  useEffect(() => {
+    const db = getClientFirestore();
+    if (!db) return;
+
+    let cmpItems: AdminNotificationItem[] = [];
+    let topItems: AdminNotificationItem[] = [];
+    let payItems: AdminNotificationItem[] = [];
+    let fbItems: AdminNotificationItem[] = [];
+
+    const mergeAndSet = () => {
+      const all = [...cmpItems, ...topItems, ...payItems, ...fbItems].sort((a, b) =>
+        (b.createdAt || '').localeCompare(a.createdAt || '')
+      );
+      setPendingNotifs(all);
+    };
+
+    const u1 = onSnapshot(query(collection(db, 'sponsor_campaigns'), where('status', '==', 'pending')), (snap) => {
+      cmpItems = snap.docs.map((d) => {
+        const data = d.data() as { email?: string; platform?: string; totalUSD?: number; createdAt?: string };
+        return {
+          id: `cmp_${d.id}`,
+          kind: 'campaign',
+          title: language === 'ku' ? `داواکاری سپۆنسەری نوێ (${(data.platform || '').toUpperCase()})` : `New Sponsor Campaign (${data.platform || ''})`,
+          subtitle: `${data.email || ''} • $${Number(data.totalUSD || 0).toFixed(2)}`,
+          createdAt: data.createdAt || '',
+          targetTab: 'sponsor',
+        };
+      });
+      mergeAndSet();
+    });
+
+    const u2 = onSnapshot(query(collection(db, 'sponsor_topups'), where('status', '==', 'pending')), (snap) => {
+      topItems = snap.docs.map((d) => {
+        const data = d.data() as { email?: string; method?: string; amountUSD?: number; createdAt?: string };
+        return {
+          id: `top_${d.id}`,
+          kind: 'topup',
+          title: language === 'ku' ? `داواکاری باڵانسی نوێ (${(data.method || '').toUpperCase()})` : `New Top-Up (${data.method || ''})`,
+          subtitle: `${data.email || ''} • $${Number(data.amountUSD || 0).toFixed(2)}`,
+          createdAt: data.createdAt || '',
+          targetTab: 'sponsor',
+        };
+      });
+      mergeAndSet();
+    });
+
+    const u3 = onSnapshot(query(collection(db, 'payment_requests'), where('status', '==', 'pending')), (snap) => {
+      payItems = snap.docs.map((d) => {
+        const data = d.data() as { email?: string; plan?: string; createdAt?: string };
+        return {
+          id: `pay_${d.id}`,
+          kind: 'payment',
+          title: language === 'ku' ? 'داواکاری کڕینی پلانی نوێ' : 'New Plan Payment Request',
+          subtitle: `${data.email || ''} ${data.plan ? `• ${data.plan}` : ''}`.trim(),
+          createdAt: data.createdAt || '',
+          targetTab: 'management',
+        };
+      });
+      mergeAndSet();
+    });
+
+    const u4 = onSnapshot(query(collection(db, 'user_feedbacks'), limit(30)), (snap) => {
+      fbItems = snap.docs
+        .filter((d) => {
+          const st = (d.data() as { status?: string }).status;
+          return !st || st === 'new';
+        })
+        .map((d) => {
+          const data = d.data() as { userEmail?: string; message?: string; createdAt?: string };
+          return {
+            id: `fb_${d.id}`,
+            kind: 'feedback',
+            title: language === 'ku' ? 'فیدباک و پێشنیاری نوێ' : 'New User Feedback',
+            subtitle: `${data.userEmail || 'User'}: ${(data.message || '').slice(0, 40)}`,
+            createdAt: data.createdAt || '',
+            targetTab: 'feedbacks',
+          };
+        });
+      mergeAndSet();
+    });
+
+    return () => {
+      u1();
+      u2();
+      u3();
+      u4();
+    };
+  }, [language]);
 
   // Close drawer on ESC key
   useEffect(() => {
@@ -910,8 +1012,88 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* End Section: Language Switcher, Dark Mode, Profile */}
+          {/* End Section: Notification Bell, Language Switcher, Dark Mode, Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Live Notification Bell */}
+            <div className="relative">
+              <button
+                onClick={() => setIsNotifOpen((v) => !v)}
+                className={`relative p-1.5 sm:p-2 rounded-full border transition cursor-pointer ${
+                  isDarkMode
+                    ? 'bg-[#141C2E] border-slate-800 text-slate-200 hover:border-[#D4AF37]/50'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                }`}
+                title={isKu ? 'ئاگادارکردنەوەکان' : 'Notifications'}
+              >
+                <Bell className="w-4 h-4 text-[#D4AF37]" />
+                {pendingNotifs.length > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center shadow">
+                    {pendingNotifs.length > 99 ? '99+' : pendingNotifs.length}
+                  </span>
+                )}
+              </button>
+
+              {isNotifOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setIsNotifOpen(false)} />
+                  <div
+                    className={`absolute top-11 ${isKu ? 'left-0' : 'right-0'} z-50 w-80 sm:w-96 max-h-[70vh] overflow-y-auto rounded-2xl border shadow-2xl p-3 space-y-2 ${
+                      isDarkMode ? 'bg-[#10182B] border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between px-1 pb-2 border-b border-slate-700/30">
+                      <span className="text-xs font-black text-[#D4AF37]">
+                        {isKu ? `ئاگادارکردنەوە نوێیەکان (${pendingNotifs.length})` : `Notifications (${pendingNotifs.length})`}
+                      </span>
+                      <button
+                        onClick={() => setIsNotifOpen(false)}
+                        className="text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {pendingNotifs.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-slate-400">
+                        {isKu ? 'هیچ گۆڕانکاری یان داواکارییەکی نوێ نییە.' : 'No pending notifications.'}
+                      </div>
+                    ) : (
+                      pendingNotifs.map((n) => (
+                        <button
+                          key={n.id}
+                          onClick={() => {
+                            setActiveTab(n.targetTab);
+                            setIsNotifOpen(false);
+                          }}
+                          className={`w-full text-start p-2.5 rounded-xl border transition cursor-pointer flex items-start gap-2.5 ${
+                            isDarkMode
+                              ? 'bg-[#141C2E]/80 border-slate-800 hover:border-[#D4AF37]/40'
+                              : 'bg-slate-50 border-slate-200 hover:border-[#D4AF37]/50'
+                          }`}
+                        >
+                          <span
+                            className={`mt-1 w-2 h-2 rounded-full shrink-0 ${
+                              n.kind === 'campaign'
+                                ? 'bg-amber-400'
+                                : n.kind === 'topup'
+                                ? 'bg-emerald-400'
+                                : n.kind === 'feedback'
+                                ? 'bg-sky-400'
+                                : 'bg-purple-400'
+                            }`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold truncate">{n.title}</div>
+                            <div className="text-[11px] text-slate-400 truncate mt-0.5">{n.subtitle}</div>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
             {/* Language Switcher */}
             <button
               onClick={handleLanguageToggle}
