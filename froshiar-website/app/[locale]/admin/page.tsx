@@ -821,26 +821,34 @@ export default function AdminDashboardPage() {
   };
 
   // Filtered users
-  const filteredUsers = users.filter((u) => {
+  const filteredUsers = (() => {
     const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      !q ||
-      u.email?.toLowerCase().includes(q) ||
-      u.display_name?.toLowerCase().includes(q) ||
-      u.business_name?.toLowerCase().includes(q) ||
-      u.phone?.toLowerCase().includes(q) ||
-      u.device_id?.toLowerCase().includes(q);
+    const seen = new Set<string>();
+    return users
+      .filter((u) => {
+        const key = (u.email || u.id).toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        const matchesSearch =
+          !q ||
+          u.email?.toLowerCase().includes(q) ||
+          u.display_name?.toLowerCase().includes(q) ||
+          u.business_name?.toLowerCase().includes(q) ||
+          u.phone?.toLowerCase().includes(q) ||
+          u.device_id?.toLowerCase().includes(q);
 
-    const matchesPlatform =
-      platformFilter === 'all' || u.platform?.toLowerCase() === platformFilter;
+        const matchesPlatform =
+          platformFilter === 'all' || u.platform?.toLowerCase() === platformFilter;
 
-    const matchesDate =
-      dateFilter === 'all' ||
-      isDateMatch(u.last_login_at, dateFilter) ||
-      isDateMatch(u.created_at, dateFilter);
+        const matchesDate =
+          dateFilter === 'all' ||
+          isDateMatch(u.created_at, dateFilter) ||
+          isDateMatch(u.last_login_at, dateFilter);
 
-    return matchesSearch && matchesPlatform && matchesDate;
-  });
+        return matchesSearch && matchesPlatform && matchesDate;
+      })
+      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+  })();
 
   // Filtered installs
   const filteredInstalls = installs.filter((i) => {
@@ -1908,111 +1916,91 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-        {/* ── Main Layout: Sidebar & Content Panel ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-          {/* Navigation Sidebar (Mobile tabs & Desktop sidebar) */}
-          <div className="lg:col-span-4 space-y-2 sm:space-y-3">
-            {[
-              {
-                id: 'uniqueDownloads',
-                label: isKu ? 'ئەوانەی ئەپەکەیان دابەزاندووە' : 'Unique App Downloads',
-                sub: isKu ? 'بێ دووبارەبوونەوە • لە تازەوە بۆ کۆن' : 'No duplicates • Newest first',
-                icon: Smartphone,
-                count: uniqueDownloads.length,
-              },
-              {
-                id: 'users',
-                label: t.usersTab,
-                sub: t.usersTabSub,
-                icon: Users,
-                count: users.length,
-              },
-              {
-                id: 'installs',
-                label: t.installsTab,
-                sub: t.installsTabSub,
-                icon: Smartphone,
-                count: installs.length,
-              },
-              {
-                id: 'feed',
-                label: t.feedTab,
-                sub: t.feedTabSub,
-                icon: Activity,
-                count: stats?.recentEvents?.length ?? 0,
-              },
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              const Arrow = isKu ? ArrowLeft : ArrowRight;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`w-full text-start p-3 sm:p-4 rounded-xl sm:rounded-3xl border transition-all duration-200 flex items-center justify-between gap-3 cursor-pointer ${
-                    isActive
-                      ? isDarkMode
-                        ? 'bg-[#1C2438] border-[#D4AF37]/50 shadow-md'
-                        : 'bg-[#FDF9ED] border-[#D4AF37]/60 shadow-sm'
-                      : isDarkMode
-                      ? 'bg-[#141C2E] border-slate-800 hover:border-slate-700'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <div
-                      className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 ${
-                        isActive
-                          ? 'bg-[#D4AF37] text-slate-950 font-bold'
-                          : isDarkMode
-                          ? 'bg-[#0E1524] text-slate-400'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                    </div>
-
-                    <div className="text-start min-w-0">
-                      <div className="text-xs sm:text-sm font-extrabold text-inherit flex items-center gap-1.5">
-                        <span className="truncate">{tab.label}</span>
-                        <span className="text-[10px] sm:text-[11px] px-1.5 py-0.2 rounded-full bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono shrink-0">
-                          {tab.count}
-                        </span>
-                      </div>
-                      <div className="text-[10px] sm:text-xs text-slate-400 mt-0.5 line-clamp-1">
-                        {tab.sub}
-                      </div>
-                    </div>
-                  </div>
-
-                  <Arrow
-                    className={`w-4 h-4 shrink-0 transition-transform ${
-                      isActive ? 'text-[#D4AF37]' : 'text-slate-400'
-                    }`}
-                  />
-                </button>
-              );
-            })}
-
-            {/* Quick Export Action */}
-            <div
-              className={`p-2.5 sm:p-4 rounded-xl sm:rounded-3xl border ${
-                isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-              }`}
-            >
+        {/* ── 4 Big Square Navigation Cards ── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            {
+              id: 'uniqueDownloads',
+              label: isKu ? 'ئەوانەی ئەپەکەیان دابەزاندووە' : 'Unique App Downloads',
+              sub: isKu ? 'بێ دووبارەبوونەوە • لە تازەوە بۆ کۆن' : 'No duplicates • Newest first',
+              icon: Smartphone,
+              count: uniqueDownloads.length,
+            },
+            {
+              id: 'users',
+              label: t.usersTab,
+              sub: isKu ? 'هەموو تۆمارکراوەکان (بێ دووبارەی لۆگین)' : t.usersTabSub,
+              icon: Users,
+              count: filteredUsers.length,
+            },
+            {
+              id: 'installs',
+              label: t.installsTab,
+              sub: t.installsTabSub,
+              icon: Smartphone,
+              count: installs.length,
+            },
+            {
+              id: 'feed',
+              label: t.feedTab,
+              sub: t.feedTabSub,
+              icon: Activity,
+              count: stats?.recentEvents?.length ?? 0,
+            },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
               <button
-                onClick={exportUsersCSV}
-                className="w-full py-2 sm:py-3 rounded-xl sm:rounded-2xl bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 text-[#D4AF37] border border-[#D4AF37]/30 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border min-h-[118px] flex flex-col justify-between text-start cursor-pointer transition-all duration-150 ${
+                  isActive
+                    ? 'bg-gradient-to-br from-[#D4AF37] to-[#F59E0B] text-slate-950 border-amber-300 shadow-lg shadow-amber-500/20 scale-[1.01]'
+                    : isDarkMode
+                    ? 'bg-[#141C2E] border-slate-800 text-slate-100 hover:border-[#D4AF37]/40'
+                    : 'bg-white border-slate-200 text-slate-800 hover:border-[#D4AF37]/50'
+                }`}
               >
-                <FileSpreadsheet className="w-4 h-4" />
-                <span>{t.exportCsv}</span>
+                <div className="w-full flex items-center justify-between gap-2">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      isActive
+                        ? 'bg-slate-950/15 text-slate-950'
+                        : isDarkMode
+                        ? 'bg-[#0E1524] text-[#D4AF37]'
+                        : 'bg-amber-500/15 text-amber-600'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-xl text-xs sm:text-sm font-black tabular-nums ${
+                      isActive
+                        ? 'bg-slate-950 text-[#D4AF37]'
+                        : isDarkMode
+                        ? 'bg-[#0E1524] text-[#D4AF37] border border-slate-800'
+                        : 'bg-slate-100 text-slate-800 border border-slate-200'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </div>
+                <div className="mt-3">
+                  <div className="text-xs sm:text-sm font-black leading-snug">{tab.label}</div>
+                  <div className={`text-[10px] sm:text-[11px] mt-0.5 line-clamp-1 ${isActive ? 'text-slate-900/80 font-semibold' : 'text-slate-400'}`}>
+                    {tab.sub}
+                  </div>
+                </div>
               </button>
-            </div>
-          </div>
+            );
+          })}
+        </div>
 
-          {/* Main Content Card (8 cols on lg) */}
+        {/* ── Full-Width Main Content Panel ── */}
+        <div className="space-y-4 sm:space-y-6">
           <div
-            className={`lg:col-span-8 p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border shadow-sm transition space-y-4 sm:space-y-6 overflow-hidden ${
+            className={`p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border shadow-sm transition space-y-4 sm:space-y-5 overflow-hidden ${
               isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
             }`}
           >
@@ -2038,7 +2026,15 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              {/* Platform Selector Filter */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={exportUsersCSV}
+                  className="px-3 py-2 rounded-xl bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 text-[#D4AF37] border border-[#D4AF37]/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>{t.exportCsv}</span>
+                </button>
+            {/* Platform Selector Filter */}
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <select
                   value={platformFilter}
@@ -2053,6 +2049,7 @@ export default function AdminDashboardPage() {
                   <option value="ios">Apple (iOS)</option>
                   <option value="android">Android</option>
                 </select>
+              </div>
               </div>
             </div>
 
