@@ -315,7 +315,7 @@ export default function AdminDashboardPage() {
   const [authError, setAuthError] = useState(false);
 
   // ─── Dashboard Navigation & Filters ───────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<'users' | 'installs' | 'feed' | 'management' | 'heroBanner' | 'websiteAnalytics' | 'usageLimits' | 'sponsor' | 'feedbacks'>('users');
+  const [activeTab, setActiveTab] = useState<'uniqueDownloads' | 'users' | 'installs' | 'feed' | 'management' | 'heroBanner' | 'websiteAnalytics' | 'usageLimits' | 'sponsor' | 'feedbacks'>('uniqueDownloads');
   const [licensesCount, setLicensesCount] = useState<number>(0);
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'yesterday' | '7days' | '30days' | 'month' | 'year' | 'custom'>('all');
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -862,6 +862,73 @@ export default function AdminDashboardPage() {
     return matchesSearch && matchesPlatform && matchesDate;
   });
 
+  // Deduplicated app downloads (unique devices/users, newest -> oldest)
+  const uniqueDownloads = (() => {
+    const userByDevice = new Map<string, UserRecord>();
+    for (const u of users) {
+      if (u.device_id && !userByDevice.has(u.device_id)) {
+        userByDevice.set(u.device_id, u);
+      }
+    }
+    const seenKeys = new Set<string>();
+    const combined: Array<{
+      key: string;
+      email: string;
+      name: string;
+      platform: string;
+      device: string;
+      deviceId: string;
+      installedAt: string;
+    }> = [];
+
+    for (const inst of installs) {
+      const matchedUser = inst.device_id ? userByDevice.get(inst.device_id) : undefined;
+      const dedupKey = (matchedUser?.email || inst.device_id || inst.id).toLowerCase();
+      if (seenKeys.has(dedupKey)) continue;
+      seenKeys.add(dedupKey);
+      combined.push({
+        key: inst.id,
+        email: matchedUser?.email || '',
+        name: matchedUser?.business_name || matchedUser?.display_name || '',
+        platform: inst.platform || matchedUser?.platform || 'app',
+        device: [inst.brand, inst.model_name].filter(Boolean).join(' ') || 'Device',
+        deviceId: inst.device_id || inst.id,
+        installedAt: inst.first_installed_at || inst.last_seen_at || '',
+      });
+    }
+
+    for (const u of users) {
+      const dedupKey = (u.email || u.device_id || u.id).toLowerCase();
+      if (seenKeys.has(dedupKey)) continue;
+      seenKeys.add(dedupKey);
+      combined.push({
+        key: u.id,
+        email: u.email || '',
+        name: u.business_name || u.display_name || '',
+        platform: u.platform || 'app',
+        device: u.device_id || 'Account',
+        deviceId: u.device_id || u.id,
+        installedAt: u.created_at || u.last_login_at || '',
+      });
+    }
+
+    const q = searchQuery.toLowerCase();
+    return combined
+      .filter((item) => {
+        const matchesSearch =
+          !q ||
+          item.email.toLowerCase().includes(q) ||
+          item.name.toLowerCase().includes(q) ||
+          item.device.toLowerCase().includes(q) ||
+          item.deviceId.toLowerCase().includes(q);
+        const matchesPlatform =
+          platformFilter === 'all' || item.platform.toLowerCase() === platformFilter;
+        const matchesDate = dateFilter === 'all' || isDateMatch(item.installedAt, dateFilter);
+        return matchesSearch && matchesPlatform && matchesDate;
+      })
+      .sort((a, b) => new Date(b.installedAt || 0).getTime() - new Date(a.installedAt || 0).getTime());
+  })();
+
   // Filtered events
   const filteredEvents = (stats?.recentEvents ?? []).filter((evt) => {
     const q = searchQuery.toLowerCase();
@@ -1327,7 +1394,7 @@ export default function AdminDashboardPage() {
           {/* Button 1: Dashboard (داشبۆرد) */}
           <button
             onClick={() => {
-              setActiveTab('users');
+              setActiveTab('uniqueDownloads');
               setIsDrawerOpen(false);
             }}
             className={`w-full p-2.5 sm:p-3 rounded-xl border text-start transition-all flex items-center justify-between gap-2.5 cursor-pointer shrink-0 ${
@@ -1782,121 +1849,77 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* ── System Summary Card ("پوختەی سیستەم") ── */}
-        <div
-          className={`p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border transition shadow-sm space-y-4 sm:space-y-6 ${
-            isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
-          }`}
-        >
-          {/* Card Header */}
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base sm:text-lg font-extrabold text-inherit">{t.systemSummary}</h3>
-              <div className="flex items-center gap-1.5 sm:gap-2 mt-0.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[11px] sm:text-xs text-slate-400">{t.systemRealtime}</span>
+          {/* Compact System Summary Strip (4 mini KPI cards) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+            <div
+              className={`px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 ${
+                isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+              }`}
+            >
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
+                <Activity className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] text-slate-400 truncate">{t.systemStatus}</div>
+                <div className="text-xs sm:text-sm font-black text-emerald-500 truncate">{t.operational}</div>
               </div>
             </div>
 
             <div
-              className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl shrink-0 ${
-                isDarkMode ? 'bg-[#0E1524] text-sky-400' : 'bg-sky-50 text-sky-600'
+              className={`px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 ${
+                isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
               }`}
             >
-              <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className="w-8 h-8 rounded-xl bg-amber-500/15 flex items-center justify-center text-amber-500 shrink-0">
+                <Database className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] text-slate-400 truncate">{t.totalInstallsTitle}</div>
+                <div className="text-sm sm:text-base font-black">{stats?.totalInstalls ?? 0}</div>
+              </div>
+            </div>
+
+            <div
+              className={`px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 ${
+                isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+              }`}
+            >
+              <div className="w-8 h-8 rounded-xl bg-blue-500/15 flex items-center justify-center text-blue-500 shrink-0">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] text-slate-400 truncate">{t.todayActiveTitle}</div>
+                <div className="text-sm sm:text-base font-black">{stats?.activeUsersToday ?? 0}</div>
+              </div>
+            </div>
+
+            <div
+              className={`px-3 py-2.5 rounded-2xl border flex items-center gap-2.5 ${
+                isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
+              }`}
+            >
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-500 shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] text-slate-400 truncate">{t.registeredUsersTitle}</div>
+                <div className="text-sm sm:text-base font-black">{stats?.totalUsers ?? 0}</div>
+              </div>
             </div>
           </div>
-
-          {/* 4 Inner Metric Blocks (Responsive Grid) */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-            {/* Block 1: System Status */}
-            <div
-              className={`p-3 sm:p-5 rounded-xl sm:rounded-2xl border text-center transition flex flex-col items-center justify-center ${
-                isDarkMode
-                  ? 'bg-[#0E1524] border-slate-800/80'
-                  : 'bg-[#F8FAFC] border-slate-200/80'
-              }`}
-            >
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-500 mb-1 sm:mb-2">
-                <Activity className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <span className="text-[10px] sm:text-xs text-slate-400 font-medium line-clamp-1">{t.systemStatus}</span>
-              <span className="text-xs sm:text-lg font-extrabold text-emerald-500 mt-0.5 truncate">{t.operational}</span>
-            </div>
-
-            {/* Block 2: Total Records / Installs */}
-            <div
-              className={`p-3 sm:p-5 rounded-xl sm:rounded-2xl border text-center transition flex flex-col items-center justify-center ${
-                isDarkMode
-                  ? 'bg-[#0E1524] border-slate-800/80'
-                  : 'bg-[#F8FAFC] border-slate-200/80'
-              }`}
-            >
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-500 mb-1 sm:mb-2">
-                <Database className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <span className="text-[10px] sm:text-xs text-slate-400 font-medium line-clamp-1">{t.totalInstallsTitle}</span>
-              <span className="text-lg sm:text-2xl font-black mt-0.5 text-inherit">
-                {stats?.totalInstalls ?? 0}
-              </span>
-            </div>
-
-            {/* Block 3: Logins / Today's Active */}
-            <div
-              className={`p-3 sm:p-5 rounded-xl sm:rounded-2xl border text-center transition flex flex-col items-center justify-center ${
-                isDarkMode
-                  ? 'bg-[#0E1524] border-slate-800/80'
-                  : 'bg-[#F8FAFC] border-slate-200/80'
-              }`}
-            >
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-blue-500/15 flex items-center justify-center text-blue-500 mb-1 sm:mb-2">
-                <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <span className="text-[10px] sm:text-xs text-slate-400 font-medium line-clamp-1">{t.todayActiveTitle}</span>
-              <span className="text-lg sm:text-2xl font-black mt-0.5 text-inherit">
-                {stats?.activeUsersToday ?? 0}
-              </span>
-            </div>
-
-            {/* Block 4: Registered Accounts */}
-            <div
-              className={`p-3 sm:p-5 rounded-xl sm:rounded-2xl border text-center transition flex flex-col items-center justify-center ${
-                isDarkMode
-                  ? 'bg-[#0E1524] border-slate-800/80'
-                  : 'bg-[#F8FAFC] border-slate-200/80'
-              }`}
-            >
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-500 mb-1 sm:mb-2">
-                <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <span className="text-[10px] sm:text-xs text-slate-400 font-medium line-clamp-1">{t.registeredUsersTitle}</span>
-              <span className="text-lg sm:text-2xl font-black mt-0.5 text-inherit">
-                {stats?.totalUsers ?? 0}
-              </span>
-            </div>
-          </div>
-
-          {/* Footer inside summary card */}
-          <div className="pt-3 sm:pt-4 border-t border-slate-200/60 dark:border-slate-800/60 flex flex-wrap items-center justify-between text-[10px] sm:text-xs text-slate-400 gap-2">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-500" />
-              <span>{t.autoRefreshEnabled}</span>
-            </div>
-
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>
-                {t.lastUpdated} {lastUpdatedTime || t.now}
-              </span>
-            </div>
-          </div>
-        </div>
 
         {/* ── Main Layout: Sidebar & Content Panel ── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* Navigation Sidebar (Mobile tabs & Desktop sidebar) */}
           <div className="lg:col-span-4 space-y-2 sm:space-y-3">
             {[
+              {
+                id: 'uniqueDownloads',
+                label: isKu ? 'ئەوانەی ئەپەکەیان دابەزاندووە' : 'Unique App Downloads',
+                sub: isKu ? 'بێ دووبارەبوونەوە • لە تازەوە بۆ کۆن' : 'No duplicates • Newest first',
+                icon: Smartphone,
+                count: uniqueDownloads.length,
+              },
               {
                 id: 'users',
                 label: t.usersTab,
@@ -1997,12 +2020,14 @@ export default function AdminDashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-3.5 sm:pb-5">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-[#D4AF37]/20 to-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37] border border-[#D4AF37]/30 shrink-0">
+                  {activeTab === 'uniqueDownloads' && <Smartphone className="w-5 h-5" />}
                   {activeTab === 'users' && <Users className="w-5 h-5" />}
                   {activeTab === 'installs' && <Smartphone className="w-5 h-5" />}
                   {activeTab === 'feed' && <Activity className="w-5 h-5" />}
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-sm sm:text-base font-extrabold text-inherit truncate">
+                    {activeTab === 'uniqueDownloads' && (isKu ? 'دابەزێنەرە نوێیەکان (بێ دووبارە)' : 'Unique App Downloads')}
                     {activeTab === 'users' && t.usersTableTitle}
                     {activeTab === 'installs' && t.installsTableTitle}
                     {activeTab === 'feed' && t.feedTableTitle}
@@ -2052,6 +2077,54 @@ export default function AdminDashboardPage() {
                   }`}
                 />
               </div>
+
+            {/* ─── TAB 0: UNIQUE APP DOWNLOADS (DEDUPLICATED, NEWEST FIRST) ── */}
+            {activeTab === 'uniqueDownloads' && (
+              <div className="overflow-x-auto rounded-2xl border border-slate-700/30">
+                {uniqueDownloads.length === 0 ? (
+                  <div className="py-16 text-center text-slate-400 text-xs">
+                    {t.noInstallsFound}
+                  </div>
+                ) : (
+                  <table className="w-full text-xs">
+                    <thead className={isDarkMode ? 'bg-slate-900/70 text-slate-400' : 'bg-slate-100 text-slate-600'}>
+                      <tr className="text-start">
+                        <th className="px-3 py-2.5 font-bold">#</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'بەکارهێنەر / ئیمەیڵ' : 'User / Email'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'پلاتفۆرم / ئامێر' : 'Platform / Device'}</th>
+                        <th className="px-3 py-2.5 font-bold">{isKu ? 'کاتی دابەزاندن' : 'Installed At'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-700/30">
+                      {uniqueDownloads.map((item, idx) => (
+                        <tr key={item.key} className={idx % 2 === 0 ? 'bg-slate-800/15' : ''}>
+                          <td className="px-3 py-2.5 font-mono text-slate-400">{idx + 1}</td>
+                          <td className="px-3 py-2.5">
+                            <div className="font-bold">{item.name || item.email || (isKu ? 'میوان (بێ هەژمار)' : 'Guest Device')}</div>
+                            {item.email && <div className="text-[11px] text-slate-400">{item.email}</div>}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                item.platform.toLowerCase() === 'ios'
+                                  ? 'bg-sky-500/15 text-sky-400'
+                                  : 'bg-emerald-500/15 text-emerald-400'
+                              }`}
+                            >
+                              {item.platform.toUpperCase()}
+                            </span>
+                            <span className="text-[11px] text-slate-400 ms-2">{item.device}</span>
+                          </td>
+                          <td className="px-3 py-2.5 text-[11px] text-slate-400 whitespace-nowrap">
+                            {item.installedAt ? new Date(item.installedAt).toLocaleString() : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            )}
 
             {/* ─── TAB 1: USERS LIST ──────────────────────────────────────── */}
             {activeTab === 'users' && (
