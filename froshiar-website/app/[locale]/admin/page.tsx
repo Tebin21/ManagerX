@@ -315,7 +315,7 @@ export default function AdminDashboardPage() {
   const [authError, setAuthError] = useState(false);
 
   // ─── Dashboard Navigation & Filters ───────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<'uniqueDownloads' | 'users' | 'installs' | 'feed' | 'management' | 'heroBanner' | 'websiteAnalytics' | 'usageLimits' | 'sponsor' | 'feedbacks'>('uniqueDownloads');
+  const [activeTab, setActiveTab] = useState<'uniqueDownloads' | 'users' | 'installs' | 'feed' | 'management' | 'heroBanner' | 'websiteAnalytics' | 'usageLimits' | 'sponsor' | 'feedbacks'>('users');
   const [licensesCount, setLicensesCount] = useState<number>(0);
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'yesterday' | '7days' | '30days' | 'month' | 'year' | 'custom'>('all');
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -1402,7 +1402,7 @@ export default function AdminDashboardPage() {
           {/* Button 1: Dashboard (داشبۆرد) */}
           <button
             onClick={() => {
-              setActiveTab('uniqueDownloads');
+              setActiveTab('users');
               setIsDrawerOpen(false);
             }}
             className={`w-full p-2.5 sm:p-3 rounded-xl border text-start transition-all flex items-center justify-between gap-2.5 cursor-pointer shrink-0 ${
@@ -1855,26 +1855,26 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Separate View/Tab Filter Pills Card */}
+          {/* Separate View/Tab Filter Equal-Sized Grid Card */}
           <div
             dir={isKu ? 'rtl' : 'ltr'}
-            className={`xl:col-span-5 p-2.5 sm:p-3 rounded-2xl border shadow-sm transition-colors ${
+            className={`xl:col-span-5 p-2 sm:p-2.5 rounded-2xl border shadow-sm transition-colors ${
               isDarkMode ? 'bg-[#141C2E] border-slate-800' : 'bg-white border-slate-200'
             }`}
           >
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {[
-                {
-                  id: 'uniqueDownloads',
-                  label: isKu ? 'دابەزێنەرە نوێیەکان' : 'Unique Downloads',
-                  icon: Smartphone,
-                  count: uniqueDownloads.length,
-                },
                 {
                   id: 'users',
                   label: isKu ? 'تۆمارکراوەکان' : 'Registered',
                   icon: Users,
                   count: filteredUsers.length,
+                },
+                {
+                  id: 'uniqueDownloads',
+                  label: isKu ? 'دابەزێنەران' : 'Downloads',
+                  icon: Smartphone,
+                  count: uniqueDownloads.length,
                 },
                 {
                   id: 'installs',
@@ -1895,23 +1895,25 @@ export default function AdminDashboardPage() {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id as any)}
-                    className={`px-3 py-1.5 sm:py-2 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-all ${
+                    className={`w-full px-2 py-2 rounded-xl border text-[11px] font-extrabold flex flex-col items-start justify-between gap-1.5 cursor-pointer transition-all ${
                       isActive
-                        ? 'bg-gradient-to-r from-[#D4AF37] to-[#F59E0B] text-slate-950 border-amber-300 shadow-sm'
+                        ? 'bg-gradient-to-br from-[#D4AF37] to-[#F59E0B] text-slate-950 border-amber-300 shadow-sm'
                         : isDarkMode
                         ? 'bg-[#0E1524] border-slate-800 text-slate-200 hover:border-[#D4AF37]/40'
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-[#D4AF37]/50'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{tab.label}</span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded-md text-[11px] font-black tabular-nums ${
-                        isActive ? 'bg-slate-950 text-[#D4AF37]' : 'bg-[#D4AF37]/15 text-[#D4AF37]'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
+                    <div className="w-full flex items-center justify-between gap-1">
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ${
+                          isActive ? 'bg-slate-950 text-[#D4AF37]' : 'bg-[#D4AF37]/15 text-[#D4AF37]'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </div>
+                    <span className="truncate w-full text-start">{tab.label}</span>
                   </button>
                 );
               })}
@@ -2076,7 +2078,7 @@ export default function AdminDashboardPage() {
                     <tbody className="divide-y divide-slate-700/30">
                       {uniqueDownloads.map((item, idx) => (
                         <tr key={item.key} className={idx % 2 === 0 ? 'bg-slate-800/15' : ''}>
-                          <td className="px-3 py-2.5 font-mono text-slate-400">{idx + 1}</td>
+                          <td dir="ltr" className="px-3 py-2.5 font-mono font-black text-[#D4AF37]">{uniqueDownloads.length - idx}-</td>
                           <td className="px-3 py-2.5">
                             <div className="font-bold">{item.name || item.email || (isKu ? 'میوان (بێ هەژمار)' : 'Guest Device')}</div>
                             {item.email && <div className="text-[11px] text-slate-400">{item.email}</div>}
@@ -2112,7 +2114,7 @@ export default function AdminDashboardPage() {
                     {t.noUsersFound}
                   </div>
                 ) : (
-                  filteredUsers.map((u) => (
+                  filteredUsers.map((u, idx) => (
                     <div
                       key={u.id}
                       className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
@@ -2123,6 +2125,12 @@ export default function AdminDashboardPage() {
                     >
                       {/* User Info */}
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <span
+                          dir="ltr"
+                          className="px-2 py-1 rounded-lg bg-[#D4AF37]/15 text-[#D4AF37] font-mono text-xs font-black shrink-0"
+                        >
+                          {filteredUsers.length - idx}-
+                        </span>
                         {/* Avatar / Profile Picture */}
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-[#D4AF37]/20 to-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37] font-bold text-xs sm:text-sm shrink-0 overflow-hidden border border-[#D4AF37]/30 shadow-2xs">
                           {u.photo_url || (u as any).avatar_url || (u as any).photoURL || (u as any).picture ? (
