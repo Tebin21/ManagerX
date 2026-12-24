@@ -9,6 +9,7 @@ import { BusinessTypes } from "@/components/sections/BusinessTypes";
 import { OnlineStoreSection } from "@/components/sections/OnlineStoreSection";
 import { ReceiptsSection } from "@/components/sections/ReceiptsSection";
 import { FaqSection } from "@/components/sections/FaqSection";
+import { ComingSoonSection } from "@/components/sections/ComingSoonSection";
 import { Contact } from "@/components/sections/Contact";
 import { SplashScreen } from "@/components/ui/SplashScreen";
 import { routing } from "@/i18n/routing";
@@ -38,6 +39,7 @@ export default async function Home({
         <OnlineStoreSection />
         <ReceiptsSection />
         <FaqSection />
+        <ComingSoonSection />
         <Contact />
       </main>
       <Footer />
