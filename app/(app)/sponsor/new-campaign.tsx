@@ -146,20 +146,20 @@ export default function NewSponsorCampaignScreen() {
       ],
       instagram: [
         { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'ئەکتیڤ' : 'Active', icon: 'heart-outline', color: '#F43F5E' },
-        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'ڤیو' : 'Views', icon: 'play-circle-outline', color: '#E1306C' },
-        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981' },
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'ڤیو' : 'Views', icon: 'play-circle-outline', color: '#E1306C', recommended: true },
+        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981', recommended: true },
         { id: 'profile_visits', label: isAr ? 'زيارة الملف' : isKu ? 'سەردانی پرۆفایل' : 'Profile Visits', icon: 'person-circle-outline', color: '#8B5CF6' },
       ],
       facebook_instagram: [
         { id: 'page_likes', label: isAr ? 'إعجابات الصفحة' : isKu ? 'لایکی پەیج' : 'Page Likes', icon: 'thumbs-up-outline', color: '#1877F2' },
-        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'ڤیو' : 'Views', icon: 'eye-outline', color: '#EC4899' },
-        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981' },
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'ڤیو' : 'Views', icon: 'eye-outline', color: '#EC4899', recommended: true },
+        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981', recommended: true },
         { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'ئەکتیڤ' : 'Active', icon: 'heart-outline', color: '#8B5CF6' },
       ],
       facebook: [
         { id: 'page_likes', label: isAr ? 'إعجابات الصفحة' : isKu ? 'لایکی پەیج' : 'Page Likes', icon: 'thumbs-up-outline', color: '#1877F2' },
-        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981' },
-        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'ڤیو' : 'Views', icon: 'eye-outline', color: '#6366F1' },
+        { id: 'messages', label: isAr ? 'رسائل' : isKu ? 'نامە' : 'Messages', icon: 'chatbubble-ellipses-outline', color: '#10B981', recommended: true },
+        { id: 'views', label: isAr ? 'مشاهدات' : isKu ? 'ڤیو' : 'Views', icon: 'eye-outline', color: '#6366F1', recommended: true },
         { id: 'engagement', label: isAr ? 'تفاعل' : isKu ? 'ئەکتیڤ' : 'Active', icon: 'heart-outline', color: '#3B82F6' },
       ],
       youtube: [
