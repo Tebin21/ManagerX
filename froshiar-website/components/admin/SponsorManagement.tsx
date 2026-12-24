@@ -864,10 +864,11 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                   {cmp.sparkCode && <span className="font-mono bg-pink-500/15 text-pink-500 px-2 py-0.5 rounded">Spark: {cmp.sparkCode}</span>}
                   <button
                     onClick={() => navigator.clipboard?.writeText(cmp.id)}
-                    className="px-2 py-0.5 rounded bg-slate-500/15 text-slate-300 font-mono text-[11px] cursor-pointer"
-                    title="Copy Froshiar Campaign ID"
+                    className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 font-mono text-xs font-black cursor-pointer flex items-center gap-1"
+                    title="Copy Froshiar Campaign Code"
                   >
-                    ID: {cmp.id}
+                    <Copy className="w-3 h-3" />
+                    <span>#{cmp.id}</span>
                   </button>
                 </div>
 
@@ -2200,7 +2201,7 @@ export default function SponsorManagement({ isDarkMode, language }: { isDarkMode
                 <h3 className="text-base font-black text-amber-400">
                   {isKu ? 'خشتەی زانیاری تەواوی داواکاری سپۆنسەر' : 'Sponsor Campaign Full Details'}
                 </h3>
-                <p className="text-xs text-slate-400 font-mono mt-0.5">{detailsCmp.id}</p>
+                <p className="text-xs text-slate-400 font-mono mt-0.5">#{detailsCmp.id}</p>
               </div>
               <button
                 onClick={() => setDetailsCmp(null)}

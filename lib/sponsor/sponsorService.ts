@@ -383,7 +383,7 @@ export async function submitSponsorCampaign(params: {
   const db = getFirebaseFirestore();
   const cleanEmail = params.email.trim().toLowerCase();
   const walletId = cleanEmailDocId(cleanEmail);
-  const campaignId = `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let campaignId = '';
   const rate = params.exchangeRateIQD && params.exchangeRateIQD > 0 ? params.exchangeRateIQD : DEFAULT_SPONSOR_SETTINGS.exchangeRateIQD;
   const totalUSD = Number((params.budgetUSD + params.feeUSD).toFixed(2));
   const totalIQD = Math.round(totalUSD * rate);
@@ -403,6 +403,28 @@ export async function submitSponsorCampaign(params: {
     if (curBalIQD < totalIQD) {
       throw new Error('INSUFFICIENT_BALANCE');
     }
+
+    // Generate unique 4-digit random code (fallback to 5 digits if crowded)
+    let pickedId = '';
+    for (let i = 0; i < 6; i++) {
+      const candidate = String(Math.floor(1000 + Math.random() * 9000));
+      const snap = await tx.get(doc(db, 'sponsor_campaigns', candidate));
+      if (!snap.exists()) {
+        pickedId = candidate;
+        break;
+      }
+    }
+    if (!pickedId) {
+      for (let i = 0; i < 6; i++) {
+        const candidate = String(Math.floor(10000 + Math.random() * 90000));
+        const snap = await tx.get(doc(db, 'sponsor_campaigns', candidate));
+        if (!snap.exists()) {
+          pickedId = candidate;
+          break;
+        }
+      }
+    }
+    campaignId = pickedId || String(Math.floor(10000 + Math.random() * 90000));
 
     const nextBalanceIQD = Math.max(0, curBalIQD - totalIQD);
     const nextBalanceUSD = Number((nextBalanceIQD / rate).toFixed(2));
