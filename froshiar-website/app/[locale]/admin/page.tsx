@@ -331,14 +331,43 @@ export default function AdminDashboardPage() {
   // ─── Live Admin Notifications (Bell) ──────────────────────────────────────
   interface AdminNotificationItem {
     id: string;
-    kind: 'campaign' | 'topup' | 'payment' | 'feedback';
+    kind: 'campaign' | 'topup' | 'payment' | 'feedback' | 'install' | 'user';
     title: string;
     subtitle: string;
     createdAt: string;
-    targetTab: 'sponsor' | 'management' | 'feedbacks';
+    targetTab: 'sponsor' | 'management' | 'feedbacks' | 'users' | 'installs';
   }
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [pendingNotifs, setPendingNotifs] = useState<AdminNotificationItem[]>([]);
+  const [readNotifIds, setReadNotifIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem('@froshiar_admin_read_notifs');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const persistReadIds = (ids: string[]) => {
+    const trimmed = ids.slice(-500);
+    setReadNotifIds(trimmed);
+    try {
+      localStorage.setItem('@froshiar_admin_read_notifs', JSON.stringify(trimmed));
+    } catch {}
+  };
+
+  const markNotifRead = (id: string) => {
+    if (readNotifIds.includes(id)) return;
+    persistReadIds([...readNotifIds, id]);
+  };
+
+  const markAllNotifsRead = () => {
+    const allIds = Array.from(new Set([...readNotifIds, ...pendingNotifs.map((n) => n.id)]));
+    persistReadIds(allIds);
+  };
+
+  const unreadCount = pendingNotifs.filter((n) => !readNotifIds.includes(n.id)).length;
 
   useEffect(() => {
     const db = getClientFirestore();
@@ -348,9 +377,11 @@ export default function AdminDashboardPage() {
     let topItems: AdminNotificationItem[] = [];
     let payItems: AdminNotificationItem[] = [];
     let fbItems: AdminNotificationItem[] = [];
+    let instItems: AdminNotificationItem[] = [];
+    let userItems: AdminNotificationItem[] = [];
 
     const mergeAndSet = () => {
-      const all = [...cmpItems, ...topItems, ...payItems, ...fbItems].sort((a, b) =>
+      const all = [...cmpItems, ...topItems, ...payItems, ...fbItems, ...instItems, ...userItems].sort((a, b) =>
         (b.createdAt || '').localeCompare(a.createdAt || '')
       );
       setPendingNotifs(all);
@@ -421,11 +452,44 @@ export default function AdminDashboardPage() {
       mergeAndSet();
     });
 
+    const u5 = onSnapshot(query(collection(db, 'app_telemetry_installs'), orderBy('created_at', 'desc'), limit(20)), (snap) => {
+      instItems = snap.docs.map((d) => {
+        const data = d.data() as { platform?: string; device_model?: string; os_version?: string; created_at?: string };
+        return {
+          id: `inst_${d.id}`,
+          kind: 'install',
+          title: language === 'ku' ? `دابەزاندنی نوێی ئەپ (${(data.platform || 'App').toUpperCase()})` : `New App Install (${data.platform || 'App'})`,
+          subtitle: `${data.device_model || 'Device'} ${data.os_version ? `• ${data.os_version}` : ''}`.trim(),
+          createdAt: data.created_at || '',
+          targetTab: 'installs',
+        };
+      });
+      mergeAndSet();
+    });
+
+    const u6 = onSnapshot(query(collection(db, 'app_telemetry_users'), orderBy('created_at', 'desc'), limit(20)), (snap) => {
+      userItems = snap.docs.map((d) => {
+        const data = d.data() as { email?: string; business_name?: string; display_name?: string; created_at?: string };
+        const label = data.business_name || data.display_name || data.email || 'User';
+        return {
+          id: `usr_${d.id}`,
+          kind: 'user',
+          title: language === 'ku' ? `بەکارهێنەری نوێ: ${label}` : `New User: ${label}`,
+          subtitle: data.email || d.id,
+          createdAt: data.created_at || '',
+          targetTab: 'users',
+        };
+      });
+      mergeAndSet();
+    });
+
     return () => {
       u1();
       u2();
       u3();
       u4();
+      u5();
+      u6();
     };
   }, [language]);
 
@@ -1026,9 +1090,9 @@ export default function AdminDashboardPage() {
                 title={isKu ? 'ئاگادارکردنەوەکان' : 'Notifications'}
               >
                 <Bell className="w-4 h-4 text-[#D4AF37]" />
-                {pendingNotifs.length > 0 && (
+                {unreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center shadow">
-                    {pendingNotifs.length > 99 ? '99+' : pendingNotifs.length}
+                    {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </button>
@@ -1041,53 +1105,87 @@ export default function AdminDashboardPage() {
                       isDarkMode ? 'bg-[#10182B] border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
                     }`}
                   >
-                    <div className="flex items-center justify-between px-1 pb-2 border-b border-slate-700/30">
+                    <div className="flex items-center justify-between gap-2 px-1 pb-2 border-b border-slate-700/30">
                       <span className="text-xs font-black text-[#D4AF37]">
-                        {isKu ? `ئاگادارکردنەوە نوێیەکان (${pendingNotifs.length})` : `Notifications (${pendingNotifs.length})`}
+                        {isKu ? `ئاگادارکردنەوەکان (${unreadCount} نوێ)` : `Notifications (${unreadCount} new)`}
                       </span>
-                      <button
-                        onClick={() => setIsNotifOpen(false)}
-                        className="text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {unreadCount > 0 && (
+                          <button
+                            onClick={markAllNotifsRead}
+                            className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 text-[10px] font-bold cursor-pointer"
+                          >
+                            {isKu ? 'هەمووی خوێنرایەوە' : 'Mark all read'}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setIsNotifOpen(false)}
+                          className="text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
                     {pendingNotifs.length === 0 ? (
                       <div className="py-6 text-center text-xs text-slate-400">
-                        {isKu ? 'هیچ گۆڕانکاری یان داواکارییەکی نوێ نییە.' : 'No pending notifications.'}
+                        {isKu ? 'هیچ گۆڕانکاری یان داواکارییەکی نوێ نییە.' : 'No notifications.'}
                       </div>
                     ) : (
-                      pendingNotifs.map((n) => (
-                        <button
-                          key={n.id}
-                          onClick={() => {
-                            setActiveTab(n.targetTab);
-                            setIsNotifOpen(false);
-                          }}
-                          className={`w-full text-start p-2.5 rounded-xl border transition cursor-pointer flex items-start gap-2.5 ${
-                            isDarkMode
-                              ? 'bg-[#141C2E]/80 border-slate-800 hover:border-[#D4AF37]/40'
-                              : 'bg-slate-50 border-slate-200 hover:border-[#D4AF37]/50'
-                          }`}
-                        >
-                          <span
-                            className={`mt-1 w-2 h-2 rounded-full shrink-0 ${
-                              n.kind === 'campaign'
-                                ? 'bg-amber-400'
-                                : n.kind === 'topup'
-                                ? 'bg-emerald-400'
-                                : n.kind === 'feedback'
-                                ? 'bg-sky-400'
-                                : 'bg-purple-400'
+                      pendingNotifs.map((n) => {
+                        const isRead = readNotifIds.includes(n.id);
+                        return (
+                          <div
+                            key={n.id}
+                            onClick={() => {
+                              markNotifRead(n.id);
+                              setActiveTab(n.targetTab);
+                              setIsNotifOpen(false);
+                            }}
+                            className={`w-full text-start p-2.5 rounded-xl border transition cursor-pointer flex items-start gap-2.5 ${
+                              isRead ? 'opacity-55' : ''
+                            } ${
+                              isDarkMode
+                                ? 'bg-[#141C2E]/80 border-slate-800 hover:border-[#D4AF37]/40'
+                                : 'bg-slate-50 border-slate-200 hover:border-[#D4AF37]/50'
                             }`}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold truncate">{n.title}</div>
-                            <div className="text-[11px] text-slate-400 truncate mt-0.5">{n.subtitle}</div>
+                          >
+                            <span
+                              className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
+                                isRead
+                                  ? 'bg-slate-500'
+                                  : n.kind === 'campaign'
+                                  ? 'bg-amber-400'
+                                  : n.kind === 'topup'
+                                  ? 'bg-emerald-400'
+                                  : n.kind === 'feedback'
+                                  ? 'bg-sky-400'
+                                  : n.kind === 'install'
+                                  ? 'bg-pink-400'
+                                  : n.kind === 'user'
+                                  ? 'bg-teal-400'
+                                  : 'bg-purple-400'
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold truncate">{n.title}</div>
+                              <div className="text-[11px] text-slate-400 truncate mt-0.5">{n.subtitle}</div>
+                            </div>
+                            {!isRead && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  markNotifRead(n.id);
+                                }}
+                                title={isKu ? 'خوێندرایەوە' : 'Mark as read'}
+                                className="px-2 py-1 rounded-lg bg-slate-700/40 hover:bg-emerald-500/20 text-slate-300 hover:text-emerald-400 text-[10px] font-bold shrink-0 cursor-pointer"
+                              >
+                                ✓
+                              </button>
+                            )}
                           </div>
-                        </button>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 </>
