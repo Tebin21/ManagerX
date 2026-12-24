@@ -323,6 +323,12 @@ export default function AdminDashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [platformFilter, setPlatformFilter] = useState<'all' | 'ios' | 'android'>('all');
   const [lastUpdatedTime, setLastUpdatedTime] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 10;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, searchQuery, platformFilter, dateFilter]);
 
   // ─── Drawer & License Sub-tab Navigation ──────────────────────────────────
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -2076,9 +2082,13 @@ export default function AdminDashboardPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-700/30">
-                      {uniqueDownloads.map((item, idx) => (
+                      {uniqueDownloads
+                        .slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+                        .map((item, idx) => (
                         <tr key={item.key} className={idx % 2 === 0 ? 'bg-slate-800/15' : ''}>
-                          <td dir="ltr" className="px-3 py-2.5 font-mono font-black text-[#D4AF37]">{uniqueDownloads.length - idx}-</td>
+                          <td dir="ltr" className="px-3 py-2.5 font-mono font-black text-[#D4AF37]">
+                            -{uniqueDownloads.length - ((currentPage - 1) * PAGE_SIZE + idx)}
+                          </td>
                           <td className="px-3 py-2.5">
                             <div className="font-bold">{item.name || item.email || (isKu ? 'میوان (بێ هەژمار)' : 'Guest Device')}</div>
                             {item.email && <div className="text-[11px] text-slate-400">{item.email}</div>}
@@ -2103,6 +2113,29 @@ export default function AdminDashboardPage() {
                     </tbody>
                   </table>
                 )}
+                {uniqueDownloads.length > PAGE_SIZE && (
+                  <div className="p-3 border-t border-slate-700/30 flex items-center justify-between gap-2 text-xs">
+                    <button
+                      disabled={currentPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="px-3 py-1.5 rounded-xl border border-slate-700/50 font-bold disabled:opacity-40 cursor-pointer"
+                    >
+                      {isKu ? 'پێشوو' : 'Previous'}
+                    </button>
+                    <span className="font-mono text-slate-400">
+                      {isKu
+                        ? `پەڕەی ${currentPage} لە ${Math.ceil(uniqueDownloads.length / PAGE_SIZE)}`
+                        : `Page ${currentPage} of ${Math.ceil(uniqueDownloads.length / PAGE_SIZE)}`}
+                    </span>
+                    <button
+                      disabled={currentPage >= Math.ceil(uniqueDownloads.length / PAGE_SIZE)}
+                      onClick={() => setCurrentPage((p) => Math.min(Math.ceil(uniqueDownloads.length / PAGE_SIZE), p + 1))}
+                      className="px-3 py-1.5 rounded-xl bg-[#D4AF37] text-slate-950 font-black disabled:opacity-40 cursor-pointer"
+                    >
+                      {isKu ? 'دواتر (Next)' : 'Next'}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -2114,7 +2147,9 @@ export default function AdminDashboardPage() {
                     {t.noUsersFound}
                   </div>
                 ) : (
-                  filteredUsers.map((u, idx) => (
+                  filteredUsers
+                    .slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+                    .map((u, idx) => (
                     <div
                       key={u.id}
                       className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
@@ -2129,7 +2164,7 @@ export default function AdminDashboardPage() {
                           dir="ltr"
                           className="px-2 py-1 rounded-lg bg-[#D4AF37]/15 text-[#D4AF37] font-mono text-xs font-black shrink-0"
                         >
-                          {filteredUsers.length - idx}-
+                          -{filteredUsers.length - ((currentPage - 1) * PAGE_SIZE + idx)}
                         </span>
                         {/* Avatar / Profile Picture */}
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-[#D4AF37]/20 to-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37] font-bold text-xs sm:text-sm shrink-0 overflow-hidden border border-[#D4AF37]/30 shadow-2xs">
@@ -2226,6 +2261,29 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
                   ))
+                )}
+                {filteredUsers.length > PAGE_SIZE && (
+                  <div className="pt-2 flex items-center justify-between gap-2 text-xs">
+                    <button
+                      disabled={currentPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="px-3.5 py-2 rounded-xl border border-slate-700/50 font-bold disabled:opacity-40 cursor-pointer"
+                    >
+                      {isKu ? 'پێشوو' : 'Previous'}
+                    </button>
+                    <span className="font-mono text-slate-400">
+                      {isKu
+                        ? `پەڕەی ${currentPage} لە ${Math.ceil(filteredUsers.length / PAGE_SIZE)}`
+                        : `Page ${currentPage} of ${Math.ceil(filteredUsers.length / PAGE_SIZE)}`}
+                    </span>
+                    <button
+                      disabled={currentPage >= Math.ceil(filteredUsers.length / PAGE_SIZE)}
+                      onClick={() => setCurrentPage((p) => Math.min(Math.ceil(filteredUsers.length / PAGE_SIZE), p + 1))}
+                      className="px-3.5 py-2 rounded-xl bg-[#D4AF37] text-slate-950 font-black disabled:opacity-40 cursor-pointer"
+                    >
+                      {isKu ? 'دواتر (Next)' : 'Next'}
+                    </button>
+                  </div>
                 )}
               </div>
             )}
