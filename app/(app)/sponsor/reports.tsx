@@ -54,7 +54,7 @@ export default function SponsorReportsScreen() {
 
   const businessName = useBusinessStore((s) => s.name);
   const { campaigns, settings } = useSponsorStore();
-  const [period, setPeriod] = useState<PeriodKey>('all');
+  const [period, setPeriod] = useState<PeriodKey>('today');
   const [customRange, setCustomRange] = useState<{ from: string; to: string } | undefined>();
   const [periodModalOpen, setPeriodModalOpen] = useState(false);
   const [platformFilter, setPlatformFilter] = useState<'all' | SponsorPlatform>('all');
