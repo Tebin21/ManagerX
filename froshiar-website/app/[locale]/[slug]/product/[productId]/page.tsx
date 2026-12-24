@@ -15,8 +15,8 @@ import { StoreLanguageProvider } from '@/components/storefront/StoreLanguageCont
 import { ProductAddToCart } from '@/components/storefront/ProductAddToCart';
 import { ProductHeaderBar } from '@/components/storefront/ProductHeaderBar';
 
-export const dynamic = 'force-dynamic';
-export const dynamicParams = true;
+export const dynamic = 'auto';
+export const dynamicParams = false;
 export const revalidate = 0;
 export const fetchCache = 'force-no-store';
 

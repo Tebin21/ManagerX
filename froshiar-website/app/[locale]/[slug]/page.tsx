@@ -4,8 +4,8 @@ import { fetchStorefront } from '@/lib/storefront/storeApi';
 import { DEMO_STORE } from '@/lib/storefront/demoStore';
 import { StorefrontView } from '@/components/storefront/StorefrontView';
 
-export const dynamic = 'force-dynamic';
-export const dynamicParams = true;
+export const dynamic = 'auto';
+export const dynamicParams = false;
 export const revalidate = 0;
 export const fetchCache = 'force-no-store';
 
